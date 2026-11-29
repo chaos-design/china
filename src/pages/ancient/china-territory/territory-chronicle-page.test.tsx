@@ -275,6 +275,24 @@ describe("TerritoryChroniclePage", () => {
     expect(select).toHaveTextContent("48");
   });
 
+  it("advances exactly speed months per playback tick", async () => {
+    vi.useFakeTimers();
+    try {
+      renderPage();
+      await vi.waitFor(() => expect(mocks.setPeriod).toHaveBeenCalled());
+      fireEvent.change(screen.getByLabelText("播放速度"), { target: { value: "12" } });
+      const slider = screen.getByRole("slider", { name: /推进时间轴/ });
+      const before = Number((slider as HTMLInputElement).value);
+      fireEvent.click(screen.getByRole("button", { name: "播放" }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(250);
+      });
+      expect(Number((slider as HTMLInputElement).value)).toBe(before + 12);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("exposes the schematic-boundary caliber note and layer group semantics", async () => {
     renderPage();
     await waitFor(() => expect(mocks.create).toHaveBeenCalled());

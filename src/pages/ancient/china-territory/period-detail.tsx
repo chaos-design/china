@@ -10,7 +10,7 @@ import {
 } from "./chronicle-time";
 import type { PolityHoverInfo, WarOpHoverInfo } from "./leaflet-scene";
 import { RareName } from "./rare-pinyin";
-import { buildWarList } from "./territory-overlays";
+import { buildPolitySpecs, buildWarList } from "./territory-overlays";
 import {
   type ChronicleFigure,
   type ChroniclePeriod,
@@ -79,6 +79,11 @@ export function PeriodDetail({
   onSelectWar,
 }: PeriodDetailProps) {
   const warList = buildWarList(period);
+  const regionalIds = new Set(
+    buildPolitySpecs(period, month)
+      .filter((spec) => spec.regional)
+      .map((spec) => spec.id),
+  );
   const date = fromMonthIndex(month);
   const dateText = formatYearMonth(date);
   const currentCapitalNames = resolved.cities
@@ -263,6 +268,7 @@ export function PeriodDetail({
                   <li key={uprising.name}>
                     <strong>
                       <RareName name={uprising.name} />
+                      <em className="tch-uprising-tag">起义 / 叛乱</em>
                     </strong>
                     <span className="tch-uprising-years">
                       {formatYear(uprising.startYear)}—{formatYear(uprising.endYear)}
@@ -366,7 +372,12 @@ export function PeriodDetail({
               return (
                 <li key={entry.polity.id}>
                   <i style={{ background: entry.polity.color }} />
-                  <strong>{entry.polity.name}</strong>
+                  <strong>
+                    <RareName name={entry.polity.name} />
+                    {regionalIds.has(entry.polity.id) ? (
+                      <em className="tch-regional-tag">割据</em>
+                    ) : null}
+                  </strong>
                   <span>
                     {capitals.length > 0
                       ? `都 ${capitals.map((city) => city.name).join("、")}`

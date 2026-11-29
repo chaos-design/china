@@ -77,6 +77,7 @@ export function ChronicleMapPanel({
   const [scene, setScene] = useState<TerritoryScene | null>(null);
   const [inset, setInset] = useState<BattleInsetScene | null>(null);
   const [phaseIndex, setPhaseIndex] = useState(0);
+  const [insetOpen, setInsetOpen] = useState(true);
   // 记录「用户收起小窗」对应的战役；换战役后自动重新展开，无需额外 effect。
   const [closedBriefingFor, setClosedBriefingFor] = useState<string | null>(null);
   const clickRef = useRef(onWarElementClick);
@@ -199,6 +200,13 @@ export function ChronicleMapPanel({
       >
         复位视角
       </button>
+      <div className="tch-north" role="img" aria-label="地图北方向" title="正北朝上">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 2L8 13l4-3 4 3z" fill="#ff6b52" />
+          <path d="M12 22l-4-11 4 3 4-3z" fill="#8b949e" />
+        </svg>
+        <span>N</span>
+      </div>
       <div className="tch-control-strip" aria-hidden="true">
         <span className="tch-control-date">{formatYearMonth(date)}</span>
         {resolved.activePolities.map((entry) => (
@@ -210,20 +218,47 @@ export function ChronicleMapPanel({
         ))}
       </div>
       <section
-        className={cn("tch-battle-inset", !activeWar && "is-empty")}
+        className={cn("tch-battle-inset", !activeWar && "is-empty", !insetOpen && "is-collapsed")}
         aria-label={activeWar ? `${activeWar.name}战场放大图` : "战场放大图"}
         aria-hidden={activeWar ? undefined : true}
       >
         <header key={activeWar?.id ?? "empty"}>
           <strong>{activeWar ? `⚔ ${activeWar.name}` : "战场放大"}</strong>
           <span>{activeWar?.year ?? "暂无战役"}</span>
+          <button
+            type="button"
+            className="tch-inset-toggle"
+            onClick={() => setInsetOpen((current) => !current)}
+            aria-label={insetOpen ? "收起战场放大" : "展开战场放大"}
+            title={insetOpen ? "收起战场放大" : "展开战场放大"}
+          >
+            {insetOpen ? "▾" : "▴"}
+          </button>
         </header>
         {activeWar?.phases?.length ? (
           <div key={`${activeWar.id}-${phaseIndex}`} className="tch-inset-phase" aria-live="off">
             <i aria-hidden="true" />
-            态势：{activeWar.phases[phaseIndex % activeWar.phases.length].year} ·{" "}
-            {activeWar.phases[phaseIndex % activeWar.phases.length].text}
+            <span className="tch-inset-phase-text">
+              态势：{activeWar.phases[phaseIndex % activeWar.phases.length].year} ·{" "}
+              {activeWar.phases[phaseIndex % activeWar.phases.length].text}
+            </span>
           </div>
+        ) : null}
+        {activeWar?.phases?.length && insetOpen ? (
+          <ol className="tch-inset-phases">
+            {activeWar.phases.map((phase, index) => (
+              <li
+                key={`${phase.year}-${phase.text}`}
+                className={
+                  index === phaseIndex % activeWar.phases!.length ? "is-current" : undefined
+                }
+                title={`${phase.year} · ${phase.text}`}
+              >
+                <span>{phase.year}</span>
+                <span>{phase.text}</span>
+              </li>
+            ))}
+          </ol>
         ) : null}
         <div ref={insetRef} className="tch-battle-inset-map" />
         <footer>

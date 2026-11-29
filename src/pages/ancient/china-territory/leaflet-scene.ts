@@ -7,8 +7,10 @@ import {
   buildCitySpecs,
   buildCoreRegionSpecs,
   buildDefenseSpecs,
+  buildDivisionRegions,
   buildDivisionSpecs,
   buildPolitySpecs,
+  buildUprisingSpecs,
   buildWarSpec,
   DEFENSE_ZOOM,
   DIVISION_ZOOM,
@@ -189,6 +191,14 @@ function defensePointIcon(name: string, kind: string): L.DivIcon {
   });
 }
 
+/** 起义 / 叛乱用火焰标，区别于战争的双刀与防御的方形寨堡。 */
+function uprisingIcon(name: string): L.DivIcon {
+  return L.divIcon({
+    className: "tch-label-anchor",
+    html: `<span class="tch-uprising"><i>▲</i>${escapeHtml(name)}</span>`,
+  });
+}
+
 /** 战场用双刀交叉图标（矢量、16px）；小地图内额外加脉冲环表达战斗态势。 */
 function battleIcon(side: 1 | 2, pulse = false): L.DivIcon {
   return L.divIcon({
@@ -206,6 +216,52 @@ function arrowTipIcon(side: 1 | 2, angleDeg: number, priority: 1 | 2, variant = 
       variant > 0 ? ` is-shift-${variant}` : ""
     }" style="--tip-angle:${angleDeg.toFixed(1)}deg"></span>`,
   });
+}
+
+/** 沿折线按比例插值，给「推进前锋」动画用。 */
+function pointAlongPath(path: Array<[number, number]>, ratio: number): [number, number] {
+  if (path.length === 0) return [0, 0];
+  if (path.length === 1) return path[0];
+  const lens = [0];
+  for (let i = 1; i < path.length; i += 1) {
+    lens.push(lens[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
+  }
+  const target = ratio * lens[lens.length - 1];
+  let seg = 1;
+  while (seg < lens.length - 1 && lens[seg] < target) seg += 1;
+  const t = (target - lens[seg - 1]) / Math.max(1e-9, lens[seg] - lens[seg - 1]);
+  return [
+    path[seg - 1][0] + (path[seg][0] - path[seg - 1][0]) * t,
+    path[seg - 1][1] + (path[seg][1] - path[seg - 1][1]) * t,
+  ];
+}
+
+/** 缓慢沿进攻路线移动的前锋点（与箭头尖端异色，避免混淆）。 */
+function startFrontAnimation(
+  group: L.LayerGroup,
+  path: Array<[number, number]>,
+  color: string,
+): { stop: () => void } {
+  if (path.length < 2) return { stop: () => undefined };
+  const marker = L.marker(path[0], {
+    icon: L.divIcon({
+      className: "tch-label-anchor",
+      html: `<span class="tch-front" style="--front-color:${color}"></span>`,
+    }),
+    interactive: false,
+  });
+  marker.addTo(group);
+  let progress = 0;
+  const timer = window.setInterval(() => {
+    progress = (progress + 0.012) % 1;
+    marker.setLatLng(pointAlongPath(path, progress));
+  }, 160);
+  return {
+    stop() {
+      window.clearInterval(timer);
+      marker.remove();
+    },
+  };
 }
 
 /** 当前缩放级别下 1° 经度对应的屏幕像素。 */
@@ -267,6 +323,7 @@ export function createTerritoryScene(
   let currentActiveWar: WarEvent | null = null;
   let currentPastWars: readonly WarEvent[] = [];
   let hasWarContent = false;
+  let frontAnim: { stop: () => void } | null = null;
 
   function applyGroupVisibility(): void {
     const zoom = map.getZoom();
@@ -284,6 +341,8 @@ export function createTerritoryScene(
     currentActiveWar = activeWar;
     currentPastWars = pastWars;
     currentMonth = month;
+    frontAnim?.stop();
+    frontAnim = null;
     warGroup.clearLayers();
     // 历史战场：淡化圆点累积显示，标记「打过哪里」
     for (const past of pastWars) {
@@ -457,6 +516,10 @@ export function createTerritoryScene(
       marker.on("mouseout", () => callbacks.onWarOpHover?.(null));
       warGroup.addLayer(marker);
     }
+    const primary = spec.arrows.find((arrow) => arrow.kind === "advance" && arrow.priority === 1);
+    if (primary) {
+      frontAnim = startFrontAnimation(warGroup, primary.path, "#f3c46b");
+    }
     applyGroupVisibility();
   }
 
@@ -574,7 +637,11 @@ export function createTerritoryScene(
         baseGroup.addLayer(vassalLabel);
       }
       const label = L.marker(polity.labelAt, {
-        icon: polityLabelIcon(polity.name, polity.color, false),
+        icon: polityLabelIcon(
+          polity.regional ? `${polity.name}（割据）` : polity.name,
+          polity.color,
+          false,
+        ),
         interactive: false,
       });
       baseGroup.addLayer(label);
@@ -654,6 +721,15 @@ export function createTerritoryScene(
       }
     }
 
+    for (const uprising of buildUprisingSpecs(period)) {
+      const marker = L.marker(uprising.ll, { icon: uprisingIcon(uprising.name) });
+      marker.bindTooltip(
+        tooltipHtml(`${uprising.name} · 起义 / 叛乱`, clampText(uprising.brief, 48)),
+        { className: "tch-tip", direction: "bottom", offset: [0, 8], opacity: 1 },
+      );
+      defenseGroup.addLayer(marker);
+    }
+
     for (const city of buildCitySpecs(period, month)) {
       const marker = L.marker(city.latlng, {
         icon: cityIcon(city.name, city.color, city.changed),
@@ -667,6 +743,20 @@ export function createTerritoryScene(
         { className: "tch-tip", direction: "bottom", offset: [0, 8], opacity: 1 },
       );
       defenseGroup.addLayer(marker);
+    }
+
+    // 州府大致辖区（示意环），先画在点位下方，随区划图层统一显隐。
+    for (const region of buildDivisionRegions(period)) {
+      L.polygon(region.ring, {
+        color: "#ffd27a",
+        weight: 1,
+        opacity: 0.4,
+        fillColor: "#ffd27a",
+        fillOpacity: 0.06,
+        dashArray: "4 5",
+        interactive: false,
+        className: "tch-division-region",
+      }).addTo(divisionGroup);
     }
 
     // 州府点位与都城/彼此保持最小间距，避免标注互相覆盖；放大后阈值收紧显示更多。
@@ -786,6 +876,7 @@ export function createTerritoryScene(
       }
     },
     destroy() {
+      frontAnim?.stop();
       map.off("zoomend");
       map.remove();
     },
@@ -819,6 +910,7 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
   ).addTo(map);
   const group = L.layerGroup().addTo(map);
   let currentWar: WarEvent | null = null;
+  let insetFront: { stop: () => void } | null = null;
   // 小窗曾随战役出现/消失，Leaflet 在未测量尺寸的容器里会渲染空白；
   // 定时 + 切换后重测确保内嵌 iframe 不触发 ResizeObserver 时也能正常出图。
   const resizeTimer = window.setInterval(() => map.invalidateSize({ pan: false }), 600);
@@ -826,6 +918,8 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
   function setWar(war: WarEvent | null): void {
     if (war?.id === currentWar?.id) return;
     currentWar = war;
+    insetFront?.stop();
+    insetFront = null;
     group.clearLayers();
     if (!war) return;
     const spec = buildWarSpec(war, {});
@@ -866,6 +960,8 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
     for (const battle of spec.battles) {
       L.marker(battle.latlng, { icon: battleIcon(battle.side, true) }).addTo(group);
     }
+    const primary = spec.arrows.find((arrow) => arrow.kind === "advance" && arrow.priority === 1);
+    if (primary) insetFront = startFrontAnimation(group, primary.path, "#f3c46b");
     const bounds: L.LatLngBoundsExpression =
       spec.bounds[0][0] === spec.bounds[1][0] && spec.bounds[0][1] === spec.bounds[1][1]
         ? [
@@ -894,6 +990,7 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
   return {
     setWar,
     destroy() {
+      insetFront?.stop();
       window.clearInterval(resizeTimer);
       map.remove();
     },

@@ -7,9 +7,11 @@ import {
   buildCitySpecs,
   buildCoreRegionSpecs,
   buildDefenseSpecs,
+  buildDivisionRegions,
   buildDivisionSpecs,
   buildPolitySpecs,
   buildTimeStops,
+  buildUprisingSpecs,
   buildWarList,
   buildWarSpec,
   DEFENSE_ZOOM,
@@ -167,6 +169,22 @@ describe("territory-overlays", () => {
     // 分裂期相邻政权色相拉开，不再糊成一片
     expect(distinctColor("#c8442e", 0, 7)).not.toBe(distinctColor("#c8442e", 6, 7));
     expect(distinctColor("#c8442e", 0, 1)).toMatch(/^#[0-9a-f]{6}$/);
+  });
+
+  it("division regions are closed schematic rings and uprisings carry sites", () => {
+    for (const period of CHRONICLE_PERIODS) {
+      for (const region of buildDivisionRegions(period)) {
+        expect(region.ring.length).toBeGreaterThan(3);
+        expect(region.ring[0]).toEqual(region.ring[region.ring.length - 1]);
+      }
+    }
+    const tang = getChroniclePeriod("tang");
+    const sites = buildUprisingSpecs(tang);
+    expect(sites.length).toBeGreaterThan(0);
+    expect(sites.some((site) => site.name === "安史之乱")).toBe(true);
+    const specs = buildPolitySpecs(tang);
+    expect(specs.length).toBeGreaterThan(1);
+    expect(specs.some((spec) => spec.regional)).toBe(true);
   });
 
   it("war spec derives arrow polygons with tips, battles, encircles and a padded bounds box", () => {

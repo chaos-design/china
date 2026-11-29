@@ -310,6 +310,31 @@
 .tch-reset-view:hover {
   border-color: var(--tch-blue);
 }
+/* 北向罗盘：主图不旋转，指针固定朝上，帮助读图定位 */
+.tch-north {
+  position: absolute;
+  top: 48px;
+  right: 12px;
+  z-index: 500;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 4px 6px;
+  background: rgba(13, 17, 23, 0.9);
+  border: 1px solid var(--tch-border);
+  border-radius: 6px;
+  pointer-events: none;
+}
+.tch-north svg {
+  width: 18px;
+  height: 18px;
+}
+.tch-north span {
+  font-size: 9px;
+  font-family: Consolas, Monaco, monospace;
+  color: #ffd7d0;
+}
 /* 地图左上角固定控制读数：当前年月 + 在场政权 chip（不随地图移动） */
 .tch-control-strip {
   position: absolute;
@@ -703,6 +728,22 @@
   font-style: normal;
   font-size: 9px;
   color: #6e7681;
+}
+.tch-regional-tag,
+.tch-uprising-tag {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 0 4px;
+  font-size: 9px;
+  font-style: normal;
+  color: #0d1117;
+  border-radius: 3px;
+}
+.tch-regional-tag {
+  background: #b58cff;
+}
+.tch-uprising-tag {
+  background: #ff9a6b;
 }
 .tch-uprising-list li.is-active {
   border-left: 2px solid var(--tch-accent);
@@ -1589,6 +1630,22 @@
   text-shadow: 0 0 5px rgba(0, 0, 0, 0.9);
   white-space: nowrap;
 }
+.tch-uprising {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  transform: translate(-50%, -50%);
+  font-size: 10.5px;
+  color: #ff9a6b;
+  filter: brightness(1.25);
+  text-shadow: 0 0 4px rgba(0, 0, 0, 1);
+  white-space: nowrap;
+}
+.tch-uprising i {
+  font-style: normal;
+  font-size: 9px;
+  color: #ff6b52;
+}
 .tch-defense-point i {
   font-style: normal;
   font-size: 10px;
@@ -1688,6 +1745,27 @@
     stroke-dashoffset: -24;
   }
 }
+/* 沿进攻路线缓慢推进的前锋点：与墨色/水青箭头异色 */
+.tch-front {
+  display: block;
+  width: 7px;
+  height: 7px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: var(--front-color, #f3c46b);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow:
+    0 0 0 3px rgba(243, 196, 107, 0.25),
+    0 0 8px rgba(243, 196, 107, 0.9);
+  animation: tch-front-pulse 1.2s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes tch-front-pulse {
+  50% {
+    transform: scale(1.35);
+    opacity: 0.75;
+  }
+}
 @keyframes tch-arrow-breathe {
   0%,
   100% {
@@ -1752,7 +1830,7 @@
   bottom: 12px;
   z-index: 600;
   width: 296px;
-  height: 186px;
+  height: 248px;
   display: flex;
   flex-direction: column;
   background: rgba(13, 17, 23, 0.95);
@@ -1814,6 +1892,68 @@
 }
 .tch-battle-inset > footer i.is-side2 {
   background: #5fc6d8;
+}
+.tch-inset-toggle {
+  margin-left: auto;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--tch-muted);
+  background: #21262d;
+  border: 1px solid var(--tch-border);
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 1;
+}
+.tch-inset-toggle:hover {
+  color: var(--tch-text);
+  border-color: var(--tch-blue);
+}
+.tch-inset-phase-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tch-inset-phases {
+  flex: 0 1 92px;
+  overflow-y: auto;
+  list-style: none;
+  margin: 0;
+  padding: 4px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-top: 1px solid var(--tch-border);
+}
+.tch-inset-phases li {
+  display: flex;
+  gap: 6px;
+  font-size: 9px;
+  line-height: 1.5;
+  color: var(--tch-muted);
+  white-space: nowrap;
+}
+.tch-inset-phases li.is-current {
+  color: var(--tch-accent-2);
+}
+.tch-inset-phases li span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tch-battle-inset.is-collapsed {
+  height: 34px;
+}
+.tch-battle-inset.is-collapsed .tch-inset-phase,
+.tch-battle-inset.is-collapsed .tch-inset-phases,
+.tch-battle-inset.is-collapsed .tch-battle-inset-map,
+.tch-battle-inset.is-collapsed > footer {
+  display: none;
 }
 .tch-inset-phase {
   flex-shrink: 0;
@@ -1885,7 +2025,7 @@
   position: absolute;
   right: 12px;
   top: 48px;
-  bottom: 210px;
+  bottom: 272px;
   z-index: 600;
   width: 296px;
   display: flex;
@@ -1916,17 +2056,26 @@
   font-family: Consolas, Monaco, monospace;
 }
 .tch-briefing-close {
-  background: none;
-  border: 1px solid var(--tch-border);
-  border-radius: 4px;
-  color: var(--tch-muted);
-  width: 20px;
-  height: 20px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-left: 6px;
+  padding: 0;
+  font-size: 15px;
   line-height: 1;
+  color: var(--tch-muted);
+  background: #21262d;
+  border: 1px solid var(--tch-border);
+  border-radius: 50%;
   cursor: pointer;
 }
 .tch-briefing-close:hover {
-  color: var(--tch-text);
+  color: #fff;
+  background: var(--tch-accent);
+  border-color: var(--tch-accent);
 }
 .tch-briefing-sides {
   flex-shrink: 0;
@@ -2097,7 +2246,7 @@
     width: min(300px, calc(100% - 20px));
     right: 10px;
     top: 50px;
-    bottom: 206px;
+    bottom: 268px;
   }
   .tch-detail {
     width: 100%;

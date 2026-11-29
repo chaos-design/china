@@ -139,6 +139,8 @@ export interface PeriodUprising {
   startMonth?: number;
   endMonth?: number;
   brief: string;
+  /** 起义 / 叛乱策源地参考位置（有记载时填写，用于地图标注）。 */
+  ll?: LngLat;
   /** 处置方式（镇压 / 招抚 / 和亲 / 禅让…）。 */
   suppression: string;
   outcome: string;

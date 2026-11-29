@@ -107,6 +107,8 @@ export interface PolitySpec {
   labelAt: [number, number];
   /** 已并入的政权名（按并入时间）。 */
   absorbedNames: string[];
+  /** 分裂期非主体政权（割据势力），用于地图标签与右栏区分。 */
+  regional: boolean;
 }
 
 export interface CapitalSpec {
@@ -152,6 +154,25 @@ export interface CitySpec {
   originName: string;
   /** 当前控制变更说明（易主时）。 */
   changeNote?: string;
+}
+
+export interface UprisingSpec {
+  name: string;
+  ll: [number, number];
+  brief: string;
+  source?: string;
+}
+
+/** 当期起义 / 叛乱策源地（只取有位置记载者，用于地图标注）。 */
+export function buildUprisingSpecs(period: ChroniclePeriod): UprisingSpec[] {
+  return (period.context?.uprisings ?? [])
+    .filter((uprising) => uprising.ll != null)
+    .map((uprising) => ({
+      name: uprising.name,
+      ll: toLatLng(uprising.ll!),
+      brief: `${uprising.brief}（处置：${uprising.suppression}）`,
+      source: uprising.source,
+    }));
 }
 
 export interface DefenseSpec {
@@ -251,9 +272,23 @@ export function insetRing(
   return ring.map(([lng, lat]) => [cx + (lng - cx) * factor, cy + (lat - cy) * factor]);
 }
 
+function ringArea(ring: readonly (readonly [number, number])[]): number {
+  let sum = 0;
+  for (let i = 1; i < ring.length; i += 1) {
+    sum += ring[i - 1][0] * ring[i][1] - ring[i][0] * ring[i - 1][1];
+  }
+  return Math.abs(sum / 2);
+}
+
 /** 一期的全部政权图层规格（当前月份的控制图：主疆域 + 已并入 + 羁縻 + 名称标注）。 */
 export function buildPolitySpecs(period: ChroniclePeriod, month?: number): PolitySpec[] {
   const resolved = resolvePeriodAt(period, month ?? periodStartMonth(period));
+  const largestId =
+    resolved.activePolities.length > 1
+      ? [...resolved.activePolities].sort(
+          (a, b) => ringArea(b.polity.territory) - ringArea(a.polity.territory),
+        )[0].polity.id
+      : null;
   return resolved.activePolities.map((entry, index) => {
     const polity = entry.polity;
     const color = distinctColor(polity.color, index, resolved.activePolities.length);
@@ -288,6 +323,7 @@ export function buildPolitySpecs(period: ChroniclePeriod, month?: number): Polit
         : undefined,
       labelAt: bboxCenter(polity.territory),
       absorbedNames: entry.absorbedNames,
+      regional: largestId != null && entry.polity.id !== largestId,
     };
   });
 }
@@ -332,6 +368,37 @@ export function buildDivisionSpecs(period: ChroniclePeriod): DivisionSpec[] {
     note: division.note,
     modern: division.modern,
   }));
+}
+
+export interface DivisionRegionSpec {
+  name: string;
+  kind: string;
+  ring: Array<[number, number]>;
+}
+
+/** 州府大致辖区：以治所为圆心的示意环（不是实测边界），放大后随点位一起出现。 */
+export function buildDivisionRegions(period: ChroniclePeriod): DivisionRegionSpec[] {
+  return period.divisions.slice(0, 60).map((division, index) => {
+    const radius = /省|行省|将军/.test(division.kind)
+      ? 1.7
+      : /路|道/.test(division.kind)
+        ? 1.2
+        : /府|州|郡/.test(division.kind)
+          ? 0.8
+          : 0.6;
+    const seed = division.name.length + index;
+    const ring: Array<[number, number]> = [];
+    for (let i = 0; i <= 16; i += 1) {
+      const angle = (i / 16) * Math.PI * 2;
+      const jitter = 0.82 + ((seed * 7 + i * 13) % 17) / 100;
+      ring.push([
+        division.seat[1] + radius * jitter * Math.cos(angle),
+        division.seat[0] + radius * jitter * Math.sin(angle),
+      ]);
+    }
+    ring[ring.length - 1] = [...ring[0]];
+    return { name: division.name, kind: division.kind, ring };
+  });
 }
 
 /** 一期的重要城市采样点（按当前控制方着色；与区划同为 zoom 渐进显隐）。 */

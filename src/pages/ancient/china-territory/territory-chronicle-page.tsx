@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { cn } from "../../../lib/utils";
 import { activeUprisings, inventionsAtOrBefore, monarchAt } from "./chronicle-context";
@@ -24,7 +24,7 @@ import { type ChronicleHover, PeriodDetail } from "./period-detail";
 import { CHRONICLE_PERIODS } from "./registry";
 import "./territory-chronicle.css";
 
-/** 播放定时器步长（毫秒）；1× 下每步推进 3 个月 = 1 年/秒。 */
+/** 播放定时器步长（毫秒）；每步推进 speed 个月（1=1 月/步，12=12 月/步）。 */
 const PLAY_TICK_MS = 250;
 
 /**
@@ -71,8 +71,7 @@ export function TerritoryChroniclePage() {
   const [month, setMonth] = useState(() => readInitialMonth(minMonth, maxMonth));
   const [selectedWarId, setSelectedWarId] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
-  const [speed, setSpeed] = useState<PlaySpeed>(12);
-  const playAccumulatorRef = useRef(0);
+  const [speed, setSpeed] = useState<PlaySpeed>(1);
   const [hover, setHover] = useState<ChronicleHover | null>(null);
   const [layers, setLayers] = useState<LayerVisibility>({
     territory: true,
@@ -129,15 +128,9 @@ export function TerritoryChroniclePage() {
   // 自动播放：按月推进（1× = 1 年/秒），播到最后一月自动停。
   useEffect(() => {
     if (!playing) return;
-    // 速度 = 每月/季/半年/年每秒推进的月数；小数累计到整月才写入状态，
-    // 因此 1 月/秒也能稳定推进，且读数始终为整数月。
-    playAccumulatorRef.current = 0;
+    // 速度档就是「每步推进几个月」：1 = 1 月，3 = 1 季，6 = 半年，12 = 1 年。
     const timer = window.setInterval(() => {
-      playAccumulatorRef.current += (speed * PLAY_TICK_MS) / 1000;
-      const step = Math.floor(playAccumulatorRef.current);
-      if (step <= 0) return;
-      playAccumulatorRef.current -= step;
-      setMonth((current) => Math.min(maxMonth, current + step));
+      setMonth((current) => Math.min(maxMonth, current + speed));
     }, PLAY_TICK_MS);
     return () => window.clearInterval(timer);
   }, [playing, speed, maxMonth]);

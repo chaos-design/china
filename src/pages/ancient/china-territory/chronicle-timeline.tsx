@@ -22,7 +22,7 @@ import { type ChroniclePeriod, ERA_COLORS, ERA_LABELS } from "./types";
  * - 期起点 / 战争 / 控制变更各有刻度，hover 显示对应时间信息。
  */
 
-/** 速度 = 每秒推进的月数：1 月 / 1 季(3 月) / 半年(6 月) / 一年(12 月)。 */
+/** 速度 = 每步推进的月数：1=1 月，3=一季，6=半年，12=一年，24=两年… */
 export const PLAY_SPEEDS = [1, 3, 6, 12, 24, 36, 48] as const;
 export type PlaySpeed = (typeof PLAY_SPEEDS)[number];
 
