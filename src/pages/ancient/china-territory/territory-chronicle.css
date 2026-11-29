@@ -1042,6 +1042,8 @@
 
 /* ---------- 底部月度时间轴（紧凑单行，播放控件只留图标） ---------- */
 .tch-timeline {
+  position: relative;
+  z-index: 700;
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -1301,9 +1303,9 @@
 }
 .tch-timeline-tip {
   position: absolute;
-  bottom: calc(100% + 6px);
+  bottom: calc(100% + 22px);
   transform: translateX(-50%);
-  z-index: 30;
+  z-index: 800;
   min-width: 150px;
   max-width: 250px;
   padding: 5px 8px;
@@ -1779,6 +1781,17 @@
 .tch-battle-inset > header {
   justify-content: space-between;
   border-bottom: 1px solid var(--tch-border);
+  animation: tch-inset-head 0.6s ease-out both;
+}
+@keyframes tch-inset-head {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
 .tch-battle-inset > header strong {
   font-size: 11px;
@@ -1816,6 +1829,17 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  animation: tch-inset-phase 0.5s ease-out both;
+}
+@keyframes tch-inset-phase {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 .tch-inset-phase i {
   width: 5px;
@@ -1838,6 +1862,23 @@
 }
 .tch-battle-inset .leaflet-container {
   background: #0a0a0a;
+}
+.tch-briefing-reopen {
+  position: absolute;
+  right: 12px;
+  top: 48px;
+  z-index: 620;
+  padding: 6px 10px;
+  font-size: 11px;
+  color: var(--tch-accent-2);
+  background: rgba(13, 17, 23, 0.95);
+  border: 1px solid rgba(255, 92, 71, 0.55);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.tch-briefing-reopen:hover {
+  color: var(--tch-text);
+  border-color: var(--tch-accent);
 }
 /* ---------- 战役推进小窗（地图右侧，不压左侧目录与底部时间轴） ---------- */
 .tch-briefing {

@@ -214,12 +214,12 @@ export function ChronicleMapPanel({
         aria-label={activeWar ? `${activeWar.name}战场放大图` : "战场放大图"}
         aria-hidden={activeWar ? undefined : true}
       >
-        <header>
+        <header key={activeWar?.id ?? "empty"}>
           <strong>{activeWar ? `⚔ ${activeWar.name}` : "战场放大"}</strong>
           <span>{activeWar?.year ?? "暂无战役"}</span>
         </header>
         {activeWar?.phases?.length ? (
-          <div className="tch-inset-phase" aria-live="off">
+          <div key={`${activeWar.id}-${phaseIndex}`} className="tch-inset-phase" aria-live="off">
             <i aria-hidden="true" />
             态势：{activeWar.phases[phaseIndex % activeWar.phases.length].year} ·{" "}
             {activeWar.phases[phaseIndex % activeWar.phases.length].text}
@@ -247,6 +247,17 @@ export function ChronicleMapPanel({
           onFocus={() => onWarElementClick(activeWar.id)}
         />
       ) : null}
+      {activeWar?.phases?.length && !briefingOpen ? (
+        <button
+          type="button"
+          className="tch-briefing-reopen"
+          onClick={() => setClosedBriefingFor(null)}
+          aria-label="展开战役推进"
+          title="展开战役推进与阶段详情"
+        >
+          ⚔ 战役推进
+        </button>
+      ) : null}
     </section>
   );
 }
@@ -271,6 +282,15 @@ function WarBriefing({
     if (match && Number(match[1]) <= currentYear) return index;
     return last;
   }, -1);
+  // 时间推进到新阶段时，把该阶段滚入可视区（用 auto，嵌入式浏览器里 smooth 会失效）。
+  const phaseRefs = useRef<Array<HTMLLIElement | null>>([]);
+  useEffect(() => {
+    if (currentPhaseIndex < 0) return;
+    // jsdom 没有 scrollIntoView；浏览器里才真正滚动。
+    const node = phaseRefs.current[currentPhaseIndex];
+    if (typeof node?.scrollIntoView !== "function") return;
+    node.scrollIntoView({ behavior: "auto", block: "nearest" });
+  }, [currentPhaseIndex]);
   return (
     <aside className="tch-briefing" aria-label={`${war.name}战役推进`}>
       <header className="tch-briefing-head">
@@ -303,6 +323,9 @@ function WarBriefing({
         {phases.map((phase, index) => (
           <li
             key={phase.year + phase.text}
+            ref={(node) => {
+              phaseRefs.current[index] = node;
+            }}
             className={index === currentPhaseIndex ? "is-current" : undefined}
           >
             <span className="tch-phase-year">{phase.year}</span>

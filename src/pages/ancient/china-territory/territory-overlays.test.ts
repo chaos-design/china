@@ -15,6 +15,7 @@ import {
   DEFENSE_ZOOM,
   DIVISION_ZOOM,
   directionIndicator,
+  distinctColor,
   findRingSelfIntersection,
   getPeriodBounds,
   insetRing,
@@ -155,6 +156,17 @@ describe("territory-overlays", () => {
     expect(indicator.tip[0] - indicator.path[0][0]).toBeLessThan(
       path[path.length - 1][0] - path[0][0],
     );
+  });
+
+  it("distinctColor separates nearby polity colors and stays a valid hex", () => {
+    const a = distinctColor("#c8442e", 0, 7);
+    const b = distinctColor("#c8442e", 1, 7);
+    expect(a).toMatch(/^#[0-9a-f]{6}$/);
+    expect(b).toMatch(/^#[0-9a-f]{6}$/);
+    expect(a).not.toBe(b);
+    // 分裂期相邻政权色相拉开，不再糊成一片
+    expect(distinctColor("#c8442e", 0, 7)).not.toBe(distinctColor("#c8442e", 6, 7));
+    expect(distinctColor("#c8442e", 0, 1)).toMatch(/^#[0-9a-f]{6}$/);
   });
 
   it("war spec derives arrow polygons with tips, battles, encircles and a padded bounds box", () => {

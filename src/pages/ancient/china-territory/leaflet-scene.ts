@@ -20,6 +20,13 @@ const SIDE_COLORS: Record<1 | 2, string> = { 1: "#dedbd0", 2: "#5fc6d8" };
 /** 羁縻 / 附属藩国的专属色（与实控疆域、进攻防守箭头均不同）。 */
 const VASSEL_COLOR = "#b58cff";
 
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true
+  );
+}
+
 /**
  * Leaflet 场景层（命令式，jsdom 无真实瓦片环境，coverage 排除）。
  * React 侧只通过这一层操作地图：按月份重建控制图、选战争飞行聚焦、
@@ -866,12 +873,21 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
           ]
         : spec.bounds;
     map.invalidateSize({ animate: false, pan: false });
-    map.fitBounds(bounds, { animate: false, padding: [12, 12], maxZoom: 9 });
+    map.flyToBounds(bounds, {
+      padding: [12, 12],
+      maxZoom: 9,
+      duration: prefersReducedMotion() ? 0 : 1.1,
+    });
+    // 容器从隐藏变可见时尺寸会变，重测后再飞一次保证取景准确。
     window.setTimeout(() => {
       if (currentWar?.id !== war.id) return;
       map.invalidateSize({ animate: false, pan: false });
-      map.fitBounds(bounds, { animate: false, padding: [12, 12], maxZoom: 9 });
-    }, 120);
+      map.flyToBounds(bounds, {
+        padding: [12, 12],
+        maxZoom: 9,
+        duration: prefersReducedMotion() ? 0 : 0.9,
+      });
+    }, 160);
   }
 
   return {

@@ -14,6 +14,69 @@ export function toLatLng(ll: LngLat): [number, number] {
   return [ll[1], ll[0]];
 }
 
+function hexToRgb(hex: string): [number, number, number] {
+  const value = hex.replace("#", "");
+  return [
+    parseInt(value.slice(0, 2), 16),
+    parseInt(value.slice(2, 4), 16),
+    parseInt(value.slice(4, 6), 16),
+  ];
+}
+
+function rgbToHsl([r, g, b]: [number, number, number]): [number, number, number] {
+  const rn = r / 255;
+  const gn = g / 255;
+  const bn = b / 255;
+  const max = Math.max(rn, gn, bn);
+  const min = Math.min(rn, gn, bn);
+  const l = (max + min) / 2;
+  const d = max - min;
+  if (d === 0) return [0, 0, l];
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  let h = 0;
+  if (max === rn) h = ((gn - bn) / d) % 6;
+  else if (max === gn) h = (bn - rn) / d + 2;
+  else h = (rn - gn) / d + 4;
+  return [(h * 60 + 360) % 360, s, l];
+}
+
+function hslToHex(h: number, s: number, l: number): string {
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = l - c / 2;
+  const segment = Math.floor(h / 60) % 6;
+  const [r, g, b] = [
+    [c, x, 0],
+    [x, c, 0],
+    [0, c, x],
+    [0, x, c],
+    [x, 0, c],
+    [c, 0, x],
+  ][segment];
+  return `#${[r, g, b]
+    .map((channel) =>
+      Math.round((channel + m) * 255)
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
+}
+
+/**
+ * 同一期的政权颜色若太接近会难以分辨。按序号把色相错开、提高饱和度与明度，
+ * 保留原色系的同时拉开差距；统一王朝（count = 1）只提亮，不改色相。
+ */
+export function distinctColor(hex: string, index: number, count: number): string {
+  const [h, s, l] = rgbToHsl(hexToRgb(hex));
+  if (count <= 1)
+    return hslToHex(h, Math.min(0.82, Math.max(0.5, s)), Math.min(0.62, Math.max(0.5, l)));
+  const spread = Math.min(76, 360 / count);
+  const shiftedHue = (h + (index - (count - 1) / 2) * spread * 0.55 + 360) % 360;
+  const boostedS = Math.min(0.86, Math.max(0.54, s + 0.12 + (index % 2) * 0.05));
+  const boostedL = Math.min(0.68, Math.max(0.48, l + 0.05));
+  return hslToHex(shiftedHue, boostedS, boostedL);
+}
+
 /** 渐进显隐阈值：边防/重要城市在 zoom ≥ 5 出现，区划点在 zoom ≥ 6 出现。 */
 export const DIVISION_ZOOM = 6;
 export const DEFENSE_ZOOM = 5;
@@ -191,8 +254,9 @@ export function insetRing(
 /** 一期的全部政权图层规格（当前月份的控制图：主疆域 + 已并入 + 羁縻 + 名称标注）。 */
 export function buildPolitySpecs(period: ChroniclePeriod, month?: number): PolitySpec[] {
   const resolved = resolvePeriodAt(period, month ?? periodStartMonth(period));
-  return resolved.activePolities.map((entry) => {
+  return resolved.activePolities.map((entry, index) => {
     const polity = entry.polity;
+    const color = distinctColor(polity.color, index, resolved.activePolities.length);
     const ownRing = insetRing(
       smoothRing(polity.territory, {
         seed: `${period.id}/${polity.id}`,
@@ -202,7 +266,7 @@ export function buildPolitySpecs(period: ChroniclePeriod, month?: number): Polit
     return {
       id: polity.id,
       name: polity.name,
-      color: polity.color,
+      color,
       note: polity.note,
       rings: entry.rings.map((ring) => ({
         ring: insetRing(

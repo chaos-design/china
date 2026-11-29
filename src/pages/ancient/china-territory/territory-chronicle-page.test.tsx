@@ -221,8 +221,8 @@ describe("TerritoryChroniclePage", () => {
         });
       }
       const yearText = document.querySelector(".tch-year")?.textContent ?? "";
-      expect(yearText).toMatch(/^前\d+年[一二三四五六七八九十]+月$/);
-      expect(yearText).not.toBe("前2070年一月");
+      expect(yearText).toMatch(/^前\d+-\d{2}$/);
+      expect(yearText).not.toBe("前2070-01");
       fireEvent.click(screen.getByRole("button", { name: "暂停" }));
       expect(screen.getByRole("button", { name: "播放" })).toBeInTheDocument();
     } finally {
@@ -292,6 +292,9 @@ describe("TerritoryChroniclePage", () => {
     expect(within(briefing).getByText(/损失/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "收起战役推进" }));
     expect(screen.queryByRole("complementary", { name: /战役推进/ })).not.toBeInTheDocument();
+    // 收起后仍可从地图右侧重新展开
+    fireEvent.click(screen.getByRole("button", { name: "展开战役推进" }));
+    expect(screen.getByRole("complementary", { name: /秦灭六国战役推进/ })).toBeInTheDocument();
   });
 
   it("refreshes annals and figure status as the month advances", async () => {
@@ -304,7 +307,7 @@ describe("TerritoryChroniclePage", () => {
     fireEvent.change(slider, { target: { value: String(toMonthIndex(-356, 1)) } });
     const annals = within(detail).getByRole("region", { name: "编年速报" });
     expect(annals).toHaveTextContent("商鞅在秦变法");
-    expect(annals).toHaveTextContent("前356年");
+    expect(annals).toHaveTextContent("前356-01");
     expect(within(detail).getByRole("region", { name: "人物动态" })).toHaveTextContent("商鞅");
     expect(screen.getByRole("region", { name: "此刻控制" })).toBeInTheDocument();
     expect(periodStartMonth(zhanguo)).toBeLessThan(toMonthIndex(-356, 1));
@@ -337,8 +340,8 @@ describe("TerritoryChroniclePage", () => {
     fireEvent.click(screen.getByRole("button", { name: /跳到秦（/ }));
     const detail = screen.getByRole("complementary", { name: "当朝详情" });
     const figures = within(detail).getByRole("group", { name: "人物志" });
-    expect(figures).toHaveTextContent("生：前259年一月");
-    expect(figures).toHaveTextContent("卒：前210年七月");
+    expect(figures).toHaveTextContent("生：前259-01");
+    expect(figures).toHaveTextContent("卒：前210-07");
     // 增补人物也进入人物志（王室 / 朝堂 / 意难平）
     expect(figures).toHaveTextContent("胡亥");
     expect(figures).toHaveTextContent("王翦");
