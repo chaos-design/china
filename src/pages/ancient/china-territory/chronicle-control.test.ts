@@ -127,6 +127,60 @@ describe("chronicle control resolution", () => {
     expect(after.polities.find((entry) => entry.polity.id === "a")?.absorbedBy).toBeNull();
   });
 
+  it("applies war-driven territory gains and losses at their months", () => {
+    const period: ChroniclePeriod = {
+      ...makePeriod(),
+      territoryPatches: [
+        {
+          id: "gain",
+          year: 120,
+          month: 6,
+          fromPolityId: "c",
+          toPolityId: "b",
+          fromName: "外部",
+          ring: [
+            [100, 30],
+            [101, 30],
+            [101, 31],
+            [100, 30],
+          ],
+          warId: "w1",
+          note: "夺得一块地",
+        },
+        {
+          id: "lose",
+          year: 130,
+          month: 3,
+          fromPolityId: "b",
+          toPolityId: null,
+          fromName: "敌国",
+          ring: [
+            [102, 30],
+            [103, 30],
+            [103, 31],
+            [102, 30],
+          ],
+          note: "割让一块地",
+        },
+      ],
+    };
+    const before = resolvePeriodAt(period, toMonthIndex(120, 5));
+    expect(
+      before.polities
+        .find((entry) => entry.polity.id === "b")
+        ?.rings.some((r) => r.kind === "gain"),
+    ).toBe(false);
+    const gained = resolvePeriodAt(period, toMonthIndex(120, 6));
+    const b = gained.polities.find((entry) => entry.polity.id === "b")!;
+    expect(b.rings.some((ring) => ring.kind === "gain" && ring.warId === "w1")).toBe(true);
+    const lost = resolvePeriodAt(period, toMonthIndex(130, 3));
+    expect(
+      lost.polities
+        .find((entry) => entry.polity.id === "b")
+        ?.rings.some((ring) => ring.kind === "loss"),
+    ).toBe(true);
+  });
+
   it("resolves every shipped period without overlapping control", () => {
     for (const period of CHRONICLE_PERIODS) {
       for (const month of [

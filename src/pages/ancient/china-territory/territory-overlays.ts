@@ -84,12 +84,16 @@ export const DEFENSE_ZOOM = 5;
 export interface PolityRingSpec {
   /** 闭合环 [lat, lng]（已做曲线化）。 */
   ring: Array<[number, number]>;
-  /** own = 本政权原有疆域；absorbed = 已并入的旧政权疆域。 */
-  kind: "own" | "absorbed";
-  /** 原属政权名（absorbed 时）。 */
+  /** own=原有；absorbed=吞并；gain=战争所得；loss=战争所失。 */
+  kind: "own" | "absorbed" | "gain" | "loss";
+  /** 原属政权 / 外部势力名。 */
   fromName?: string;
-  /** 并入年份（absorbed 时）。 */
+  /** 变更年份。 */
   sinceYear?: number;
+  /** 关联战争 id。 */
+  warId?: string;
+  /** 编年说明。 */
+  note?: string;
 }
 
 export interface PolitySpec {
@@ -311,8 +315,10 @@ export function buildPolitySpecs(period: ChroniclePeriod, month?: number): Polit
           }),
         ).map(toLatLng),
         kind: ring.kind,
-        fromName: ring.fromPolity?.name,
+        fromName: ring.fromName ?? ring.fromPolity?.name,
         sinceYear: ring.sinceYear,
+        warId: ring.warId,
+        note: ring.note,
       })),
       ring: ownRing.map(toLatLng),
       looseRing: polity.looseTerritory

@@ -1466,6 +1466,12 @@
 .tch-territory.is-entering {
   animation: tch-territory-in 1.05s ease-out both;
 }
+.tch-territory.is-gain {
+  filter: drop-shadow(0 0 4px rgba(243, 196, 107, 0.5));
+}
+.tch-territory.is-loss {
+  opacity: 0.55;
+}
 .tch-territory.is-leaving {
   animation: tch-territory-out 1.05s ease-in both;
   pointer-events: none;

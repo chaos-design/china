@@ -268,6 +268,33 @@ describe("chronicle data invariants", () => {
     ).toBeGreaterThanOrEqual(5);
   });
 
+  it("war-driven territory patches are closed, dated and linked to real actors", () => {
+    const allWarIds = new Set(
+      CHRONICLE_PERIODS.flatMap((period) => period.wars.map((war) => war.id)),
+    );
+    let total = 0;
+    for (const period of CHRONICLE_PERIODS) {
+      const ids = new Set(period.polities.map((polity) => polity.id));
+      for (const patch of period.territoryPatches ?? []) {
+        total += 1;
+        expect(ids.has(patch.fromPolityId), `${period.id}: 未知 orig ${patch.fromPolityId}`).toBe(
+          true,
+        );
+        if (patch.toPolityId) {
+          expect(ids.has(patch.toPolityId), `${period.id}: 未知接收方 ${patch.toPolityId}`).toBe(
+            true,
+          );
+        }
+        expect(patch.ring.length).toBeGreaterThanOrEqual(3);
+        expect(patch.ring[0]).toEqual(patch.ring[patch.ring.length - 1]);
+        for (const ll of patch.ring) expect(isLngLatInBounds(ll)).toBe(true);
+        if (patch.warId) expect(allWarIds.has(patch.warId)).toBe(true);
+        expect(patch.note.length).toBeGreaterThan(3);
+      }
+    }
+    expect(total).toBeGreaterThanOrEqual(6);
+  });
+
   it("division and defense samples carry reference places and sourced notes", () => {
     for (const period of CHRONICLE_PERIODS) {
       expect(period.divisions.length).toBeGreaterThanOrEqual(5);

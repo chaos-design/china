@@ -49,7 +49,7 @@ export interface PolityHoverInfo {
   name: string;
   color: string;
   note: string;
-  kind: "own" | "absorbed";
+  kind: "own" | "absorbed" | "gain" | "loss";
   fromName?: string;
   sinceYear?: number;
   absorbedNames: string[];
@@ -304,7 +304,7 @@ export function createTerritoryScene(
   let previousRings: Array<{
     ring: Array<[number, number]>;
     color: string;
-    absorbed: boolean;
+    kind: "own" | "absorbed" | "gain" | "loss";
   }> = [];
   const baseGroup = L.layerGroup().addTo(map);
   const defenseGroup = L.layerGroup().addTo(map);
@@ -534,11 +534,11 @@ export function createTerritoryScene(
       for (const prev of previousRings) {
         L.polygon(prev.ring, {
           color: prev.color,
-          weight: prev.absorbed ? 1 : 2,
+          weight: prev.kind === "own" ? 2 : 1,
           opacity: 0.55,
           fillColor: prev.color,
           fillOpacity: 0.18,
-          dashArray: prev.absorbed ? "3 5" : undefined,
+          dashArray: prev.kind === "own" ? undefined : "3 5",
           interactive: false,
           className: "tch-territory is-leaving",
         }).addTo(ghostGroup);
@@ -565,24 +565,30 @@ export function createTerritoryScene(
     for (const polity of politySpecs) {
       for (const ring of polity.rings) {
         const absorbed = ring.kind === "absorbed";
+        const gain = ring.kind === "gain";
+        const loss = ring.kind === "loss";
+        const faded = absorbed || loss;
         const polygon = L.polygon(ring.ring, {
-          color: polity.color,
-          weight: absorbed ? 1 : 2.2,
-          opacity: absorbed ? 0.55 : 0.95,
-          fillColor: polity.color,
-          fillOpacity: absorbed ? 0.2 : 0.26,
-          dashArray: absorbed ? "3 5" : undefined,
-          className: `tch-territory${absorbed ? " is-absorbed" : ""}${
-            animate ? " is-entering" : ""
-          }`,
+          color: loss ? "#8b949e" : polity.color,
+          weight: faded ? 1 : gain ? 2.6 : 2.2,
+          opacity: faded ? 0.55 : 0.95,
+          fillColor: loss ? "#8b949e" : polity.color,
+          fillOpacity: faded ? 0.18 : gain ? 0.34 : 0.26,
+          dashArray: faded ? "3 5" : undefined,
+          className: `tch-territory is-${ring.kind}${animate ? " is-entering" : ""}`,
         });
         const hoverInfo: PolityHoverInfo = {
           polityId: polity.id,
-          name: absorbed && ring.fromName ? `${ring.fromName}旧疆` : polity.name,
-          color: polity.color,
-          note: absorbed
-            ? `已并入${polity.name}${ring.sinceYear ? `（${formatYear(ring.sinceYear)}）` : ""}`
-            : polity.note,
+          name:
+            (absorbed || gain || loss) && ring.fromName
+              ? `${ring.fromName}${loss ? "旧疆" : "故地"}`
+              : polity.name,
+          color: loss ? "#8b949e" : polity.color,
+          note: ring.note
+            ? ring.note
+            : absorbed
+              ? `已并入${polity.name}${ring.sinceYear ? `（${formatYear(ring.sinceYear)}）` : ""}`
+              : polity.note,
           kind: ring.kind,
           fromName: ring.fromName,
           sinceYear: ring.sinceYear,
@@ -592,7 +598,11 @@ export function createTerritoryScene(
           tooltipHtml(
             hoverInfo.name,
             clampText(hoverInfo.note, 48),
-            absorbed ? `旧界 · 现属${polity.name}` : "点击右侧查看完整说明",
+            loss
+              ? `旧界 · ${ring.sinceYear ? formatYear(ring.sinceYear) : ""}已失`
+              : absorbed || gain
+                ? `战争所得 · 现属${polity.name}`
+                : "点击右侧查看完整说明",
           ),
           {
             className: "tch-tip tch-tip-polity",
@@ -604,12 +614,12 @@ export function createTerritoryScene(
         polygon.on("mouseover", () => callbacks.onPolityHover?.(hoverInfo));
         polygon.on("mouseout", () => callbacks.onPolityHover?.(null));
         baseGroup.addLayer(polygon);
-        // 并入的旧疆在环心补一枚小号标签：写旧政权名，颜色随接管方。
-        if (absorbed) {
+        // 吞并 / 战争增减的局部环在环心补一枚小号标签。
+        if (absorbed || gain || loss) {
           const label = L.marker(bboxCenterLatLng(ring.ring), {
             icon: polityLabelIcon(
-              ring.fromName ? `${ring.fromName}旧疆` : polity.name,
-              polity.color,
+              ring.fromName ? `${ring.fromName}${loss ? "旧疆" : "故地"}` : polity.name,
+              loss ? "#8b949e" : polity.color,
               true,
             ),
             interactive: false,
@@ -653,8 +663,8 @@ export function createTerritoryScene(
     previousRings = politySpecs.flatMap((polity) =>
       polity.rings.map((ring) => ({
         ring: ring.ring,
-        color: polity.color,
-        absorbed: ring.kind === "absorbed",
+        color: ring.kind === "loss" ? "#8b949e" : polity.color,
+        kind: ring.kind,
       })),
     );
 

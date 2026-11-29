@@ -11,6 +11,7 @@ import { QIN_HAN_PERIODS } from "./era-qin-han";
 import { SONG_YUAN_PERIODS } from "./era-song-yuan";
 import { SUI_TANG_PERIODS } from "./era-sui-tang";
 import { WEI_JIN_PERIODS } from "./era-wei-jin";
+import { TERRITORY_PATCHES } from "./territory-patches";
 import type { ChronicleEra, ChronicleFigure, ChroniclePeriod } from "./types";
 import { UPRISING_SITES } from "./uprising-sites";
 import { WAR_STATS } from "./war-stats";
@@ -33,6 +34,7 @@ const BASE_PERIODS: readonly ChroniclePeriod[] = [
 export const CHRONICLE_PERIODS: readonly ChroniclePeriod[] = BASE_PERIODS.map((period) => ({
   ...period,
   annals: period.annals ?? PERIOD_ANNALS[period.id] ?? [],
+  territoryPatches: period.territoryPatches ?? TERRITORY_PATCHES[period.id] ?? [],
   context: (() => {
     const context = period.context ?? PERIOD_CONTEXTS[period.id] ?? {};
     const sites = UPRISING_SITES[period.id] ?? {};

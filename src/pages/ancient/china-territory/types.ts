@@ -98,6 +98,24 @@ export interface CityChange {
   note: string;
 }
 
+/** 战争造成的局部疆域增减（按月份生效，与政权级吞并互补）。 */
+export interface TerritoryPatch {
+  id: string;
+  year: number;
+  month?: number;
+  /** 失去该区域的政权 id。 */
+  fromPolityId: string;
+  /** 接管方 id；null = 退出图面（以虚线旧疆保留）。 */
+  toPolityId: string | null;
+  /** 外部势力名（如「匈奴」「安史」），不要求是本期 polity。 */
+  fromName?: string;
+  /** 局部示意环（闭合，≥3 顶点）。 */
+  ring: readonly LngLat[];
+  /** 关联战争 id（与战役小窗 / 编年关联）。 */
+  warId?: string;
+  note: string;
+}
+
 /** 局部控制区：大环之外的飞地 / 争夺区，按月份切换归属（示意多边形）。 */
 export interface ControlZone {
   id: string;
@@ -311,6 +329,8 @@ export interface ChroniclePeriod {
   cityChanges?: readonly CityChange[];
   /** 局部控制区（飞地 / 争夺区），按月份切换归属。 */
   controlZones?: readonly ControlZone[];
+  /** 战争造成的局部疆域增减（获得 / 失去），按月生效。 */
+  territoryPatches?: readonly TerritoryPatch[];
   /** 编年速报（右侧播放时实时更新；缺省时由战争与控制变更派生）。 */
   annals?: readonly ChronicleAnnal[];
   /** 当期统治（君王 / 暴乱 / 发明），按月实时解析。 */

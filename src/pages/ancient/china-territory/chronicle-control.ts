@@ -23,12 +23,18 @@ export interface ResolvedRing {
   /** 当前控制方。 */
   polity: ChroniclePolity;
   ring: readonly LngLat[];
-  /** own = 本政权原有疆域；absorbed = 已并入的旧政权疆域。 */
-  kind: "own" | "absorbed";
-  /** 原属政权（absorbed 时）。 */
-  fromPolity?: ChroniclePolity;
-  /** 并入年份（absorbed 时）。 */
+  /** own=原有；absorbed=吞并；gain=战争所得；loss=战争所失（虚线旧疆）。 */
+  kind: "own" | "absorbed" | "gain" | "loss";
+  /** 原属政权 / 外部势力（absorbed、gain、loss 时）。 */
+  fromPolity?: ChroniclePolity | null;
+  /** 外部势力名（无对应 polity 时）。 */
+  fromName?: string;
+  /** 变更年份。 */
   sinceYear?: number;
+  /** 关联战争 id。 */
+  warId?: string;
+  /** 一句话编年说明。 */
+  note?: string;
 }
 
 export interface ResolvedPolity {
@@ -165,6 +171,39 @@ export function resolvePeriodAt(period: ChroniclePeriod, month: number): Resolve
     entry.absorbedBy = owner.polity;
   }
 
+  // 战争造成的局部增减：获得归接管方，失去以虚线旧疆保留在原生政权名下。
+  for (const patch of period.territoryPatches ?? []) {
+    if (changeMonth(patch) > month) continue;
+    const from = resolvedById.get(patch.fromPolityId);
+    if (!from) continue;
+    const to = patch.toPolityId
+      ? resolvedById.get(finalOwner(patch.toPolityId) ?? patch.toPolityId)
+      : null;
+    if (to) {
+      to.rings.push({
+        polity: to.polity,
+        ring: patch.ring,
+        kind: "gain",
+        fromPolity: from.polity,
+        fromName: patch.fromName,
+        sinceYear: patch.year,
+        warId: patch.warId,
+        note: patch.note,
+      });
+    } else {
+      from.rings.push({
+        polity: from.polity,
+        ring: patch.ring,
+        kind: "loss",
+        fromPolity: patch.fromPolityId === patch.toPolityId ? from.polity : null,
+        fromName: patch.fromName,
+        sinceYear: patch.year,
+        warId: patch.warId,
+        note: patch.note,
+      });
+    }
+  }
+
   // 城级控制
   const cityChanges = (period.cityChanges ?? [])
     .filter((change) => changeMonth(change) <= month)
@@ -254,7 +293,9 @@ export function controlSignature(resolved: ResolvedPeriod): string {
   for (const entry of resolved.activePolities) {
     parts.push(entry.polity.id);
     for (const ring of entry.rings) {
-      parts.push(`${ring.kind}:${ring.fromPolity?.id ?? "own"}`);
+      parts.push(
+        `${ring.kind}:${ring.fromPolity?.id ?? ring.warId ?? "own"}:${ring.sinceYear ?? ""}`,
+      );
     }
   }
   for (const city of resolved.cities) {
