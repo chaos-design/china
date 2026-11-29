@@ -199,22 +199,40 @@
 
   /* ============ 飞机（俯视 SVG 客机造型） ============ */
   #dart{
-    position:absolute;left:0;top:0;width:40px;height:40px;z-index:1200;
+    position:absolute;left:0;top:0;width:72px;height:72px;z-index:1200;
     pointer-events:none;display:none;
     will-change:transform,left,top;
   }
   #dart svg{display:block;width:100%;height:100%;overflow:visible;
     filter:drop-shadow(0 6px 6px rgba(0,0,0,.35));}
+  /* 引擎：常态呼吸；起飞滑跑加力，更亮更快 */
   @keyframes engineGlow{0%,100%{opacity:.55;}50%{opacity:1;}}
   #dart .engine-glow{animation:engineGlow .5s ease-in-out infinite;
     transform-origin:center;transform-box:fill-box;}
-  /* 尾迹云 */
-  #trail{position:absolute;left:0;top:0;z-index:1190;pointer-events:none;
+  #dart.boost .engine-glow{animation-duration:.2s;
+    filter:brightness(1.8) drop-shadow(0 0 5px #9fe8ff);}
+  /* 起落架 / 襟翼：默认收起，gear-down / flaps-down 时平滑放下 */
+  #dart .gear,#dart .flap{transform-box:fill-box;transform-origin:center;
+    opacity:0;transition:opacity .22s ease,transform .22s ease;}
+  #dart .gear{transform:scale(.2);}
+  #dart .flap{transform:scaleY(.08) translateY(3px);}
+  #dart.gear-down .gear,#dart.flaps-down .flap{opacity:1;transform:none;}
+  /* 尾迹：翼尖涡流（细长白带沿翼展方向扩散），接地/滑跑轮胎烟 */
+  #trail{position:absolute;left:0;top:0;z-index:1185;pointer-events:none;
     width:8px;height:8px;border-radius:50%;display:none;
     background:radial-gradient(circle,rgba(255,255,255,.9),rgba(255,255,255,0));
     transform:translate(-50%,-50%);}
   @keyframes puff{from{opacity:.7;transform:translate(-50%,-50%) scale(.6);}
                   to{opacity:0;transform:translate(-50%,-50%) scale(2.4);}}
+  #trail.wheel-smoke{background:radial-gradient(circle,rgba(222,228,240,.8),rgba(170,182,202,0));}
+  .contrail{position:absolute;left:0;top:0;z-index:1185;pointer-events:none;
+    width:44px;height:10px;border-radius:50%;
+    background:radial-gradient(ellipse at center,rgba(255,255,255,.72),rgba(255,255,255,0) 72%);
+    mix-blend-mode:screen;}
+  @keyframes contrail{
+    from{opacity:.62;transform:translate(-50%,-50%) rotate(var(--ca,0deg)) scaleX(.45) scaleY(.4);}
+    to{opacity:0;transform:translate(-50%,-50%) rotate(var(--ca,0deg)) scaleX(1.5) scaleY(2.6);}
+  }
   /* 命中冲击波 */
   #impact{position:absolute;left:0;top:0;width:10px;height:10px;border-radius:50%;
     border:3px solid var(--accent);z-index:1190;display:none;pointer-events:none;
@@ -438,11 +456,25 @@
         <ellipse class="engine-glow" cx="40" cy="50" rx="4" ry="7" fill="url(#glowGrad)"/>
         <path d="M30 28 L4 40 L4 45 L30 38 Z" fill="url(#wingGrad)"/>
         <path d="M34 28 L60 40 L60 45 L34 38 Z" fill="url(#wingGrad)"/>
+        <!-- 襟翼：起降时放下、巡航时收起 -->
+        <g class="flap">
+          <path d="M30 43 L6 44 L8 52 L30 48 Z" fill="#ffcf47" stroke="#c98a1e" stroke-width="0.5"/>
+          <path d="M34 43 L58 44 L56 52 L34 48 Z" fill="#ff9a45" stroke="#c96a1e" stroke-width="0.5"/>
+        </g>
         <path d="M30 50 L18 56 L18 58 L30 55 Z" fill="#ffd95a"/>
         <path d="M34 50 L46 56 L46 58 L34 55 Z" fill="#ffd95a"/>
         <path d="M32 4 C37 8 38 18 38 30 C38 44 36 54 32 60 C28 54 26 44 26 30 C26 18 27 8 32 4 Z" fill="url(#bodyGrad)" stroke="#3a4673" stroke-width="0.6"/>
         <path d="M31 8 C33 16 33 44 31 56" stroke="#ffffff" stroke-width="1.1" stroke-linecap="round" opacity="0.7" fill="none"/>
         <ellipse cx="32" cy="11" rx="3" ry="4" fill="#2b3a67" opacity="0.85"/>
+        <!-- 起落架：起降时放下、巡航时收起 -->
+        <g class="gear">
+          <ellipse cx="32" cy="59" rx="2.4" ry="3.4" fill="#1d2338"/>
+          <ellipse cx="21" cy="51" rx="3" ry="4.2" fill="#1d2338"/>
+          <ellipse cx="43" cy="51" rx="3" ry="4.2" fill="#1d2338"/>
+          <ellipse cx="32" cy="58.6" rx="0.8" ry="1.2" fill="#9aa6c8"/>
+          <ellipse cx="21" cy="50.5" rx="1" ry="1.5" fill="#9aa6c8"/>
+          <ellipse cx="43" cy="50.5" rx="1" ry="1.5" fill="#9aa6c8"/>
+        </g>
       </svg>
     </div>
     <div id="trail"></div>
@@ -1529,39 +1561,45 @@ map.on('movestart zoomstart', hideSpotTip);
 map.on('zoomend moveend', ()=>{ if(viewMode==='province') renderCityLabels(); });
 
 /* =========================================================================
- *  飞机飞行动画系统（简化版）：滑行 → 盘旋 → 飞行 → 降落
- *  —— 机头始终对齐运动方向；全程地理锚定，地图拖拽/缩放时飞机贴合航迹。
+ *  飞机飞行动画系统：加速滑跑 → 抬轮爬升 → 盘旋 → 巡航 → 进近拉平 → 接地
+ *  —— 俯视透视姿态（pitch 俯仰 / roll 滚转）+ 翼尖涡流；全程地理锚定，
+ *     地图拖拽/缩放时飞机贴合航迹。
  * ========================================================================= */
 const dart = document.getElementById('dart');
 const dartSvg = dart.querySelector('svg');
 const impact = document.getElementById('impact');
 const trail = document.getElementById('trail');
 
-// 飞机状态
-const plane = {x:0, y:0, lng:0, lat:0, heading:0, alt:0,
-               liftPx:0, bank:0, scale:0.5, visible:false, geoLocked:false};
+// 飞机状态（pitch 正为抬头、roll 正为右倾）
+const plane = {x:0, y:0, lng:0, lat:0, heading:0, pitch:0, roll:0, alt:0,
+               liftPx:0, scale:0.5, visible:false, geoLocked:false};
 const CRUISE_LIFT = 90;
 
 function setAltShadow(h){
-  const dy=4+12*h, blur=4+10*h, op=0.4-0.15*h;
+  const dy=6+18*h, blur=5+14*h, op=0.4-0.15*h;
   dartSvg.style.filter=`drop-shadow(0 ${dy.toFixed(1)}px ${blur.toFixed(1)}px rgba(0,0,0,${op.toFixed(2)}))`;
 }
-function placePlane(x,y,heading,bank,scaleBase){
-  const sc=(scaleBase!=null?scaleBase:0.5)*(0.85+0.3*plane.alt);
-  plane.x=x; plane.y=y; plane.heading=heading;
+// 俯视透视：先绕机身纵轴滚转、再绕横轴俯仰、最后转航向；
+// 透视让机头抬起时近大远小，爬升/进近的姿态一眼可辨。
+function placePlane(x,y,heading,pitch,roll,scaleBase){
+  const sc=scaleBase!=null?scaleBase:0.5;   // 近大远小由尺度表达，高度另由 lift + 阴影表达
+  plane.x=x; plane.y=y; plane.heading=heading; plane.pitch=pitch||0; plane.roll=roll||0;
   const rx=Math.round(x), ry=Math.round(y);
   dart.style.left=rx+'px'; dart.style.top=ry+'px';
-  dart.style.transform=`translate3d(-50%,-50%,0) rotateZ(${heading.toFixed(2)}deg) rotateY(${(bank||0).toFixed(2)}deg) scale(${sc.toFixed(3)})`;
+  dart.style.transform=
+    `translate3d(-50%,-50%,0) perspective(520px) rotateZ(${heading.toFixed(2)}deg) `+
+    `rotateX(${(-(pitch||0)).toFixed(2)}deg) rotateY(${(roll||0).toFixed(2)}deg) scale(${sc.toFixed(3)})`;
   setAltShadow(plane.alt);
 }
 function drawPlane(){
   const base=geoToPixel(plane.lng,plane.lat);
-  placePlane(base.x,base.y-plane.liftPx,plane.heading,plane.bank,plane.scale);
+  placePlane(base.x,base.y-plane.liftPx,plane.heading,plane.pitch,plane.roll,plane.scale);
 }
 function lerpAngle(a,b,t){
   let d=b-a; while(d>180)d-=360; while(d<-180)d+=360;
   return a+d*t;
 }
+function smooth(t){ return t*t*(3-2*t); }
 function geoToPixel(lng,lat){
   const p=map.latLngToContainerPoint([lat,lng]);
   return {x:p.x, y:p.y};
@@ -1577,16 +1615,31 @@ function clampPixelToChina(px,py){
 // 地图移动时重绘飞机
 map.on('move zoom zoomanim',()=>{ if(plane.visible&&plane.geoLocked) drawPlane(); });
 
-let trailTimer=null;
-function spawnTrail(x,y){
-  const t=trail.cloneNode(); t.id=''; t.style.cssText=trail.style.cssText;
+// 翼尖涡流：两道细长白带沿翼展方向生成、向外扩散消失（比散点更像真实凝结尾迹）
+function spawnContrail(x,y,heading,spread){
+  const h=heading*Math.PI/180, wx=Math.cos(h), wy=Math.sin(h);
+  for(const s of [-1,1]){
+    const t=document.createElement('div');
+    t.className='contrail';
+    t.style.left=(x+wx*spread*s)+'px';
+    t.style.top=(y+wy*spread*s)+'px';
+    t.style.setProperty('--ca',heading+'deg');
+    t.style.animation='contrail .9s ease-out forwards';
+    mapWrap.appendChild(t);
+    setTimeout(()=>t.remove(),900);
+  }
+}
+// 轮胎烟：滑跑与接地瞬间贴地扩散的灰色烟团
+function spawnSmoke(x,y){
+  const t=trail.cloneNode(); t.id=''; t.className='wheel-smoke';
+  t.style.cssText=trail.style.cssText;
   t.style.left=x+'px'; t.style.top=y+'px'; t.style.display='block';
-  t.style.animation='puff .8s ease-out forwards';
+  t.style.animation='puff .7s ease-out forwards';
   mapWrap.appendChild(t);
-  setTimeout(()=>t.remove(),800);
+  setTimeout(()=>t.remove(),700);
 }
 
-// 飞行：从当前地理坐标沿贝塞尔弧线飞向目标
+// 飞行：沿贝塞尔弧线飞向目标，机头对齐切线、转弯压坡度、翼尖拉出涡流
 function flyPlane(tLng,tLat,opts={}){
   return new Promise(resolve=>{
     const sLng=plane.lng, sLat=plane.lat;
@@ -1595,16 +1648,17 @@ function flyPlane(tLng,tLat,opts={}){
     const route=opts.route;
     plane.geoLocked=true; plane.visible=true;
     dart.style.display='block';
+    dart.classList.remove('boost','gear-down','flaps-down');   // 巡航：收起起落架/襟翼
     const sp0=geoToPixel(sLng,sLat), tp0=geoToPixel(tLng,tLat);
     let cpx,cpy;
     if(route==='ns'){ cpx=sp0.x; cpy=tp0.y-arc*0.4; }
     else{ cpx=(sp0.x+tp0.x)/2; cpy=(sp0.y+tp0.y)/2-arc; }
     const cpC=clampPixelToChina(cpx,cpy);
     const ctrlLL=map.containerPointToLatLng([cpC.x,cpC.y]);
-    let prevX=plane.x, prevY=plane.y, puffAcc=0, lastH=plane.heading, hInit=false;
+    let prevX=plane.x, prevY=plane.y, puffAcc=0, lastH=plane.heading, lastRoll=0, hInit=false;
     function frame(now){
       let k=(now-t0)/dur; if(k>1)k=1;
-      const e=0.5-0.5*Math.cos(Math.PI*k);
+      const e=smooth(k);
       const sp=geoToPixel(sLng,sLat), tp=geoToPixel(tLng,tLat), cp=geoToPixel(ctrlLL.lng,ctrlLL.lat);
       const u=1-e;
       const gx=u*u*sp.x+2*u*e*cp.x+e*e*tp.x;
@@ -1612,18 +1666,19 @@ function flyPlane(tLng,tLat,opts={}){
       const tx=2*u*(cp.x-sp.x)+2*e*(tp.x-cp.x);
       const ty=2*u*(cp.y-sp.y)+2*e*(tp.y-cp.y);
       const rawH=Math.atan2(ty,tx)*180/Math.PI+90;
-      const heading=hInit?lerpAngle(lastH,rawH,0.2):rawH;
+      const heading=hInit?lerpAngle(lastH,rawH,0.16):rawH;
       let dh=heading-lastH; while(dh>180)dh-=360; while(dh<-180)dh+=360;
-      const bank=Math.max(-15,Math.min(15,dh*8));
-      lastH=heading; hInit=true;
+      const targetRoll=Math.max(-22,Math.min(22,dh*14));       // 转弯越急，坡度越大
+      const roll=lastRoll+(targetRoll-lastRoll)*0.12;         // 平滑压/回坡度，避免抖动
+      lastH=heading; lastRoll=roll; hInit=true;
       const lift=CRUISE_LIFT;
       const x=gx, y=gy-lift;
       const gll=map.containerPointToLatLng([gx,gy]);
       plane.lng=gll.lng; plane.lat=gll.lat; plane.liftPx=lift; plane.alt=1;
-      plane.heading=heading; plane.bank=bank; plane.scale=0.55;
-      placePlane(x,y,heading,bank,0.55);
+      plane.heading=heading; plane.pitch=0; plane.roll=roll; plane.scale=0.52;
+      placePlane(x,y,heading,0,roll,0.52);
       puffAcc+=Math.hypot(x-prevX,y-prevY);
-      if(puffAcc>26){ spawnTrail(prevX,prevY); puffAcc=0; }
+      if(puffAcc>24){ spawnContrail(x,y,heading,18+Math.abs(roll)*0.35); puffAcc=0; }
       prevX=x; prevY=y;
       if(k<1) requestAnimationFrame(frame); else resolve();
     }
@@ -1631,44 +1686,51 @@ function flyPlane(tLng,tLat,opts={}){
   });
 }
 
-// 起飞：滑跑→抬轮→爬升
+// 起飞：加速滑跑 → 抬轮 → 爬升 → 转入巡航（姿态/起落架/襟翼/引擎加力联动）
 function takeoff(gLng,gLat,opts={}){
   return new Promise(resolve=>{
-    const dur=opts.dur||2000, t0=performance.now();
+    const dur=opts.dur||2200, t0=performance.now();
     plane.geoLocked=true; plane.visible=true;
     dart.style.display='block';
+    dart.classList.add('boost','gear-down','flaps-down');   // 放襟翼/起落架、引擎加力
     const g0=geoToPixel(gLng,gLat);
     let hdg=plane.heading||0;
     if(opts.toLng!=null&&opts.toLat!=null){
       const tp=geoToPixel(opts.toLng,opts.toLat);
       hdg=Math.atan2(tp.y-g0.y,tp.x-g0.x)*180/Math.PI+90;
     }
-    const startH=plane.heading||hdg;
     const hRad=hdg*Math.PI/180;
     const fx=Math.sin(hRad), fy=-Math.cos(hRad);
-    const ROLL=60, CLIMB_FWD=80;
-    let prevX=g0.x, prevY=g0.y, puffAcc=0;
+    const ROLL=110, CLIMB=90;
+    let prevX=g0.x, prevY=g0.y, puffAcc=0, gearUp=false, flapUp=false;
     function frame(now){
       let k=(now-t0)/dur; if(k>1)k=1;
-      let fwd, lift, scale;
-      const ROLLP=0.34;
-      if(k<ROLLP){
-        const t1=k/ROLLP, acc=t1*t1;
-        fwd=ROLL*acc; lift=0; scale=0.42+0.06*t1;
-      }else{
-        const t2=(k-ROLLP)/(1-ROLLP), s=t2*t2*(3-2*t2);
-        fwd=ROLL+CLIMB_FWD*s; lift=CRUISE_LIFT*s; scale=0.48+0.12*s;
+      let fwd, lift, pitch, scale;
+      if(k<0.38){                                   // 加速滑跑：机头微低、轮烟
+        const t=k/0.38; fwd=ROLL*t*t; lift=0; pitch=-3; scale=0.6-0.03*t;
+      }else if(k<0.52){                             // 抬轮：前轮离地、机头抬起
+        const t=(k-0.38)/0.14, s=smooth(t);
+        fwd=ROLL+CLIMB*0.15*s; lift=14*s; pitch=-3+15*s; scale=0.57-0.02*s;
+      }else if(k<0.86){                             // 爬升：持续爬高，逐渐收起襟翼/起落架
+        const t=(k-0.52)/0.34, s=smooth(t);
+        fwd=ROLL+CLIMB*(0.15+0.85*s); lift=14+(CRUISE_LIFT-14)*s;
+        pitch=12-5*s; scale=0.55-0.03*s;
+      }else{                                        // 转入平飞巡航
+        const t=(k-0.86)/0.14, s=smooth(t);
+        fwd=ROLL+CLIMB+30*s; lift=CRUISE_LIFT; pitch=7*(1-s); scale=0.52;
       }
-      const heading=lerpAngle(startH,hdg,Math.min(1,k/0.18));
+      if(!gearUp && k>0.58){ gearUp=true; dart.classList.remove('gear-down'); }
+      if(!flapUp && k>0.68){ flapUp=true; dart.classList.remove('flaps-down'); }
       const g=geoToPixel(gLng,gLat);
       const groundX=g.x+fx*fwd, groundY=g.y+fy*fwd;
       const x=groundX, y=groundY-lift;
       const gll=map.containerPointToLatLng([groundX,groundY]);
       plane.lng=gll.lng; plane.lat=gll.lat; plane.liftPx=lift;
-      plane.alt=lift/CRUISE_LIFT; plane.heading=heading; plane.bank=0; plane.scale=scale;
-      placePlane(x,y,heading,0,scale);
+      plane.alt=lift/CRUISE_LIFT; plane.heading=hdg; plane.pitch=pitch; plane.roll=0; plane.scale=scale;
+      placePlane(x,y,hdg,pitch,0,scale);
       puffAcc+=Math.hypot(x-prevX,y-prevY);
-      if(puffAcc>16){ spawnTrail(prevX,prevY+(lift>4?0:8)); puffAcc=0; }
+      if(lift>18){ if(puffAcc>22){ spawnContrail(x,y,hdg,16); puffAcc=0; } }
+      else if(puffAcc>14){ spawnSmoke(prevX,prevY); puffAcc=0; }
       prevX=x; prevY=y;
       if(k<1) requestAnimationFrame(frame); else resolve();
     }
@@ -1676,46 +1738,51 @@ function takeoff(gLng,gLat,opts={}){
   });
 }
 
-// 降落：巡航高度沿进近方向下降，带拉平收沉
+// 降落：进近下俯 → 拉平抬头 → 接地轻弹（姿态/起落架/襟翼/轮胎烟联动）
 function land(tLng,tLat,opts={}){
   return new Promise(resolve=>{
     const sLng=plane.lng, sLat=plane.lat, dur=opts.dur||1800, t0=performance.now();
-    const startH=plane.heading, startBank=plane.bank;
+    const startH=plane.heading;               // 保持进近航向，不随微小位移空转
     plane.geoLocked=true; plane.visible=true;
     dart.style.display='block';
-    let prevX=plane.x, prevY=plane.y, puffAcc=0;
+    dart.classList.add('gear-down','flaps-down'); dart.classList.remove('boost');
+    let prevX=plane.x, prevY=plane.y, puffAcc=0, touched=false;
     function frame(now){
       let k=(now-t0)/dur; if(k>1)k=1;
-      const e=k*k*(3-2*k);
-      const lng=sLng+(tLng-sLng)*e, lat=sLat+(tLat-sLat)*e;
-      const sp=geoToPixel(sLng,sLat), tp=geoToPixel(tLng,tLat);
+      const lng=sLng+(tLng-sLng)*k, lat=sLat+(tLat-sLat)*k;
       const g=geoToPixel(lng,lat);
-      const approachH=Math.atan2(tp.y-sp.y,tp.x-sp.x)*180/Math.PI+90;
-      const heading=lerpAngle(startH,approachH,Math.min(1,k/0.4));
-      const flare=1-Math.pow(1-k,3);
-      const lift=CRUISE_LIFT*(1-flare);
-      const bank=(1-Math.min(1,k*2))*startBank*0.5;
-      const x=g.x, y=g.y-lift;
-      plane.lng=lng; plane.lat=lat; plane.heading=heading; plane.bank=bank;
-      plane.liftPx=lift; plane.alt=1-flare; plane.scale=0.55-0.12*e;
-      placePlane(x,y,heading,bank,plane.scale);
-      puffAcc+=Math.hypot(x-prevX,y-prevY);
-      if(puffAcc>26){ spawnTrail(prevX,prevY); puffAcc=0; }
+      let lift, pitch, scale;
+      if(k<0.62){                              // 稳定进近：机头下俯、匀速下降
+        const t=k/0.62; lift=CRUISE_LIFT*(1-0.78*t); pitch=-8; scale=0.52+0.03*t;
+      }else if(k<0.9){                         // 拉平：下降率骤减、机头抬起
+        const t=(k-0.62)/0.28, s=smooth(t);
+        lift=CRUISE_LIFT*0.22*(1-0.72*s); pitch=-8+14*s; scale=0.55+0.04*s;
+      }else{                                   // 接地：机头回正、起落架压缩回弹 + 轮胎烟
+        const t=(k-0.9)/0.1, s=smooth(t);
+        lift=CRUISE_LIFT*0.0616*(1-s); pitch=6*(1-s);
+        scale=(0.59+0.03*s)*(1-0.08*Math.sin(Math.PI*t));
+        if(!touched){ touched=true; spawnSmoke(g.x,g.y); if(navigator.vibrate) navigator.vibrate(35); }
+      }
+      const heading=startH, x=g.x, y=g.y-lift;
+      plane.lng=lng; plane.lat=lat; plane.heading=heading; plane.pitch=pitch; plane.roll=0;
+      plane.liftPx=lift; plane.alt=lift/CRUISE_LIFT; plane.scale=scale;
+      placePlane(x,y,heading,pitch,0,scale);
+      if(lift>26){ puffAcc+=Math.hypot(x-prevX,y-prevY);
+        if(puffAcc>24){ spawnContrail(x,y,heading,16); puffAcc=0; } }
       prevX=x; prevY=y;
       if(k<1) requestAnimationFrame(frame);
       else{
         const tp2=geoToPixel(tLng,tLat);
-        plane.liftPx=0; plane.alt=0;
+        plane.liftPx=0; plane.alt=0; plane.pitch=0;
         showImpact(tp2.x,tp2.y);
-        if(navigator.vibrate) navigator.vibrate(40);
-        setTimeout(()=>resolve(),220);
+        setTimeout(()=>resolve(),180);
       }
     }
     requestAnimationFrame(frame);
   });
 }
 
-// 盘旋：绕地理锚定圆心做匀速椭圆绕飞
+// 盘旋：绕地理锚定圆心做椭圆绕飞，进出盘旋平滑压坡度
 function circle(cx,cy,opts={}){
   return new Promise(resolve=>{
     const R=opts.r||90, loops=opts.loops||1, dur=opts.dur||1700, t0=performance.now();
@@ -1743,15 +1810,15 @@ function circle(cx,cy,opts={}){
       const dir=loops>=0?1:-1;
       const rawH=Math.atan2(dir*0.6*Math.cos(ang),dir*(-Math.sin(ang)))*180/Math.PI+90;
       const heading=hInit?lerpAngle(lastH,rawH,0.25):rawH; lastH=heading; hInit=true;
-      const bank=14*Math.min(1,k/0.14)*Math.min(1,(1-k)/0.14);
+      const roll=18*Math.min(1,k/0.14)*Math.min(1,(1-k)/0.14);
       const lift=CRUISE_LIFT;
       const x=gx, y=gy-lift;
       const gll=map.containerPointToLatLng([gx,gy]);
       plane.lng=gll.lng; plane.lat=gll.lat; plane.liftPx=lift; plane.alt=1;
-      plane.heading=heading; plane.bank=bank; plane.scale=0.58;
-      placePlane(x,y,heading,bank,0.58);
+      plane.heading=heading; plane.pitch=0; plane.roll=roll; plane.scale=0.54;
+      placePlane(x,y,heading,0,roll,0.54);
       puffAcc+=Math.hypot(x-prevX,y-prevY);
-      if(puffAcc>26){ spawnTrail(prevX,prevY); puffAcc=0; }
+      if(puffAcc>24){ spawnContrail(x,y,heading,18+Math.abs(roll)*0.35); puffAcc=0; }
       prevX=x; prevY=y;
       if(k<1) requestAnimationFrame(frame); else resolve({x:gx,y:gy,ang});
     }
@@ -1767,7 +1834,7 @@ function showImpact(x,y){
   setTimeout(()=>impact.style.display='none',600);
 }
 
-function hidePlane(){ plane.visible=false; plane.geoLocked=false; dart.style.display='none'; }
+function hidePlane(){ plane.visible=false; plane.geoLocked=false; dart.style.display='none'; dart.className=''; }
 
 /* =========================================================================
  *  筛选 UI：按国家标准「地理大区」筛选省份（行政区划，非景点标签）
@@ -1861,7 +1928,7 @@ btn.onclick = async ()=>{
   const departPix = geoToPixel(depart.lng, depart.lat);
   plane.lng=depart.lng; plane.lat=depart.lat;
   plane.x=departPix.x; plane.y=departPix.y;
-  plane.alt=0; plane.liftPx=0; plane.heading=0;
+  plane.alt=0; plane.liftPx=0; plane.heading=0; plane.pitch=0; plane.roll=0;
   plane.visible=true; plane.geoLocked=true;
   setStatus('🛫 飞机从 <b style=”color:#ffcc33”>'+depart.city+'</b> 滑行起飞…');
   showImpact(departPix.x, departPix.y);
@@ -1923,7 +1990,8 @@ btn.onclick = async ()=>{
   const capPix = geoToPixel(cap.lng, cap.lat);
   plane.lng=cap.lng; plane.lat=cap.lat;
   plane.x=capPix.x; plane.y=capPix.y;
-  plane.alt=0; plane.liftPx=0; plane.visible=true; plane.geoLocked=true;
+  plane.alt=0; plane.liftPx=0; plane.heading=0; plane.pitch=0; plane.roll=0;
+  plane.visible=true; plane.geoLocked=true;
   setStatus('🛫 飞机从省会 <b style=”color:#ffcc33”>'+cap.city+'</b> 起飞，省内巡游…');
   await takeoff(cap.lng, cap.lat, {toLng:city.lng, toLat:city.lat, dur:2000});
 
