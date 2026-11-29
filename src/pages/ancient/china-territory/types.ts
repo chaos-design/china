@@ -98,7 +98,39 @@ export interface CityChange {
   note: string;
 }
 
-/** 战争造成的局部疆域增减（按月份生效，与政权级吞并互补）。 */
+/**
+ * 疆域演变阶段：把「一个政权一整块静态极盛图」拆成按时间推进的阶段环。
+ *
+ * 阶段按 since(含) → until(含) 排序，当前月落在哪个阶段就画哪个环；没有
+ * 阶段覆盖的月份回落到 polity.territory。这样「从小到大、鼎盛、收缩」
+ * 成为同一条连续时间轴上的几何变化，而不是整块环的透明度渐变。
+ * phase 是读图提示（rise/peak/decline），不是史实定论。
+ */
+export interface TerritoryStage {
+  id: string;
+  /** 阶段示意环（闭合，≥3 顶点），据谭其骧《中国历史地图集》概化。 */
+  ring: readonly LngLat[];
+  /** 生效起年（含）。 */
+  sinceYear: number;
+  sinceMonth?: number;
+  /** 失效止年（含）；缺省 = 一直有效到下一阶段 / 期终。 */
+  untilYear?: number;
+  untilMonth?: number;
+  /** 一句话说明（tooltip / 编年速报）。 */
+  note: string;
+  /** 「先战斗后吞并」：关联触发本阶段变更的战争 id。 */
+  warId?: string;
+  /** 阶段性质（仅用于读图着色与提示）。 */
+  phase?: "rise" | "peak" | "decline";
+}
+
+/**
+ * 战争造成的局部疆域增减（按月份生效，与政权级吞并互补）。
+ *
+ * stages 存在时，patch 不再是「单月一次性贴一个疤」：按月份依次选用
+ * stages 里最后一条 <= 当前的环，把「打仗 → 蚕食 → 割让/吞并」拆成
+ * 多个中间态；until 之后 patch 自动失效（如起义军占领后又被平叛收复）。
+ */
 export interface TerritoryPatch {
   id: string;
   year: number;
@@ -109,18 +141,42 @@ export interface TerritoryPatch {
   toPolityId: string | null;
   /** 外部势力名（如「匈奴」「安史」），不要求是本期 polity。 */
   fromName?: string;
-  /** 局部示意环（闭合，≥3 顶点）。 */
+  /** 局部示意环（闭合，≥3 顶点）。无 stages 时使用本环。 */
   ring: readonly LngLat[];
+  /** 渐进阶段（按月份选用当前环）。 */
+  stages?: readonly {
+    year: number;
+    month?: number;
+    ring: readonly LngLat[];
+    note?: string;
+  }[];
+  /** 失效止年（含）；缺省 = 一直有效。 */
+  untilYear?: number;
+  untilMonth?: number;
   /** 关联战争 id（与战役小窗 / 编年关联）。 */
   warId?: string;
   note: string;
 }
 
-/** 局部控制区：大环之外的飞地 / 争夺区，按月份切换归属（示意多边形）。 */
+/**
+ * 局部控制区：飞地 / 争夺区 / **起义军与割据势力的地盘**。
+ *
+ * ring 是单一示意环；ringStages 让同一块地盘按时间从小到大、再随平叛
+ * 收缩。changes 表达归属迁移（含「平叛后归原主」「无人控制」）。两者
+ * 叠加即可叙述「起义 → 攻城略地 → 鼎盛 → 败亡」的完整过程，而不是一
+ * 上来就画最大疆域。
+ */
 export interface ControlZone {
   id: string;
   name: string;
   ring: readonly LngLat[];
+  /** 地盘范围的阶段演变（按月份选最后一个 <= 当前的环）。 */
+  ringStages?: readonly {
+    year: number;
+    month?: number;
+    ring: readonly LngLat[];
+    note?: string;
+  }[];
   /** 初始控制方。 */
   polityId: string;
   /** 控制权变更（按时间顺序）。 */
@@ -131,6 +187,14 @@ export interface ControlZone {
     by: string | null;
     note?: string;
   }[];
+  /** 势力性质（读图着色与提示）。 */
+  kind?: "uprising" | "regional" | "fringe";
+  /** 生效起年（含）；缺省全期有效（起义未爆发前不出现）。 */
+  sinceYear?: number;
+  sinceMonth?: number;
+  /** 失效止年（含）；缺省全期有效。 */
+  untilYear?: number;
+  untilMonth?: number;
   note: string;
 }
 
@@ -226,8 +290,10 @@ export interface ChroniclePolity {
   color: string;
   /** 疆域要点说明（控制范围、四至、政区背景，2–4 句）。 */
   note: string;
-  /** 主疆域示意多边形（闭合，≥3 个顶点）。 */
+  /** 主疆域示意多边形（闭合，≥3 个顶点）；无 territoryStages 时全期有效。 */
   territory: readonly LngLat[];
+  /** 疆域的阶段演变（按月份选当前环，表达扩张 / 鼎盛 / 收缩）。 */
+  territoryStages?: readonly TerritoryStage[];
   /** 羁縻 / 势力范围（虚线绘制，可缺省）。 */
   looseTerritory?: readonly LngLat[];
   capitals: readonly PolityCapital[];

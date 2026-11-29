@@ -10,7 +10,7 @@ import {
 } from "./chronicle-time";
 import type { PolityHoverInfo, WarOpHoverInfo } from "./leaflet-scene";
 import { RareName } from "./rare-pinyin";
-import { buildPolitySpecs, buildWarList, divisionsAt } from "./territory-overlays";
+import { buildPolitySpecs, buildWarList, buildZoneSpecs, divisionsAt } from "./territory-overlays";
 import {
   type ChronicleFigure,
   type ChroniclePeriod,
@@ -259,6 +259,24 @@ export function PeriodDetail({
           ) : (
             <p className="tch-court-empty">当前月份没有正在处置的暴乱记录。</p>
           )}
+          {(() => {
+            const zones = buildZoneSpecs(period, month);
+            if (zones.length === 0) return null;
+            return (
+              <section className="tch-uprising-realm" aria-label="起义军与割据地盘演变">
+                <h4>地盘演变 · 从小据点到攻陷再到平叛</h4>
+                {zones.map((zone) => (
+                  <p key={zone.id}>
+                    <strong>
+                      {zone.kind === "uprising" ? "▲" : "割据"} {zone.name}
+                    </strong>
+                    <span>{zone.polityName ? `现属${zone.polityName}` : "叛军占据"}</span>
+                    {zone.stageNote ? <em>{zone.stageNote}</em> : null}
+                  </p>
+                ))}
+              </section>
+            );
+          })()}
           {period.context?.uprisings && period.context.uprisings.length > uprisings.length ? (
             <details open className="tch-fold tch-court-fold">
               <summary>

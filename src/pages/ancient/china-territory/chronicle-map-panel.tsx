@@ -49,11 +49,7 @@ interface ChronicleMapPanelProps {
   resolved: ResolvedPeriod;
   activeWar: WarEvent | null;
   pastWars: readonly WarEvent[];
-  /** 用户显式点选的战争（非年度自动上线）——只对它做 flyTo 聚焦。 */
-  selectedWar: WarEvent | null;
   layers: LayerVisibility;
-  /** 自动播放时把新上线的战役战场框进取景（手动选战不打断）。 */
-  playing: boolean;
   /** 正在小地图里逐阶段模拟的战役；结束后回调页面继续推进时间轴。 */
   simulatingWarId: string | null;
   onSimulationComplete: () => void;
@@ -68,9 +64,7 @@ export function ChronicleMapPanel({
   resolved,
   activeWar,
   pastWars,
-  selectedWar,
   layers,
-  playing,
   simulatingWarId,
   onSimulationComplete,
   onWarElementClick,
@@ -123,6 +117,11 @@ export function ChronicleMapPanel({
   useEffect(() => {
     inset?.setWar(activeWar);
   }, [inset, activeWar]);
+
+  // 小地图同步当前疆域范围、攻陷战场、防御设施与起义军地盘。
+  useEffect(() => {
+    inset?.setContext(period, month);
+  }, [inset, period, month]);
 
   // 没有战役可放大时，小地图锁定当前朝代的国都区域，而不是留一块空白。
   const capital = useMemo(() => buildCapitalSpecs(period, month)[0] ?? null, [period, month]);
@@ -179,25 +178,9 @@ export function ChronicleMapPanel({
     scene.setWarState(activeWar, pastWars, month);
   }, [scene, activeWar, pastWars, month, warSignature]);
 
-  // 自动播放时战役上线：把战场与部署大致框选进可见区域，避免只留下小箭头。
-  const lastAutoFitRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!scene || !playing || !activeWar) return;
-    if (lastAutoFitRef.current === activeWar.id) return;
-    lastAutoFitRef.current = activeWar.id;
-    if (!prefersReducedMotion()) scene.fitWarArea(activeWar);
-  }, [scene, activeWar, playing]);
-
-  // 显式选中的战争才飞行聚焦（年度自动上线不打断浏览视角）。
-  const lastFlownRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!scene || !selectedWar) return;
-    if (lastFlownRef.current === selectedWar.id) return;
-    lastFlownRef.current = selectedWar.id;
-    if (!prefersReducedMotion()) {
-      scene.flyToWar(selectedWar);
-    }
-  }, [scene, selectedWar]);
+  // 大地图保持全局视角：战役上线、显式选战都不再自动 flyToBounds。
+  // 战斗过程与局部战场由右下小地图承载；只有用户在战役推进窗里点击
+  // 「在地图上聚焦战场」才主动改变主图视角（见下方 WarBriefing）。
 
   // 图层开关逐键同步。
   useEffect(() => {
@@ -274,22 +257,6 @@ export function ChronicleMapPanel({
             规模：{activeWar.scale ?? "史无确数"} · 损失：{activeWar.losses ?? "史无确数"}
           </div>
         ) : null}
-        {activeWar?.phases?.length && insetOpen ? (
-          <ol className="tch-inset-phases">
-            {activeWar.phases.map((phase, index) => (
-              <li
-                key={`${phase.year}-${phase.text}`}
-                className={
-                  index === phaseIndex % activeWar.phases!.length ? "is-current" : undefined
-                }
-                title={`${phase.year} · ${phase.text}`}
-              >
-                <span>{phase.year}</span>
-                <span>{phase.text}</span>
-              </li>
-            ))}
-          </ol>
-        ) : null}
         <div ref={insetRef} className="tch-battle-inset-map" />
         <footer>
           {activeWar ? (
@@ -309,7 +276,9 @@ export function ChronicleMapPanel({
           war={activeWar}
           month={month}
           onClose={() => setClosedBriefingFor(activeWar?.id ?? null)}
-          onFocus={() => onWarElementClick(activeWar.id)}
+          onFocus={() => {
+            if (scene && activeWar && !prefersReducedMotion()) scene.flyToWar(activeWar);
+          }}
         />
       ) : null}
       {activeWar?.phases?.length && !briefingOpen ? (

@@ -181,6 +181,42 @@ describe("chronicle control resolution", () => {
     ).toBe(true);
   });
 
+  it("evolves territory rings by stage and rolls uprising zones from rise to suppression", () => {
+    const tang = CHRONICLE_PERIODS.find((period) => period.id === "tang")!;
+    const early = resolvePeriodAt(tang, toMonthIndex(755, 12));
+    const peak = resolvePeriodAt(tang, toMonthIndex(756, 6));
+    const after = resolvePeriodAt(tang, toMonthIndex(764, 1));
+    const zone = (resolved: typeof early) =>
+      resolved.zones.find((z) => z.zone.id === "anshi-realm");
+    // 叛军地盘随战事扩大：从河北到两京之间。
+    expect(zone(early)?.ring).toBeDefined();
+    expect(zone(peak)?.ring).toBeDefined();
+    expect(zone(peak)?.stageNote).toMatch(/两京/);
+    // 平叛后地盘退出图面。
+    expect(zone(after)).toBeUndefined();
+    // 朝代主疆域本身也随阶段演变（西汉河西 → 西域都护）。
+    const han = CHRONICLE_PERIODS.find((period) => period.id === "xi-han")!;
+    const ownRing = (month: number) =>
+      resolvePeriodAt(han, month)
+        .polities.find((entry) => entry.polity.id === "han-empire")!
+        .rings.find((ring) => ring.kind === "own")!;
+    expect(ownRing(toMonthIndex(-110, 1)).stageId).toBe("han-hexi");
+    expect(ownRing(toMonthIndex(-50, 1)).stageId).toBe("han-xiyu");
+    expect(ownRing(toMonthIndex(-110, 1)).ring).not.toEqual(ownRing(toMonthIndex(-50, 1)).ring);
+  });
+
+  it("advances staged war patches (ceded territory grows then stops)", () => {
+    const qing = CHRONICLE_PERIODS.find((period) => period.id === "qing")!;
+    const at1842 = resolvePeriodAt(qing, toMonthIndex(1842, 9));
+    const at1898 = resolvePeriodAt(qing, toMonthIndex(1898, 7));
+    const loss = (resolved: typeof at1842) =>
+      resolved.polities
+        .find((entry) => entry.polity.id === "qing-empire")!
+        .rings.filter((ring) => ring.kind === "loss");
+    expect(loss(at1842).some((ring) => ring.stageId?.includes("1842"))).toBe(true);
+    expect(loss(at1898).some((ring) => ring.stageId?.includes("1898"))).toBe(true);
+  });
+
   it("resolves every shipped period without overlapping control", () => {
     for (const period of CHRONICLE_PERIODS) {
       for (const month of [

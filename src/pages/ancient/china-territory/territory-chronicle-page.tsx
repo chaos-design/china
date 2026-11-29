@@ -307,12 +307,22 @@ export function TerritoryChroniclePage() {
             <i className="tch-legend-vassal" />
             藩属
           </span>
-          <span
-            className="tch-legend-era"
-            title="AD（Anno Domini）= 公元后，BC（Before Christ）= 公元前；历史纪年没有公元 0 年"
-          >
-            公元 / 公元前
-          </span>
+          <details className="tch-legend-era">
+            <summary title="AD（Anno Domini）= 公元后，BC（Before Christ）= 公元前；历史纪年没有公元 0 年">
+              公元 / 公元前
+            </summary>
+            <div className="tch-era-note">
+              <p>
+                <b>BC</b>（Before Christ，公元前）数字越大越早；<b>AD</b>（Anno
+                Domini，公元后）数字越大越晚。历史纪年没有公元 0 年，BC 1 的下一年就是 AD 1。
+              </p>
+              <p>
+                时间轴用连续<b>月份序号</b>计时：BC 年份先加 1 消去「无 0 年」空洞，再乘 12
+                加上月份。起点「夏」BC 2070-01 为序号 −24828，终点「清」AD 1912-12 为
+                22955；播放速度档表示每 250 毫秒推进几个月（默认 12，即每步一年），而非每秒月数。
+              </p>
+            </div>
+          </details>
         </div>
       </header>
 
@@ -324,9 +334,7 @@ export function TerritoryChroniclePage() {
           resolved={resolved}
           activeWar={activeWar}
           pastWars={pastWars}
-          selectedWar={selectedWar}
           layers={layers}
-          playing={playing}
           simulatingWarId={simulatingWarId}
           onSimulationComplete={finishSimulation}
           onWarElementClick={(warId) => selectWar(warId)}

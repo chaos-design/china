@@ -128,10 +128,43 @@
   display: inline-block;
 }
 .tch-legend-era {
+  position: relative;
   color: #7d8590;
   font-size: 10px;
   cursor: help;
   border-bottom: 1px dotted var(--tch-border);
+}
+.tch-legend-era > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.tch-legend-era > summary::-webkit-details-marker {
+  display: none;
+}
+.tch-era-note {
+  position: absolute;
+  top: 18px;
+  right: 0;
+  z-index: 900;
+  width: 320px;
+  padding: 10px 12px;
+  background: rgba(13, 17, 23, 0.98);
+  border: 1px solid var(--tch-border);
+  border-radius: 6px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.7);
+  color: #c9d1d9;
+  font-size: 11px;
+  line-height: 1.6;
+  cursor: default;
+}
+.tch-era-note p {
+  margin: 0 0 6px;
+}
+.tch-era-note p:last-child {
+  margin-bottom: 0;
+}
+.tch-era-note b {
+  color: var(--tch-accent-2);
 }
 .tch-legend-arrow::after {
   content: "";
@@ -775,6 +808,41 @@
 .tch-invention-impact {
   color: #6faf8f;
 }
+/* 起义军 / 割据地盘的阶段演变（从小据点到攻陷再到平叛） */
+.tch-uprising-realm {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px dashed rgba(224, 83, 63, 0.5);
+  border-radius: 5px;
+  background: rgba(224, 83, 63, 0.06);
+}
+.tch-uprising-realm h4 {
+  margin: 0 0 6px;
+  font-size: 11px;
+  color: #ff8a72;
+  font-weight: 700;
+}
+.tch-uprising-realm p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  margin: 4px 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #c9d1d9;
+}
+.tch-uprising-realm strong {
+  color: #ffb199;
+}
+.tch-uprising-realm span {
+  color: var(--tch-muted);
+}
+.tch-uprising-realm em {
+  flex: 1 1 100%;
+  color: #9fb0c3;
+  font-style: normal;
+}
 /* ---------- 人物动态（编年高亮） ---------- */
 .tch-live-figures {
   list-style: none;
@@ -1165,9 +1233,9 @@
   flex: 1;
   min-width: 0;
   position: relative;
-  height: 40px;
+  height: 58px;
 }
-/* 时代名独占一行（11px），朝代色带紧随其后，均不写长名在轨道上 */
+/* 时代名独占一行（11px），朝代短名错行再占 14px，色带与刻度顺次下移 */
 .tch-era-labels {
   position: absolute;
   top: 0;
@@ -1194,10 +1262,45 @@
   pointer-events: auto;
   cursor: default;
 }
+/* 朝代短名：20 期全部常驻，奇偶错行避免相邻标签相撞 */
+.tch-period-labels {
+  position: absolute;
+  top: 11px;
+  left: 0;
+  right: 0;
+  height: 14px;
+  pointer-events: none;
+}
+.tch-period-name {
+  position: absolute;
+  top: 0;
+  height: 7px;
+  padding: 0;
+  background: none;
+  border: 0;
+  font-family: inherit;
+  font-size: 9px;
+  line-height: 7px;
+  letter-spacing: 0.5px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: visible;
+  opacity: 0.72;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.tch-period-name.is-row-2 {
+  top: 7px;
+}
+.tch-period-name.is-current {
+  opacity: 1;
+  font-weight: 800;
+  text-shadow: 0 0 6px rgba(255, 92, 71, 0.8);
+}
 /* 朝代色带：每期一条，起止由 left/width 表达；点击跳到该期 */
 .tch-period-bands {
   position: absolute;
-  top: 11px;
+  top: 26px;
   left: 0;
   right: 0;
   height: 6px;
@@ -1226,7 +1329,7 @@
 }
 .tch-range {
   position: absolute;
-  top: 17px;
+  top: 32px;
   left: 0;
   width: 100%;
   height: 16px;
@@ -1266,7 +1369,7 @@
 }
 .tch-ticks {
   position: absolute;
-  top: 33px;
+  top: 48px;
   left: 0;
   right: 0;
   height: 7px;
@@ -1329,7 +1432,7 @@
 /* 游标圆点：明显、带光晕，位置平滑过渡，避免播放时抖动 */
 .tch-cursor {
   position: absolute;
-  top: 17px;
+  top: 32px;
   bottom: 5px;
   width: 2px;
   background: linear-gradient(180deg, var(--tch-accent), rgba(255, 92, 71, 0.25));
@@ -1856,8 +1959,8 @@
   right: 12px;
   bottom: 12px;
   z-index: 600;
-  width: 296px;
-  height: 248px;
+  width: 380px;
+  height: 400px;
   display: flex;
   flex-direction: column;
   background: rgba(13, 17, 23, 0.95);
@@ -2023,10 +2126,24 @@
   flex-shrink: 0;
 }
 .tch-battle-inset-map {
-  flex: 1 1 120px;
-  height: 120px;
-  min-height: 120px;
+  flex: 1 1 260px;
+  height: 260px;
+  min-height: 200px;
   background: #0a0a0a;
+}
+/* 小地图里的攻陷城池名（战场标记旁，不压住战场图标） */
+.tch-inset-battle-name {
+  display: inline-block;
+  transform: translate(8px, -50%);
+  padding: 1px 4px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #ffe6a0;
+  text-shadow:
+    0 0 4px #000,
+    0 0 8px #000;
+  white-space: nowrap;
+  pointer-events: none;
 }
 /* 小地图不套主图压暗滤镜，保证放大后卫星影像清楚 */
 .tch-battle-inset .leaflet-tile-pane {
@@ -2057,7 +2174,7 @@
   position: absolute;
   right: 12px;
   top: 48px;
-  bottom: 272px;
+  bottom: 424px;
   z-index: 600;
   width: 296px;
   display: flex;
@@ -2297,7 +2414,7 @@
     max-width: calc(100% - 24px);
   }
   .tch-battle-inset {
-    width: min(296px, calc(100% - 20px));
+    width: min(380px, calc(100% - 20px));
     right: 10px;
     bottom: 10px;
   }
@@ -2305,7 +2422,7 @@
     width: min(300px, calc(100% - 20px));
     right: 10px;
     top: 50px;
-    bottom: 268px;
+    bottom: 420px;
   }
   .tch-detail {
     width: 100%;

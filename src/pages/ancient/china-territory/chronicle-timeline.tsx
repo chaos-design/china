@@ -52,6 +52,15 @@ function clampPercent(value: number): number {
   return Math.min(92, Math.max(8, value));
 }
 
+/**
+ * 轨道上的朝代短名：只取朝代主体（「唐·吐蕃·突厥」→「唐」），
+ * 窄期再压到两字。完整名称仍由色带 hover、目录与读数承载。
+ */
+function shortPeriodName(name: string, narrow: boolean): string {
+  const main = name.split(/[·（(]/)[0].trim();
+  return narrow ? main.slice(0, 2) : main.slice(0, 3);
+}
+
 export function ChronicleTimeline({
   periods,
   events,
@@ -205,6 +214,35 @@ export function ChronicleTimeline({
                 onMouseLeave={() => setHover(null)}
               >
                 {ERA_LABELS[band.era]}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* 朝代名常驻行：20 期全部标名，窄期两字、宽期三字，奇偶错行防叠字 */}
+        <div className="tch-period-labels" aria-hidden="true">
+          {periodBands.map((band) => {
+            const left = monthRatio(band.startMonth, minMonth, maxMonth) * 100;
+            const width = monthRatio(band.endMonth, minMonth, maxMonth) * 100 - left;
+            return (
+              <button
+                key={`name-${band.period.id}`}
+                type="button"
+                tabIndex={-1}
+                className={cn(
+                  "tch-period-name",
+                  band.periodIndex % 2 === 1 && "is-row-2",
+                  band.periodIndex === periodIndex && "is-current",
+                )}
+                style={{
+                  left: `${left}%`,
+                  width: `${Math.max(width, 0)}%`,
+                  color: ERA_COLORS[band.era],
+                }}
+                title={`${band.period.display ?? band.period.name} · ${band.period.yearLabel}`}
+                onClick={() => onSeek(band.startMonth)}
+              >
+                {shortPeriodName(band.period.display ?? band.period.name, width < 1.8)}
               </button>
             );
           })}

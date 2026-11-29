@@ -6,6 +6,7 @@ import type {
   ControlChange,
   ControlZone,
   LngLat,
+  TerritoryStage,
 } from "./types";
 
 /**
@@ -35,6 +36,10 @@ export interface ResolvedRing {
   warId?: string;
   /** 一句话编年说明。 */
   note?: string;
+  /** 当前阶段 id（疆域阶段演变时，用于签名与 tooltip）。 */
+  stageId?: string;
+  /** 阶段性质：rise/peak/decline（读图着色）。 */
+  phase?: "rise" | "peak" | "decline";
 }
 
 export interface ResolvedPolity {
@@ -70,6 +75,8 @@ export interface ResolvedCity {
 
 export interface ResolvedZone {
   zone: ControlZone;
+  /** 当前月份的实际范围（ringStages 演进后的环）。 */
+  ring: readonly LngLat[];
   polity: ChroniclePolity | null;
   /** 当前生效的最后一条变更。 */
   change?: {
@@ -78,6 +85,8 @@ export interface ResolvedZone {
     by: string | null;
     note?: string;
   };
+  /** 当前范围阶段的说明（起义地盘从小到大的读图提示）。 */
+  stageNote?: string;
 }
 
 export interface ResolvedPeriod {
@@ -100,6 +109,46 @@ export interface ResolvedPeriod {
 
 function changeMonth(change: { year: number; month?: number }): number {
   return toMonthIndex(change.year, change.month ?? 1);
+}
+
+function endMonth(untilYear: number, untilMonth?: number): number {
+  return toMonthIndex(untilYear, untilMonth ?? 12);
+}
+
+/**
+ * 疆域阶段：在 since(含)–until(含) 区间内取最后一个生效的阶段。
+ * 以此实现「逐步扩张 → 鼎盛 → 收缩 / 平叛」的连续几何演变。
+ */
+function territoryStageAt(
+  stages: readonly TerritoryStage[] | undefined,
+  month: number,
+): TerritoryStage | null {
+  if (!stages?.length) return null;
+  let found: TerritoryStage | null = null;
+  for (const stage of stages) {
+    if (toMonthIndex(stage.sinceYear, stage.sinceMonth ?? 1) > month) break;
+    const until =
+      stage.untilYear != null
+        ? endMonth(stage.untilYear, stage.untilMonth)
+        : Number.POSITIVE_INFINITY;
+    if (month <= until) found = stage;
+  }
+  return found;
+}
+
+/** 从按年月排列的环阶段中取当前月实际生效的环（缺省回落到 base）。 */
+function stagedRingAt<T extends { year: number; month?: number; ring: readonly LngLat[] }>(
+  stages: readonly T[] | undefined,
+  month: number,
+  base: readonly LngLat[],
+): { ring: readonly LngLat[]; entry: T | null } {
+  if (!stages?.length) return { ring: base, entry: null };
+  let found: T | null = null;
+  for (const stage of stages) {
+    if (changeMonth(stage) <= month) found = stage;
+    else break;
+  }
+  return found ? { ring: found.ring, entry: found } : { ring: base, entry: null };
 }
 
 /** 解析某期在某月的控制状态。 */
@@ -139,10 +188,20 @@ export function resolvePeriodAt(period: ChroniclePeriod, month: number): Resolve
         ? (byId.get(absorbed.by) ?? null)
         : null
       : undefined;
+    // 主疆域按阶段演变：当前月的环取代静态极盛环，形成扩张/收缩过程。
+    const stage = territoryStageAt(polity.territoryStages, month);
     return {
       polity,
       rings: [
-        { polity, ring: polity.territory, kind: "own" as const },
+        {
+          polity,
+          ring: stage?.ring ?? polity.territory,
+          kind: "own" as const,
+          stageId: stage?.id,
+          phase: stage?.phase,
+          note: stage?.note,
+          sinceYear: stage?.sinceYear,
+        },
         ...(polity.islands ?? []).map((region) => ({
           polity,
           ring: region.ring,
@@ -185,34 +244,42 @@ export function resolvePeriodAt(period: ChroniclePeriod, month: number): Resolve
   }
 
   // 战争造成的局部增减：获得归接管方，失去以虚线旧疆保留在原生政权名下。
+  // 带 stages 的 patch 按月份推进多个中间态（先战斗、再蚕食、后吞并/割让），
+  // until 到期后自动失效（如起义军地盘被平叛收复）。
   for (const patch of period.territoryPatches ?? []) {
     if (changeMonth(patch) > month) continue;
+    if (patch.untilYear != null && month > endMonth(patch.untilYear, patch.untilMonth)) continue;
     const from = resolvedById.get(patch.fromPolityId);
     if (!from) continue;
     const to = patch.toPolityId
       ? resolvedById.get(finalOwner(patch.toPolityId) ?? patch.toPolityId)
       : null;
+    const { ring, entry } = stagedRingAt(patch.stages, month, patch.ring);
+    const stageId = entry ? `${patch.id}:${entry.year}-${entry.month ?? 1}` : undefined;
+    const note = entry?.note ?? patch.note;
     if (to) {
       to.rings.push({
         polity: to.polity,
-        ring: patch.ring,
+        ring,
         kind: "gain",
         fromPolity: from.polity,
         fromName: patch.fromName,
         sinceYear: patch.year,
         warId: patch.warId,
-        note: patch.note,
+        note,
+        stageId,
       });
     } else {
       from.rings.push({
         polity: from.polity,
-        ring: patch.ring,
+        ring,
         kind: "loss",
         fromPolity: patch.fromPolityId === patch.toPolityId ? from.polity : null,
         fromName: patch.fromName,
         sinceYear: patch.year,
         warId: patch.warId,
-        note: patch.note,
+        note,
+        stageId,
       });
     }
   }
@@ -268,20 +335,31 @@ export function resolvePeriodAt(period: ChroniclePeriod, month: number): Resolve
     };
   }
 
-  // 局部控制区
-  const zones: ResolvedZone[] = (period.controlZones ?? []).map((zone) => {
-    const changes = (zone.changes ?? [])
-      .filter((change) => changeMonth(change) <= month)
-      .sort((a, b) => changeMonth(a) - changeMonth(b));
-    const change = changes[changes.length - 1];
-    const rawOwnerId = change ? change.by : zone.polityId;
-    const ownerId = rawOwnerId ? (finalOwner(rawOwnerId) ?? rawOwnerId) : null;
-    return {
-      zone,
-      polity: ownerId ? (byId.get(ownerId) ?? null) : null,
-      change,
-    };
-  });
+  // 局部控制区（含起义军 / 割据势力）：范围按阶段从小到大地演变，
+  // 归属按 changes 迁移（平叛后归原主 / 无人控制）。
+  const zones: ResolvedZone[] = (period.controlZones ?? [])
+    .filter((zone) => {
+      if (zone.sinceYear != null && month < toMonthIndex(zone.sinceYear, zone.sinceMonth ?? 1))
+        return false;
+      if (zone.untilYear != null && month > endMonth(zone.untilYear, zone.untilMonth)) return false;
+      return true;
+    })
+    .map((zone) => {
+      const changes = (zone.changes ?? [])
+        .filter((change) => changeMonth(change) <= month)
+        .sort((a, b) => changeMonth(a) - changeMonth(b));
+      const change = changes[changes.length - 1];
+      const rawOwnerId = change ? change.by : zone.polityId;
+      const ownerId = rawOwnerId ? (finalOwner(rawOwnerId) ?? rawOwnerId) : null;
+      const { ring, entry } = stagedRingAt(zone.ringStages, month, zone.ring);
+      return {
+        zone,
+        ring,
+        polity: ownerId ? (byId.get(ownerId) ?? null) : null,
+        change,
+        stageNote: entry?.note,
+      };
+    });
 
   const activePolities = polities.filter((entry) => entry.active);
   const controlHistory = changes.slice().reverse();
@@ -307,7 +385,7 @@ export function controlSignature(resolved: ResolvedPeriod): string {
     parts.push(entry.polity.id);
     for (const ring of entry.rings) {
       parts.push(
-        `${ring.kind}:${ring.fromPolity?.id ?? ring.warId ?? "own"}:${ring.sinceYear ?? ""}`,
+        `${ring.kind}:${ring.fromPolity?.id ?? ring.warId ?? "own"}:${ring.sinceYear ?? ""}:${ring.stageId ?? ""}`,
       );
     }
   }
@@ -315,7 +393,7 @@ export function controlSignature(resolved: ResolvedPeriod): string {
     parts.push(`${city.name}:${city.polity?.id ?? "none"}`);
   }
   for (const zone of resolved.zones) {
-    parts.push(`${zone.zone.id}:${zone.polity?.id ?? "none"}`);
+    parts.push(`${zone.zone.id}:${zone.polity?.id ?? "none"}:${zone.stageNote ?? ""}`);
   }
   return parts.join("|");
 }

@@ -29,6 +29,7 @@ const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   createInset: vi.fn(),
   setInsetWar: vi.fn(),
+  setInsetContext: vi.fn(),
   setInsetFallback: vi.fn(),
   destroyInset: vi.fn(),
   setPeriod: vi.fn(),
@@ -36,7 +37,6 @@ const mocks = vi.hoisted(() => ({
   setLayerVisible: vi.fn(),
   setModernLabels: vi.fn(),
   flyToWar: vi.fn(),
-  fitWarArea: vi.fn(),
   resetView: vi.fn(),
   destroy: vi.fn(),
 }));
@@ -53,7 +53,6 @@ function makeSceneStub() {
     setLayerVisible: mocks.setLayerVisible,
     setModernLabels: mocks.setModernLabels,
     flyToWar: mocks.flyToWar,
-    fitWarArea: mocks.fitWarArea,
     resetView: mocks.resetView,
     destroy: mocks.destroy,
   };
@@ -78,6 +77,7 @@ beforeEach(() => {
   mocks.create.mockImplementation(() => makeSceneStub());
   mocks.createInset.mockImplementation(() => ({
     setWar: mocks.setInsetWar,
+    setContext: mocks.setInsetContext,
     setFallback: mocks.setInsetFallback,
     destroy: mocks.destroyInset,
   }));
@@ -147,7 +147,8 @@ describe("TerritoryChroniclePage", () => {
         ),
       ).toBe(true),
     );
-    expect(mocks.flyToWar).toHaveBeenCalledWith(expect.objectContaining({ id: "mingtiao" }));
+    // 大地图保持全局视角：选战不再自动 flyTo，细节交给小地图。
+    expect(mocks.flyToWar).not.toHaveBeenCalled();
     expect(mocks.setInsetWar).toHaveBeenCalledWith(expect.objectContaining({ id: "mingtiao" }));
     expect(screen.getByRole("region", { name: /鸣条之战战场放大图/ })).toBeInTheDocument();
     expect(screen.getByText("地图已聚焦战场，再次点击取消")).toBeInTheDocument();
@@ -181,6 +182,15 @@ describe("TerritoryChroniclePage", () => {
     // 滑杆按月跳转，直接改变读数
     fireEvent.change(slider, { target: { value: String(firstMonth + 40) } });
     expect(Number((slider as HTMLInputElement).value)).toBe(firstMonth + 40);
+  });
+
+  it("shows a short dynasty name for every period on the timeline", async () => {
+    renderPage();
+    await waitFor(() => expect(mocks.setPeriod).toHaveBeenCalled());
+    const names = document.querySelectorAll(".tch-period-name");
+    expect(names).toHaveLength(20);
+    expect(Array.from(names).some((node) => node.textContent === "秦")).toBe(true);
+    expect(Array.from(names).some((node) => node.textContent === "明")).toBe(true);
   });
 
   it("clicking a dynasty band on the progress track seeks to that period", async () => {
@@ -245,7 +255,7 @@ describe("TerritoryChroniclePage", () => {
     }
   });
 
-  it("frames the battle area when a campaign appears during playback", async () => {
+  it("keeps the main map global when a campaign appears during playback", async () => {
     vi.useFakeTimers();
     window.history.replaceState({}, "", `/?date=${encodeURIComponent("BC 260-01")}`);
     try {
@@ -255,7 +265,9 @@ describe("TerritoryChroniclePage", () => {
       await act(async () => {
         await vi.advanceTimersByTimeAsync(250);
       });
-      expect(mocks.fitWarArea).toHaveBeenCalledWith(expect.objectContaining({ id: "changping" }));
+      // 战役细节在右下小地图呈现，主图不抢镜头。
+      expect(mocks.setInsetWar).toHaveBeenCalledWith(expect.objectContaining({ id: "changping" }));
+      expect(mocks.flyToWar).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
       window.history.replaceState({}, "", "/");
@@ -331,6 +343,9 @@ describe("TerritoryChroniclePage", () => {
     expect(screen.getByRole("group", { name: "图层开关" })).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "历代编年" })).toBeInTheDocument();
     expect(screen.getByTitle(/AD（Anno Domini）= 公元后/)).toHaveTextContent("公元 / 公元前");
+    expect(screen.getByTitle(/AD（Anno Domini）= 公元后/).parentElement?.textContent).toContain(
+      "月份序号",
+    );
   });
 
   it("wars with phase progressions open the right-side map briefing window", async () => {

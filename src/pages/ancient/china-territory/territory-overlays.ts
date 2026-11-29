@@ -94,6 +94,10 @@ export interface PolityRingSpec {
   warId?: string;
   /** 编年说明。 */
   note?: string;
+  /** 当前疆域阶段 id（阶段演变时）。 */
+  stageId?: string;
+  /** 阶段性质（读图着色）。 */
+  phase?: "rise" | "peak" | "decline";
 }
 
 export interface PolitySpec {
@@ -177,6 +181,37 @@ export function buildUprisingSpecs(period: ChroniclePeriod): UprisingSpec[] {
       brief: `${uprising.brief}（处置：${uprising.suppression}）`,
       source: uprising.source,
     }));
+}
+
+/** 起义军 / 割据势力地盘的当前范围（供主图与小地图共同消费）。 */
+export interface ZoneSpec {
+  id: string;
+  name: string;
+  ring: Array<[number, number]>;
+  /** 当前归属方颜色；无人控制时用警示色。 */
+  color: string;
+  polityName: string | null;
+  kind: "uprising" | "regional" | "fringe";
+  note: string;
+  /** 当前阶段说明（从小到大的读图提示）。 */
+  stageNote?: string;
+}
+
+/** 把 controlZones 折叠到当前月份：范围随阶段演变，归属随变更迁移。 */
+export function buildZoneSpecs(period: ChroniclePeriod, month?: number): ZoneSpec[] {
+  const resolved = resolvePeriodAt(period, month ?? periodStartMonth(period));
+  return resolved.zones.map((zone) => ({
+    id: zone.zone.id,
+    name: zone.zone.name,
+    ring: insetRing(
+      smoothRing(zone.ring, { seed: `${period.id}/${zone.zone.id}`, wobble: 0.02 }),
+    ).map(toLatLng),
+    color: zone.polity?.color ?? "#e0533f",
+    polityName: zone.polity?.name ?? null,
+    kind: zone.zone.kind ?? "fringe",
+    note: zone.zone.note,
+    stageNote: zone.stageNote,
+  }));
 }
 
 export interface DefenseSpec {
@@ -287,17 +322,19 @@ function ringArea(ring: readonly (readonly [number, number])[]): number {
 /** 一期的全部政权图层规格（当前月份的控制图：主疆域 + 已并入 + 羁縻 + 名称标注）。 */
 export function buildPolitySpecs(period: ChroniclePeriod, month?: number): PolitySpec[] {
   const resolved = resolvePeriodAt(period, month ?? periodStartMonth(period));
+  // 「极盛大环」只用于分裂期辨识主体，实际绘制取当前月的阶段环。
+  const areaOf = (rings: readonly { ring: readonly (readonly [number, number])[] }[]): number =>
+    Math.max(0, ...rings.map((ring) => ringArea(ring.ring)));
   const largestId =
     resolved.activePolities.length > 1
-      ? [...resolved.activePolities].sort(
-          (a, b) => ringArea(b.polity.territory) - ringArea(a.polity.territory),
-        )[0].polity.id
+      ? [...resolved.activePolities].sort((a, b) => areaOf(b.rings) - areaOf(a.rings))[0].polity.id
       : null;
   return resolved.activePolities.map((entry, index) => {
     const polity = entry.polity;
     const color = distinctColor(polity.color, index, resolved.activePolities.length);
+    const currentRing = entry.rings.find((ring) => ring.kind === "own")?.ring ?? polity.territory;
     const ownRing = insetRing(
-      smoothRing(polity.territory, {
+      smoothRing(currentRing, {
         seed: `${period.id}/${polity.id}`,
         wobble: 0.012,
       }),
@@ -319,6 +356,8 @@ export function buildPolitySpecs(period: ChroniclePeriod, month?: number): Polit
         sinceYear: ring.sinceYear,
         warId: ring.warId,
         note: ring.note,
+        stageId: ring.stageId,
+        phase: ring.phase,
       })),
       ring: ownRing.map(toLatLng),
       looseRing: polity.looseTerritory
@@ -327,7 +366,7 @@ export function buildPolitySpecs(period: ChroniclePeriod, month?: number): Polit
             samplesPerSegment: 5,
           }).map(toLatLng)
         : undefined,
-      labelAt: bboxCenter(polity.territory),
+      labelAt: bboxCenter(currentRing),
       absorbedNames: entry.absorbedNames,
       regional: largestId != null && entry.polity.id !== largestId,
     };

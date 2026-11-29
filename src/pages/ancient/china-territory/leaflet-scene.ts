@@ -2,6 +2,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 
 import { formatYear } from "./chronicle-time";
+import { estimateLabelWidth, type LabelItem, placeMapLabels } from "./map-label-layout";
 import {
   buildCapitalSpecs,
   buildCitySpecs,
@@ -12,6 +13,7 @@ import {
   buildPolitySpecs,
   buildUprisingSpecs,
   buildWarSpec,
+  buildZoneSpecs,
   DEFENSE_ZOOM,
   DIVISION_ZOOM,
   getPeriodBounds,
@@ -94,7 +96,7 @@ const AMAP_ATTRIBUTION = "© AutoNavi (高德地图)";
 /** 编年目录已移至左下，左上只需留出控制读数。 */
 const FIT_PADDING_TOP_LEFT: [number, number] = [24, 24];
 /** 右侧战役小窗 + 右下局部放大 + 底部时间轴占位，避免地图文案被面板盖住。 */
-const FIT_PADDING_BOTTOM_RIGHT: [number, number] = [320, 210];
+const FIT_PADDING_BOTTOM_RIGHT: [number, number] = [400, 360];
 const FIT_MAX_ZOOM = 6.5;
 
 function escapeHtml(text: string): string {
@@ -116,10 +118,23 @@ function tooltipHtml(title: string, note?: string, meta?: string): string {
   return `${titleHtml}${noteHtml}${metaHtml}`;
 }
 
-function polityLabelIcon(name: string, color: string, absorbed: boolean): L.DivIcon {
+/** 把去重叠得到的像素偏移写进标签 span（覆盖 CSS 的默认居中 transform）。 */
+function labelOffsetStyle(dx: number, dy: number): string {
+  return dx === 0 && dy === 0
+    ? ""
+    : `transform:translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px));`;
+}
+
+function polityLabelIcon(
+  name: string,
+  color: string,
+  absorbed: boolean,
+  dx = 0,
+  dy = 0,
+): L.DivIcon {
   return L.divIcon({
     className: "tch-label-anchor",
-    html: `<span class="tch-polity-label${absorbed ? " is-absorbed" : ""}" style="--polity-color:${color}">${escapeHtml(name)}</span>`,
+    html: `<span class="tch-polity-label${absorbed ? " is-absorbed" : ""}" style="--polity-color:${color};${labelOffsetStyle(dx, dy)}">${escapeHtml(name)}</span>`,
   });
 }
 
@@ -128,24 +143,26 @@ function capitalIcon(
   kind: "main" | "secondary",
   name: string,
   changed: boolean,
+  dx = 0,
+  dy = 0,
 ): L.DivIcon {
   return L.divIcon({
     className: "tch-label-anchor",
-    html: `<span class="tch-capital ${kind === "main" ? "is-main" : "is-secondary"}${changed ? " is-changed" : ""}" style="--polity-color:${color}"><i>★</i>${escapeHtml(name)}</span>`,
+    html: `<span class="tch-capital ${kind === "main" ? "is-main" : "is-secondary"}${changed ? " is-changed" : ""}" style="--polity-color:${color};${labelOffsetStyle(dx, dy)}"><i>★</i>${escapeHtml(name)}</span>`,
   });
 }
 
-function coreRegionIcon(name: string): L.DivIcon {
+function coreRegionIcon(name: string, dx = 0, dy = 0): L.DivIcon {
   return L.divIcon({
     className: "tch-label-anchor",
-    html: `<span class="tch-core-label">${escapeHtml(name)}</span>`,
+    html: `<span class="tch-core-label" style="${labelOffsetStyle(dx, dy)}">${escapeHtml(name)}</span>`,
   });
 }
 
-function cityIcon(name: string, color: string, changed: boolean): L.DivIcon {
+function cityIcon(name: string, color: string, changed: boolean, dx = 0, dy = 0): L.DivIcon {
   return L.divIcon({
     className: "tch-label-anchor",
-    html: `<span class="tch-city${changed ? " is-changed" : ""}" style="--polity-color:${color}"><i></i>${escapeHtml(name)}</span>`,
+    html: `<span class="tch-city${changed ? " is-changed" : ""}" style="--polity-color:${color};${labelOffsetStyle(dx, dy)}"><i></i>${escapeHtml(name)}</span>`,
   });
 }
 
@@ -158,17 +175,15 @@ function divisionKindClass(kind: string): string {
   return "other";
 }
 
-function divisionIcon(name: string, kind: string, shift = 0): L.DivIcon {
+function divisionIcon(name: string, kind: string, dx = 0, dy = 0): L.DivIcon {
   const cls = divisionKindClass(kind);
   return L.divIcon({
     className: "tch-label-anchor",
-    html: `<span class="tch-division is-${cls}${
-      shift > 0 ? ` is-shift-${shift}` : ""
-    }"><i></i>${escapeHtml(name)}<em>${escapeHtml(kind)}</em></span>`,
+    html: `<span class="tch-division is-${cls}" style="${labelOffsetStyle(dx, dy)}"><i></i>${escapeHtml(name)}<em>${escapeHtml(kind)}</em></span>`,
   });
 }
 
-function defensePointIcon(name: string, kind: string): L.DivIcon {
+function defensePointIcon(name: string, kind: string, dx = 0, dy = 0): L.DivIcon {
   const glyph = /长城|边墙|界壕|墙/.test(kind)
     ? "▱"
     : /关隘|关口|渡口|海口/.test(kind)
@@ -187,15 +202,15 @@ function defensePointIcon(name: string, kind: string): L.DivIcon {
         : "is-fort";
   return L.divIcon({
     className: "tch-label-anchor",
-    html: `<span class="tch-defense-point ${cls}"><i>${glyph}</i>${escapeHtml(name)}<em>${escapeHtml(kind)}</em></span>`,
+    html: `<span class="tch-defense-point ${cls}" style="${labelOffsetStyle(dx, dy)}"><i>${glyph}</i>${escapeHtml(name)}<em>${escapeHtml(kind)}</em></span>`,
   });
 }
 
 /** 起义 / 叛乱用火焰标，区别于战争的双刀与防御的方形寨堡。 */
-function uprisingIcon(name: string): L.DivIcon {
+function uprisingIcon(name: string, dx = 0, dy = 0): L.DivIcon {
   return L.divIcon({
     className: "tch-label-anchor",
-    html: `<span class="tch-uprising"><i>▲</i>${escapeHtml(name)}</span>`,
+    html: `<span class="tch-uprising" style="${labelOffsetStyle(dx, dy)}"><i>▲</i>${escapeHtml(name)}</span>`,
   });
 }
 
@@ -325,6 +340,9 @@ export function createTerritoryScene(
   };
   let currentPeriod: ChroniclePeriod | null = null;
   let currentMonth = 0;
+  // 大地图只在首次挂载时取一次全局视角：切期与控制变更不再抢镜头，
+  // 避免按月播放时反复 flyToBounds。战役细节交给右下小地图。
+  let hasFramed = false;
   let currentActiveWar: WarEvent | null = null;
   let currentPastWars: readonly WarEvent[] = [];
   let hasWarContent = false;
@@ -550,6 +568,68 @@ export function createTerritoryScene(
     defenseGroup.clearLayers();
     divisionGroup.clearLayers();
 
+    // ── 统一标签去重叠：所有类别先登记屏幕框，再按优先级分配偏移 ────────
+    const mapSize = map.getSize();
+    const labelItems: LabelItem[] = [];
+    const pendingLabels: Array<{
+      id: string;
+      marker: L.Marker;
+      latlng: [number, number];
+      group: L.LayerGroup;
+      leaderColor: string;
+      makeIcon: (dx: number, dy: number) => L.DivIcon;
+    }> = [];
+    function addLabel(
+      group: L.LayerGroup,
+      latlng: [number, number],
+      text: string,
+      fontSize: number,
+      priority: number,
+      leaderColor: string,
+      makeIcon: (dx: number, dy: number) => L.DivIcon,
+    ): L.Marker {
+      const id = `lbl-${labelItems.length}`;
+      const point = map.latLngToContainerPoint(latlng);
+      labelItems.push({
+        id,
+        x: point.x,
+        y: point.y,
+        width: estimateLabelWidth(text, fontSize),
+        height: fontSize + 8,
+        priority,
+      });
+      const marker = L.marker(latlng, { icon: makeIcon(0, 0) });
+      group.addLayer(marker);
+      pendingLabels.push({ id, marker, latlng, group, leaderColor, makeIcon });
+      return marker;
+    }
+    function finishLabels(): void {
+      const placements = new Map(
+        placeMapLabels(labelItems, mapSize.x, mapSize.y).map((placement) => [
+          placement.id,
+          placement,
+        ]),
+      );
+      for (const entry of pendingLabels) {
+        const placement = placements.get(entry.id);
+        if (!placement || !placement.visible) {
+          entry.marker.remove();
+          continue;
+        }
+        if (placement.dx === 0 && placement.dy === 0) continue;
+        entry.marker.setIcon(entry.makeIcon(placement.dx, placement.dy));
+        // 引线连回锚点，挪位后仍能认出对应地点。
+        const from = map.latLngToContainerPoint(entry.latlng);
+        const target = map.containerPointToLatLng([from.x + placement.dx, from.y + placement.dy]);
+        L.polyline([entry.latlng, [target.lat, target.lng]], {
+          color: entry.leaderColor,
+          weight: 1,
+          opacity: 0.5,
+          interactive: false,
+        }).addTo(entry.group);
+      }
+    }
+
     // 大环先画、小环后画：相邻示意疆域重叠时，小国边界不被大国填充盖住。
     const politySpecs = buildPolitySpecs(period, month)
       .slice()
@@ -629,21 +709,23 @@ export function createTerritoryScene(
         baseGroup.addLayer(polygon);
         // 吞并 / 战争增减的局部环在环心补一枚小号标签。
         if (absorbed || gain || loss || island || sea) {
-          const label = L.marker(bboxCenterLatLng(ring.ring), {
-            icon: polityLabelIcon(
-              ring.fromName
-                ? loss
-                  ? `${ring.fromName}旧疆`
-                  : island || sea
-                    ? ring.fromName
-                    : `${ring.fromName}故地`
-                : polity.name,
-              loss ? "#8b949e" : sea ? "#4aa3ff" : polity.color,
-              true,
-            ),
-            interactive: false,
-          });
-          baseGroup.addLayer(label);
+          const text = ring.fromName
+            ? loss
+              ? `${ring.fromName}旧疆`
+              : island || sea
+                ? ring.fromName
+                : `${ring.fromName}故地`
+            : polity.name;
+          const color = loss ? "#8b949e" : sea ? "#4aa3ff" : polity.color;
+          addLabel(
+            baseGroup,
+            bboxCenterLatLng(ring.ring),
+            text,
+            12,
+            1,
+            "rgba(255,255,255,.35)",
+            (dx, dy) => polityLabelIcon(text, color, true, dx, dy),
+          );
         }
       }
       if (polity.looseRing) {
@@ -663,21 +745,21 @@ export function createTerritoryScene(
           { className: "tch-tip", direction: "bottom", opacity: 1 },
         );
         baseGroup.addLayer(loose);
-        const vassalLabel = L.marker(bboxCenterLatLng(polity.looseRing), {
-          icon: polityLabelIcon(`藩属 · ${polity.name}`, VASSEL_COLOR, true),
-          interactive: false,
-        });
-        baseGroup.addLayer(vassalLabel);
+        const vassalText = `藩属 · ${polity.name}`;
+        addLabel(
+          baseGroup,
+          bboxCenterLatLng(polity.looseRing),
+          vassalText,
+          12,
+          1,
+          "rgba(181,140,255,.4)",
+          (dx, dy) => polityLabelIcon(vassalText, VASSEL_COLOR, true, dx, dy),
+        );
       }
-      const label = L.marker(polity.labelAt, {
-        icon: polityLabelIcon(
-          polity.regional ? `${polity.name}（割据）` : polity.name,
-          polity.color,
-          false,
-        ),
-        interactive: false,
-      });
-      baseGroup.addLayer(label);
+      const labelText = polity.regional ? `${polity.name}（割据）` : polity.name;
+      addLabel(baseGroup, polity.labelAt, labelText, 15, 0, "rgba(255,255,255,.4)", (dx, dy) =>
+        polityLabelIcon(labelText, polity.color, false, dx, dy),
+      );
     }
     previousRings = politySpecs.flatMap((polity) =>
       polity.rings.map((ring) => ({
@@ -686,6 +768,33 @@ export function createTerritoryScene(
         kind: ring.kind,
       })),
     );
+
+    // 起义军 / 割据势力地盘：朱色（起义）或紫色（割据）虚线环，
+    // 在主图上与王朝疆域并列展示，表达「国与国、起义军、藩王割据」的军事冲突。
+    for (const zone of buildZoneSpecs(period, month)) {
+      const color = zone.kind === "uprising" ? "#e0533f" : "#b58cff";
+      L.polygon(zone.ring, {
+        pane: "tchWarPane",
+        color,
+        weight: 1.4,
+        opacity: 0.85,
+        fillColor: color,
+        fillOpacity: 0.13,
+        dashArray: "5 4",
+        interactive: false,
+        className: "tch-territory is-uprising-zone",
+      }).addTo(baseGroup);
+      const zoneText = zone.kind === "uprising" ? `▲ ${zone.name}` : `割据 · ${zone.name}`;
+      addLabel(
+        baseGroup,
+        bboxCenterLatLng(zone.ring),
+        zoneText,
+        12,
+        1,
+        "rgba(224,83,63,.45)",
+        (dx, dy) => polityLabelIcon(zoneText, color, true, dx, dy),
+      );
+    }
 
     for (const core of buildCoreRegionSpecs(period)) {
       if (core.ring) {
@@ -699,19 +808,32 @@ export function createTerritoryScene(
         });
         baseGroup.addLayer(polygon);
       }
-      const label = L.marker(core.latlng, { icon: coreRegionIcon(core.name) });
+      const label = addLabel(
+        baseGroup,
+        core.latlng,
+        core.name,
+        12,
+        2,
+        "rgba(245,198,107,.45)",
+        (dx, dy) => coreRegionIcon(core.name, dx, dy),
+      );
       label.bindTooltip(tooltipHtml(core.name, clampText(core.note, 42), "核心地区"), {
         className: "tch-tip",
         direction: "bottom",
         opacity: 1,
       });
-      baseGroup.addLayer(label);
     }
 
     for (const capital of buildCapitalSpecs(period, month)) {
-      const marker = L.marker(capital.latlng, {
-        icon: capitalIcon(capital.color, capital.kind, capital.name, capital.changed),
-      });
+      const marker = addLabel(
+        baseGroup,
+        capital.latlng,
+        capital.name,
+        12,
+        1,
+        "rgba(255,243,220,.45)",
+        (dx, dy) => capitalIcon(capital.color, capital.kind, capital.name, capital.changed, dx, dy),
+      );
       const kindLabel = capital.kind === "main" ? "都城" : "陪都";
       marker.bindTooltip(
         tooltipHtml(
@@ -743,9 +865,15 @@ export function createTerritoryScene(
         );
         defenseGroup.addLayer(line);
       } else if (defense.point) {
-        const marker = L.marker(defense.point, {
-          icon: defensePointIcon(defense.name, defense.kind),
-        });
+        const marker = addLabel(
+          defenseGroup,
+          defense.point,
+          defense.name,
+          11,
+          5,
+          "rgba(255,179,71,.4)",
+          (dx, dy) => defensePointIcon(defense.name, defense.kind, dx, dy),
+        );
         marker.bindTooltip(
           tooltipHtml(`${defense.name} · ${defense.kind}`, clampText(defense.note, 42)),
           { className: "tch-tip", direction: "bottom", offset: [0, 8], opacity: 1 },
@@ -755,18 +883,31 @@ export function createTerritoryScene(
     }
 
     for (const uprising of buildUprisingSpecs(period)) {
-      const marker = L.marker(uprising.ll, { icon: uprisingIcon(uprising.name) });
+      const marker = addLabel(
+        defenseGroup,
+        uprising.ll,
+        uprising.name,
+        11,
+        6,
+        "rgba(224,83,63,.45)",
+        (dx, dy) => uprisingIcon(uprising.name, dx, dy),
+      );
       marker.bindTooltip(
         tooltipHtml(`${uprising.name} · 起义 / 叛乱`, clampText(uprising.brief, 48)),
         { className: "tch-tip", direction: "bottom", offset: [0, 8], opacity: 1 },
       );
-      defenseGroup.addLayer(marker);
     }
 
     for (const city of buildCitySpecs(period, month)) {
-      const marker = L.marker(city.latlng, {
-        icon: cityIcon(city.name, city.color, city.changed),
-      });
+      const marker = addLabel(
+        defenseGroup,
+        city.latlng,
+        city.name,
+        11,
+        3,
+        "rgba(122,184,255,.4)",
+        (dx, dy) => cityIcon(city.name, city.color, city.changed, dx, dy),
+      );
       marker.bindTooltip(
         tooltipHtml(
           `${city.name} · ${city.polityName}`,
@@ -794,34 +935,18 @@ export function createTerritoryScene(
       }).addTo(divisionGroup);
     }
 
-    // 州府点位与都城/彼此保持最小间距，避免标注互相覆盖；放大后阈值收紧显示更多。
-    const capitalPoints = buildCapitalSpecs(period, month).map((capital) => capital.latlng);
-    const placed: Array<[number, number]> = [];
-    const minGap = map.getZoom() >= 7 ? 0.08 : 0.22;
-    const divisions = buildDivisionSpecs(period, month).filter((division) => {
-      const [lat, lng] = division.latlng;
-      const near = (point: [number, number], gap: number): boolean =>
-        Math.hypot(lat - point[0], (lng - point[1]) * Math.cos((lat * Math.PI) / 180)) < gap;
-      if (capitalPoints.some((point) => near(point, 0.35))) return false;
-      if (placed.some((point) => near(point, minGap))) return false;
-      placed.push(division.latlng);
-      return true;
-    });
-    for (const [index, division] of divisions.entries()) {
-      // 密集区域的标签挪位并用引导线连回治所；稀疏区域仍居中显示。
-      const crowded = divisions.some(
-        (other, otherIndex) =>
-          otherIndex !== index &&
-          Math.hypot(
-            division.latlng[0] - other.latlng[0],
-            (division.latlng[1] - other.latlng[1]) * Math.cos((division.latlng[0] * Math.PI) / 180),
-          ) < 0.6,
+    // 州府点位统一交给屏幕空间去重叠；放大后阈值不变，但候选位按像素计算，
+    // 缩放结束会重新布局（见 zoomend），不会出现「放大的字仍叠在一起」。
+    for (const division of buildDivisionSpecs(period, month)) {
+      const marker = addLabel(
+        divisionGroup,
+        division.latlng,
+        division.name,
+        11,
+        4,
+        "rgba(255,210,122,.45)",
+        (dx, dy) => divisionIcon(division.name, division.kind, dx, dy),
       );
-      const shift = crowded ? (index % 4) + 1 : 0;
-      const marker = L.marker(division.latlng, {
-        icon: divisionIcon(division.name, division.kind, shift),
-        pane: "tchDivisionPane",
-      });
       marker.bindTooltip(
         tooltipHtml(
           `${division.name} · ${division.kind}`,
@@ -833,18 +958,15 @@ export function createTerritoryScene(
       divisionGroup.addLayer(marker);
     }
 
+    // 幂等收尾：所有类别标签统一分配屏幕位置与引线。
+    finishLabels();
     applyGroupVisibility();
 
-    const bounds = getPeriodBounds(period, month);
-    if (animate) {
-      map.flyToBounds(bounds, {
-        paddingTopLeft: FIT_PADDING_TOP_LEFT,
-        paddingBottomRight: FIT_PADDING_BOTTOM_RIGHT,
-        maxZoom: FIT_MAX_ZOOM,
-        duration: 0.8,
-      });
-    } else {
-      map.fitBounds(bounds, {
+    // 全局疆域变化在固定视角下观看；只有首次挂载取一次景。
+    // 复位视角按钮与用户显式「在地图上聚焦战场」仍可主动改变视角。
+    if (!hasFramed) {
+      hasFramed = true;
+      map.fitBounds(getPeriodBounds(period, month), {
         paddingTopLeft: FIT_PADDING_TOP_LEFT,
         paddingBottomRight: FIT_PADDING_BOTTOM_RIGHT,
         maxZoom: FIT_MAX_ZOOM,
@@ -855,7 +977,8 @@ export function createTerritoryScene(
 
   map.on("zoomend", () => {
     applyGroupVisibility();
-    // 缩放后重算箭头屏幕宽度（避免放大成巨箭）
+    // 缩放后重排所有标签（像素框变化），并重算箭头屏幕宽度。
+    if (currentPeriod) renderPeriod(currentPeriod, currentMonth, false);
     if (hasWarContent) {
       renderWarState(currentActiveWar, currentPastWars, currentMonth);
     }
@@ -922,6 +1045,8 @@ export function createTerritoryScene(
 export interface BattleInsetScene {
   /** 切换当前战役：按战役要素包围盒放大重绘。 */
   setWar(war: WarEvent | null): void;
+  /** 同步当前月份上下文：小地图也画疆域范围、攻陷战场、防御与起义军地盘。 */
+  setContext(period: ChroniclePeriod, month: number): void;
   /** 无战役时改为展示当前朝代国都区域，不留黑块。 */
   setFallback(capital: { name: string; latlng: [number, number] } | null): void;
   destroy(): void;
@@ -946,13 +1071,70 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
     "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
     { maxZoom: 18, attribution: ESRI_ATTRIBUTION },
   ).addTo(map);
+  // 疆域 / 攻陷 / 防御 / 起义军地盘单独一层，军事箭头层在其上。
+  const contextGroup = L.layerGroup().addTo(map);
   const group = L.layerGroup().addTo(map);
   let currentWar: WarEvent | null = null;
+  let currentPeriod: ChroniclePeriod | null = null;
+  let currentMonth = 0;
   let fallbackCapital: { name: string; latlng: [number, number] } | null = null;
   let insetFront: { stop: () => void } | null = null;
   // 小窗曾随战役出现/消失，Leaflet 在未测量尺寸的容器里会渲染空白；
   // 定时 + 切换后重测确保内嵌 iframe 不触发 ResizeObserver 时也能正常出图。
   const resizeTimer = window.setInterval(() => map.invalidateSize({ pan: false }), 600);
+
+  /** 小地图的「战场周边态势」：当前疆域、城池攻陷、防御设施与起义军地盘。 */
+  function renderContext(): void {
+    contextGroup.clearLayers();
+    if (!currentPeriod) return;
+    for (const polity of buildPolitySpecs(currentPeriod, currentMonth)) {
+      for (const ring of polity.rings) {
+        const faded = ring.kind === "absorbed" || ring.kind === "loss" || ring.kind === "sea";
+        L.polygon(ring.ring, {
+          color: ring.kind === "loss" ? "#8b949e" : polity.color,
+          weight: 1,
+          opacity: faded ? 0.45 : 0.8,
+          fillColor: ring.kind === "loss" ? "#8b949e" : polity.color,
+          fillOpacity: 0.12,
+          dashArray: faded ? "3 4" : undefined,
+          interactive: false,
+        }).addTo(contextGroup);
+      }
+    }
+    for (const zone of buildZoneSpecs(currentPeriod, currentMonth)) {
+      L.polygon(zone.ring, {
+        color: zone.kind === "uprising" ? "#e0533f" : zone.color,
+        weight: 1.4,
+        opacity: 0.85,
+        fillColor: zone.kind === "uprising" ? "#e0533f" : zone.color,
+        fillOpacity: 0.16,
+        dashArray: "4 4",
+        interactive: false,
+      }).addTo(contextGroup);
+    }
+    for (const capital of buildCapitalSpecs(currentPeriod, currentMonth)) {
+      L.marker(capital.latlng, {
+        icon: capitalIcon(capital.color, capital.kind, capital.name, capital.changed),
+        interactive: false,
+      }).addTo(contextGroup);
+    }
+    for (const defense of buildDefenseSpecs(currentPeriod)) {
+      if (defense.line) {
+        L.polyline(defense.line, {
+          color: "#ffb347",
+          weight: 1.4,
+          opacity: 0.65,
+          dashArray: "5 4",
+          interactive: false,
+        }).addTo(contextGroup);
+      } else if (defense.point) {
+        L.marker(defense.point, {
+          icon: defensePointIcon(defense.name, defense.kind),
+          interactive: false,
+        }).addTo(contextGroup);
+      }
+    }
+  }
 
   function renderFallback(): void {
     group.clearLayers();
@@ -1031,7 +1213,15 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
       }).addTo(group);
     }
     for (const battle of spec.battles) {
+      // 攻陷战场：脉冲标记 + 文字，便于在小地图里看清「打下来的是哪座城」。
       L.marker(battle.latlng, { icon: battleIcon(battle.side, true) }).addTo(group);
+      L.marker(battle.latlng, {
+        icon: L.divIcon({
+          className: "tch-label-anchor",
+          html: `<span class="tch-inset-battle-name">⚔ ${escapeHtml(battle.name)}</span>`,
+        }),
+        interactive: false,
+      }).addTo(group);
     }
     const primary = spec.arrows.find((arrow) => arrow.kind === "advance" && arrow.priority === 1);
     if (primary) insetFront = startFrontAnimation(group, primary.path, "#f3c46b");
@@ -1062,6 +1252,12 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
 
   return {
     setWar,
+    setContext(period, month) {
+      if (currentPeriod?.id === period.id && currentMonth === month) return;
+      currentPeriod = period;
+      currentMonth = month;
+      renderContext();
+    },
     setFallback(capital) {
       if (
         fallbackCapital?.name === capital?.name &&

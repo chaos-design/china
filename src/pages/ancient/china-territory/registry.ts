@@ -12,8 +12,9 @@ import { SONG_YUAN_PERIODS } from "./era-song-yuan";
 import { SUI_TANG_PERIODS } from "./era-sui-tang";
 import { WEI_JIN_PERIODS } from "./era-wei-jin";
 import { ISLAND_SEAS } from "./island-seas";
+import { TERRITORY_EVOLUTION } from "./territory-evolution";
 import { TERRITORY_PATCHES } from "./territory-patches";
-import type { ChronicleEra, ChronicleFigure, ChroniclePeriod } from "./types";
+import type { ChronicleEra, ChronicleFigure, ChroniclePeriod, TerritoryPatch } from "./types";
 import { UPRISING_SITES } from "./uprising-sites";
 import { WAR_STATS } from "./war-stats";
 
@@ -32,70 +33,88 @@ const BASE_PERIODS: readonly ChroniclePeriod[] = [
   ...MING_QING_PERIODS,
 ];
 
-export const CHRONICLE_PERIODS: readonly ChroniclePeriod[] = BASE_PERIODS.map((period) => ({
-  ...period,
-  annals: period.annals ?? PERIOD_ANNALS[period.id] ?? [],
-  polities: period.polities.map((polity) => {
-    const names = new Set((polity.islands ?? []).map((region) => region.name));
-    return {
-      ...polity,
-      islands: [
-        ...(polity.islands ?? []),
-        ...(ISLAND_SEAS[period.id]?.[polity.id] ?? []).filter((region) => !names.has(region.name)),
-      ],
-    };
-  }),
-  territoryPatches: period.territoryPatches ?? TERRITORY_PATCHES[period.id] ?? [],
-  context: (() => {
-    const context = period.context ?? PERIOD_CONTEXTS[period.id] ?? {};
-    const sites = UPRISING_SITES[period.id] ?? {};
-    if (!context.uprisings || Object.keys(sites).length === 0) return context;
-    return {
-      ...context,
-      uprisings: context.uprisings.map((uprising) => ({
-        ...uprising,
-        ll: uprising.ll ?? sites[uprising.name],
-      })),
-    };
-  })(),
-  divisions: (() => {
-    const names = new Set(period.divisions.map((division) => division.name));
-    return [
-      ...period.divisions,
-      ...(EXTRA_DIVISIONS[period.id] ?? []).filter((division) => !names.has(division.name)),
-    ];
-  })(),
-  defenses: (() => {
-    const ids = new Set(period.defenses.map((defense) => defense.id));
-    return [
-      ...period.defenses,
-      ...(EXTRA_DEFENSES[period.id] ?? []).filter((defense) => !ids.has(defense.id)),
-    ];
-  })(),
-  // 主档案 + 朝堂 / 王室 / 意难平 + 将领文官第二批；同期内同名以先出现者为准。
-  figures: (() => {
-    const result: ChronicleFigure[] = [];
-    const names = new Set<string>();
-    for (const source of [
-      PERIOD_FIGURES[period.id] ?? [],
-      EXTRA_PERIOD_FIGURES[period.id] ?? [],
-      MORE_PERIOD_FIGURES[period.id] ?? [],
-      CIVIL_PERIOD_FIGURES[period.id] ?? [],
-    ]) {
-      for (const figure of source) {
-        if (names.has(figure.name)) continue;
-        names.add(figure.name);
-        result.push(figure);
+export const CHRONICLE_PERIODS: readonly ChroniclePeriod[] = BASE_PERIODS.map((period) => {
+  // 疆域演变：阶段环 / 起义军地盘 / 渐进 patch 按 id 并入，evolution 优先。
+  const evolution = TERRITORY_EVOLUTION[period.id] ?? {};
+  const patches: TerritoryPatch[] = [];
+  const patchIds = new Set<string>();
+  for (const patch of [
+    ...(evolution.patches ?? []),
+    ...(period.territoryPatches ?? TERRITORY_PATCHES[period.id] ?? []),
+  ]) {
+    if (patchIds.has(patch.id)) continue;
+    patchIds.add(patch.id);
+    patches.push(patch);
+  }
+  return {
+    ...period,
+    annals: period.annals ?? PERIOD_ANNALS[period.id] ?? [],
+    polities: period.polities.map((polity) => {
+      const names = new Set((polity.islands ?? []).map((region) => region.name));
+      return {
+        ...polity,
+        territoryStages: polity.territoryStages ?? evolution.stages?.[polity.id],
+        islands: [
+          ...(polity.islands ?? []),
+          ...(ISLAND_SEAS[period.id]?.[polity.id] ?? []).filter(
+            (region) => !names.has(region.name),
+          ),
+        ],
+      };
+    }),
+    controlZones: [...(period.controlZones ?? []), ...(evolution.zones ?? [])],
+    territoryPatches: patches,
+    context: (() => {
+      const context = period.context ?? PERIOD_CONTEXTS[period.id] ?? {};
+      const sites = UPRISING_SITES[period.id] ?? {};
+      if (!context.uprisings || Object.keys(sites).length === 0) return context;
+      return {
+        ...context,
+        uprisings: context.uprisings.map((uprising) => ({
+          ...uprising,
+          ll: uprising.ll ?? sites[uprising.name],
+        })),
+      };
+    })(),
+    divisions: (() => {
+      const names = new Set(period.divisions.map((division) => division.name));
+      return [
+        ...period.divisions,
+        ...(EXTRA_DIVISIONS[period.id] ?? []).filter((division) => !names.has(division.name)),
+      ];
+    })(),
+    defenses: (() => {
+      const ids = new Set(period.defenses.map((defense) => defense.id));
+      return [
+        ...period.defenses,
+        ...(EXTRA_DEFENSES[period.id] ?? []).filter((defense) => !ids.has(defense.id)),
+      ];
+    })(),
+    // 主档案 + 朝堂 / 王室 / 意难平 + 将领文官第二批；同期内同名以先出现者为准。
+    figures: (() => {
+      const result: ChronicleFigure[] = [];
+      const names = new Set<string>();
+      for (const source of [
+        PERIOD_FIGURES[period.id] ?? [],
+        EXTRA_PERIOD_FIGURES[period.id] ?? [],
+        MORE_PERIOD_FIGURES[period.id] ?? [],
+        CIVIL_PERIOD_FIGURES[period.id] ?? [],
+      ]) {
+        for (const figure of source) {
+          if (names.has(figure.name)) continue;
+          names.add(figure.name);
+          result.push(figure);
+        }
       }
-    }
-    return result;
-  })(),
-  wars: period.wars.map((war) => ({
-    ...war,
-    scale: war.scale ?? WAR_STATS[war.id]?.scale,
-    losses: war.losses ?? WAR_STATS[war.id]?.losses,
-  })),
-}));
+      return result;
+    })(),
+    wars: period.wars.map((war) => ({
+      ...war,
+      scale: war.scale ?? WAR_STATS[war.id]?.scale,
+      losses: war.losses ?? WAR_STATS[war.id]?.losses,
+    })),
+  };
+});
 
 /** 按时代分组（左侧编年目录的分组结构，组内保持编年顺序）。 */
 export const CHRONICLE_ERAS: readonly ChronicleEra[] = [

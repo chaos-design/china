@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+
+import { estimateLabelWidth, type LabelItem, placeMapLabels } from "./map-label-layout";
+
+const item = (
+  id: string,
+  x: number,
+  y: number,
+  priority: number,
+  width = 40,
+  height = 16,
+): LabelItem => ({ id, x, y, width, height, priority });
+
+describe("map label layout", () => {
+  it("keeps isolated labels at their anchors", () => {
+    const result = placeMapLabels([item("a", 100, 100, 0), item("b", 400, 200, 1)], 800, 400);
+    expect(result).toEqual([
+      { id: "a", dx: 0, dy: 0, visible: true },
+      { id: "b", dx: 0, dy: 0, visible: true },
+    ]);
+  });
+
+  it("moves a lower-priority label away instead of overlapping", () => {
+    const result = placeMapLabels(
+      [item("capital", 200, 200, 1), item("city", 205, 202, 3)],
+      800,
+      400,
+    );
+    expect(result[0]).toMatchObject({ id: "capital", dx: 0, dy: 0 });
+    const city = result[1];
+    expect(city.visible).toBe(true);
+    expect(Math.hypot(city.dx, city.dy)).toBeGreaterThan(0);
+  });
+
+  it("hides a low-priority label only when no candidate is clear", () => {
+    const crowded = Array.from({ length: 40 }, (_, index) =>
+      item(`n${index}`, 200 + (index % 8) * 4, 200 + Math.floor(index / 8) * 4, 5),
+    );
+    const result = placeMapLabels(crowded, 240, 240);
+    expect(result.some((placement) => !placement.visible)).toBe(true);
+  });
+
+  it("estimates CJK and ASCII widths differently", () => {
+    expect(estimateLabelWidth("长安", 12)).toBeGreaterThan(estimateLabelWidth("AB", 12));
+  });
+});
