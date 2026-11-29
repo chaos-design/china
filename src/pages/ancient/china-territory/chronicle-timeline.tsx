@@ -25,12 +25,6 @@ import { type ChroniclePeriod, ERA_COLORS, ERA_LABELS } from "./types";
 /** 速度 = 每秒推进的月数：1 月 / 1 季(3 月) / 半年(6 月) / 一年(12 月)。 */
 export const PLAY_SPEEDS = [1, 3, 6, 12] as const;
 export type PlaySpeed = (typeof PLAY_SPEEDS)[number];
-export const PLAY_SPEED_LABELS: Record<PlaySpeed, string> = {
-  1: "1月/秒",
-  3: "一季/秒",
-  6: "半年/秒",
-  12: "一年/秒",
-};
 
 interface HoverInfo {
   label: string;
@@ -134,14 +128,18 @@ export function ChronicleTimeline({
           >
             {PLAY_SPEEDS.map((value) => (
               <option key={value} value={value}>
-                {PLAY_SPEED_LABELS[value]}
+                {value}
               </option>
             ))}
           </select>
         </label>
       </div>
 
-      <div className="tch-timeline-track">
+      <section
+        className="tch-timeline-track"
+        aria-label="编年进度轨道"
+        onMouseLeave={() => setHover(null)}
+      >
         <div className="tch-era-labels">
           {eraBands.map((band) => {
             const left = monthRatio(band.startMonth, minMonth, maxMonth) * 100;
@@ -239,6 +237,7 @@ export function ChronicleTimeline({
                 type="button"
                 tabIndex={-1}
                 aria-label={`${event.label} · ${event.detail}`}
+                title={`${event.detail}（点击跳转）`}
                 className={cn(
                   "tch-tick",
                   `is-${event.kind}`,
@@ -246,16 +245,9 @@ export function ChronicleTimeline({
                 )}
                 style={{ left: `${at * 100}%` }}
                 onClick={() => onSeek(event.month)}
-                onMouseEnter={() =>
-                  showHover(
-                    {
-                      label: event.label,
-                      detail: event.detail,
-                    },
-                    at,
-                  )
-                }
-                onMouseLeave={() => setHover(null)}
+                onMouseEnter={() => showHover({ label: event.label, detail: event.detail }, at)}
+                onFocus={() => showHover({ label: event.label, detail: event.detail }, at)}
+                onBlur={() => setHover(null)}
               ></button>
             );
           })}
@@ -272,7 +264,7 @@ export function ChronicleTimeline({
             <span>{hover.detail}</span>
           </div>
         ) : null}
-      </div>
+      </section>
 
       <div className="tch-timeline-readout">
         <strong className="tch-year">{formatYearMonth(date)}</strong>

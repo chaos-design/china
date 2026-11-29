@@ -286,8 +286,8 @@ export function createTerritoryScene(
     hasWarContent = true;
     const spec = buildWarSpec(activeWar, {
       pxPerDegree: pxPerDegree(map),
-      primaryWidthPx: 6,
-      secondaryWidthPx: 4,
+      primaryWidthPx: 5,
+      secondaryWidthPx: 3,
     });
     // 军事推进：细虚线只示方向沿完整路线流动，短箭头在中段指向、
     // 不落到具体城池；红=甲方、蓝=乙方，尖端带呼吸动画便于辨认。

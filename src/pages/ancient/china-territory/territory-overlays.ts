@@ -335,9 +335,9 @@ export interface WarSpecOptions {
    * （缩放时视觉宽度稳定，不会在放大后变成巨箭）；缺省用固定度数。
    */
   pxPerDegree?: number;
-  /** 主攻箭头目标屏幕宽度（px，默认 6）。 */
+  /** 主攻箭头目标屏幕宽度（px，默认 5）。 */
   primaryWidthPx?: number;
-  /** 次要箭头目标屏幕宽度（px，默认 4）。 */
+  /** 次要箭头目标屏幕宽度（px，默认 3）。 */
   secondaryWidthPx?: number;
 }
 
@@ -367,7 +367,7 @@ export function directionIndicator(points: readonly LngLat[]): {
     ];
   };
   const startDistance = total * 0.38;
-  const indicatorLength = Math.min(1.8, Math.max(0.4, total * 0.2));
+  const indicatorLength = Math.min(1.2, Math.max(0.3, total * 0.15));
   const endDistance = Math.min(total, startDistance + indicatorLength);
   const start = at(startDistance);
   const tip = at(endDistance);
@@ -380,8 +380,8 @@ export function buildWarSpec(war: WarEvent, options: WarSpecOptions = {}): WarSp
   const arrows: WarArrowSpec[] = [];
   const battles: WarSpec["battles"] = [];
   const encircles: WarSpec["encircles"] = [];
-  const primaryWidthPx = options.primaryWidthPx ?? 6;
-  const secondaryWidthPx = options.secondaryWidthPx ?? 4;
+  const primaryWidthPx = options.primaryWidthPx ?? 5;
+  const secondaryWidthPx = options.secondaryWidthPx ?? 3;
   const pxPerDegree = options.pxPerDegree;
   let arrowIndex = 0;
   for (const op of war.ops ?? []) {
@@ -395,9 +395,9 @@ export function buildWarSpec(war: WarEvent, options: WarSpecOptions = {}): WarSp
       arrowIndex += 1;
       // 屏幕像素宽度 → 度（经度方向 1° 的像素数在 Web 墨卡托下与纬度无关）
       const widthPx = priority === 1 ? primaryWidthPx : secondaryWidthPx;
-      const tailWidth = pxPerDegree ? widthPx / pxPerDegree : priority === 1 ? 0.07 : 0.05;
-      const headWidth = tailWidth * 1.7;
-      const barbLength = tailWidth * 3.4;
+      const tailWidth = pxPerDegree ? widthPx / pxPerDegree : priority === 1 ? 0.05 : 0.035;
+      const headWidth = tailWidth * 1.5;
+      const barbLength = tailWidth * 3;
       arrows.push({
         name: op.name,
         side: op.side,

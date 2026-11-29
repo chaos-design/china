@@ -232,10 +232,11 @@ describe("TerritoryChroniclePage", () => {
     const select = screen.getByLabelText("播放速度");
     fireEvent.change(select, { target: { value: "6" } });
     expect((select as HTMLSelectElement).value).toBe("6");
-    expect(select).toHaveTextContent("1月/秒");
-    expect(select).toHaveTextContent("一季/秒");
-    expect(select).toHaveTextContent("半年/秒");
-    expect(select).toHaveTextContent("一年/秒");
+    // 选项用数字：1 / 3 / 6 / 12（月每秒），不写文字标签
+    expect(select).toHaveTextContent("1");
+    expect(select).toHaveTextContent("3");
+    expect(select).toHaveTextContent("6");
+    expect(select).toHaveTextContent("12");
   });
 
   it("exposes the schematic-boundary caliber note and layer group semantics", async () => {
