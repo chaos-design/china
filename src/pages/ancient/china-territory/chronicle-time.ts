@@ -36,6 +36,18 @@ export function formatYear(year: number): string {
   return year < 0 ? `BC ${-year}` : `AD ${year}`;
 }
 
+/**
+ * 解析可读日期（链接参数用）：`BC 221-03` / `AD 1840-12`。
+ * 无公元 0 年，BC 年份内部用负数表示。
+ */
+export function parseFormattedDate(text: string): ChronicleDate | null {
+  const match = /^(BC|AD)\s+(\d+)-(\d{1,2})$/.exec(text.trim());
+  if (!match) return null;
+  const month = Number(match[3]);
+  if (month < 1 || month > 12) return null;
+  return { year: match[1] === "BC" ? -Number(match[2]) : Number(match[2]), month };
+}
+
 /** 紧凑月份：AD 1840-12 / BC 221-03。 */
 export function formatYearMonth(date: ChronicleDate): string {
   const month = String(date.month).padStart(2, "0");

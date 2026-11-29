@@ -12,6 +12,7 @@ import {
   fromMonthIndex,
   getPeriodIndexForMonth,
   latestWarAtOrBeforeMonth,
+  parseFormattedDate,
   pastWarsAtOrBeforeMonth,
   periodEndMonth,
   periodStartMonth,
@@ -27,13 +28,19 @@ import "./territory-chronicle.css";
 const PLAY_TICK_MS = 250;
 
 /**
- * 链接参数：?month=<月序号>（优先）或 ?year=<年>&m=<月>。
- * 读进来做初始月份，播放/拖动时用 replaceState 同步回 URL，便于分享某一时刻。
+ * 链接参数：?date=BC 221-03 / ?date=AD 1840-12（可读格式，首选）。
+ * 兼容旧链接 ?month=<月序号> 与 ?year=<年>&m=<月>。
+ * 播放/拖动时用 replaceState 写回可读的 date 参数，便于分享某一时刻。
  */
 function readInitialMonth(min: number, max: number): number {
   if (typeof window === "undefined") return min;
   const params = new URLSearchParams(window.location.search);
   const clamp = (value: number) => Math.max(min, Math.min(max, Math.round(value)));
+  const dateParam = params.get("date");
+  if (dateParam) {
+    const parsed = parseFormattedDate(dateParam);
+    if (parsed) return clamp(toMonthIndex(parsed.year, parsed.month));
+  }
   const monthParam = params.get("month");
   if (monthParam != null && monthParam !== "") {
     const value = Number(monthParam);
@@ -103,8 +110,13 @@ export function TerritoryChroniclePage() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     const url = new URL(window.location.href);
-    if (url.searchParams.get("month") === String(month)) return;
-    url.searchParams.set("month", String(month));
+    const readable = formatYearMonth(fromMonthIndex(month));
+    if (url.searchParams.get("date") === readable) return;
+    url.searchParams.set("date", readable);
+    // 清掉旧格式，避免分享链接里出现互相矛盾的两个参数
+    url.searchParams.delete("month");
+    url.searchParams.delete("year");
+    url.searchParams.delete("m");
     window.history.replaceState(window.history.state, "", url);
   }, [month]);
 

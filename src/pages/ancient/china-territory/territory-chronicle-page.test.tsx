@@ -244,7 +244,7 @@ describe("TerritoryChroniclePage", () => {
 
   it("frames the battle area when a campaign appears during playback", async () => {
     vi.useFakeTimers();
-    window.history.replaceState({}, "", `/?month=${toMonthIndex(-260, 1)}`);
+    window.history.replaceState({}, "", `/?date=${encodeURIComponent("BC 260-01")}`);
     try {
       renderPage();
       await vi.waitFor(() => expect(mocks.setPeriod).toHaveBeenCalled());
@@ -361,14 +361,16 @@ describe("TerritoryChroniclePage", () => {
 
   it("restores the timeline month from the link and writes it back", async () => {
     const target = toMonthIndex(-356, 1);
-    window.history.replaceState({}, "", `/?month=${target}`);
+    window.history.replaceState({}, "", `/?date=${encodeURIComponent("BC 356-01")}`);
     try {
       renderPage();
       await waitFor(() => expect(mocks.setPeriod).toHaveBeenCalled());
       const slider = screen.getByRole("slider", { name: /推进时间轴/ });
       expect(Number((slider as HTMLInputElement).value)).toBe(target);
       fireEvent.change(slider, { target: { value: String(target + 5) } });
-      expect(new URLSearchParams(window.location.search).get("month")).toBe(String(target + 5));
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get("date")).toBe("BC 356-06");
+      expect(params.get("month")).toBeNull();
     } finally {
       window.history.replaceState({}, "", "/");
     }

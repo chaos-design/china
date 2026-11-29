@@ -12,6 +12,7 @@ import {
   getPeriodForMonth,
   latestWarAtOrBeforeMonth,
   monthRatio,
+  parseFormattedDate,
   pastWarsAtOrBeforeMonth,
   periodEndMonth,
   periodStartMonth,
@@ -43,6 +44,14 @@ describe("chronicle time model", () => {
     expect(formatBirthDeath(-259, 5)).toBe("BC 259-05");
     expect(formatBirthDeath(181)).toBe("AD 181年（月无考）");
     expect(formatBirthDeath(undefined, 3)).toBe("生卒年无考");
+    expect(parseFormattedDate("BC 221-03")).toEqual({ year: -221, month: 3 });
+    expect(parseFormattedDate("AD 1840-12")).toEqual({ year: 1840, month: 12 });
+    expect(fromMonthIndex(toMonthIndex(parseFormattedDate("BC 356-01")!.year, 1))).toEqual({
+      year: -356,
+      month: 1,
+    });
+    expect(parseFormattedDate("前221年3月")).toBeNull();
+    expect(parseFormattedDate("BC 221-13")).toBeNull();
   });
 
   it("parses war start years with BCE, CE and approximate prefixes", () => {
