@@ -49,7 +49,7 @@ export interface PolityHoverInfo {
   name: string;
   color: string;
   note: string;
-  kind: "own" | "absorbed" | "gain" | "loss";
+  kind: "own" | "absorbed" | "gain" | "loss" | "island" | "sea";
   fromName?: string;
   sinceYear?: number;
   absorbedNames: string[];
@@ -304,7 +304,7 @@ export function createTerritoryScene(
   let previousRings: Array<{
     ring: Array<[number, number]>;
     color: string;
-    kind: "own" | "absorbed" | "gain" | "loss";
+    kind: "own" | "absorbed" | "gain" | "loss" | "island" | "sea";
   }> = [];
   const baseGroup = L.layerGroup().addTo(map);
   const defenseGroup = L.layerGroup().addTo(map);
@@ -567,23 +567,31 @@ export function createTerritoryScene(
         const absorbed = ring.kind === "absorbed";
         const gain = ring.kind === "gain";
         const loss = ring.kind === "loss";
-        const faded = absorbed || loss;
+        const sea = ring.kind === "sea";
+        const island = ring.kind === "island";
+        const faded = absorbed || loss || sea;
         const polygon = L.polygon(ring.ring, {
-          color: loss ? "#8b949e" : polity.color,
-          weight: faded ? 1 : gain ? 2.6 : 2.2,
+          color: loss ? "#8b949e" : sea ? "#4aa3ff" : polity.color,
+          weight: faded ? 1 : gain || island ? 2.6 : 2.2,
           opacity: faded ? 0.55 : 0.95,
-          fillColor: loss ? "#8b949e" : polity.color,
-          fillOpacity: faded ? 0.18 : gain ? 0.34 : 0.26,
+          fillColor: loss ? "#8b949e" : sea ? "#4aa3ff" : polity.color,
+          fillOpacity: faded ? 0.1 : gain || island ? 0.34 : 0.26,
           dashArray: faded ? "3 5" : undefined,
           className: `tch-territory is-${ring.kind}${animate ? " is-entering" : ""}`,
         });
         const hoverInfo: PolityHoverInfo = {
           polityId: polity.id,
           name:
-            (absorbed || gain || loss) && ring.fromName
-              ? `${ring.fromName}${loss ? "旧疆" : "故地"}`
+            (absorbed || gain || loss || island || sea) && ring.fromName
+              ? sea
+                ? ring.fromName
+                : loss
+                  ? `${ring.fromName}旧疆`
+                  : island
+                    ? ring.fromName
+                    : `${ring.fromName}故地`
               : polity.name,
-          color: loss ? "#8b949e" : polity.color,
+          color: loss ? "#8b949e" : sea ? "#4aa3ff" : polity.color,
           note: ring.note
             ? ring.note
             : absorbed
@@ -598,11 +606,15 @@ export function createTerritoryScene(
           tooltipHtml(
             hoverInfo.name,
             clampText(hoverInfo.note, 48),
-            loss
-              ? `旧界 · ${ring.sinceYear ? formatYear(ring.sinceYear) : ""}已失`
-              : absorbed || gain
-                ? `战争所得 · 现属${polity.name}`
-                : "点击右侧查看完整说明",
+            sea
+              ? "海域示意 · 非实测边界"
+              : island
+                ? `岛屿 · 今属${polity.name}`
+                : loss
+                  ? `旧界 · ${ring.sinceYear ? formatYear(ring.sinceYear) : ""}已失`
+                  : absorbed || gain
+                    ? `战争所得 · 现属${polity.name}`
+                    : "点击右侧查看完整说明",
           ),
           {
             className: "tch-tip tch-tip-polity",
@@ -615,11 +627,17 @@ export function createTerritoryScene(
         polygon.on("mouseout", () => callbacks.onPolityHover?.(null));
         baseGroup.addLayer(polygon);
         // 吞并 / 战争增减的局部环在环心补一枚小号标签。
-        if (absorbed || gain || loss) {
+        if (absorbed || gain || loss || island || sea) {
           const label = L.marker(bboxCenterLatLng(ring.ring), {
             icon: polityLabelIcon(
-              ring.fromName ? `${ring.fromName}${loss ? "旧疆" : "故地"}` : polity.name,
-              loss ? "#8b949e" : polity.color,
+              ring.fromName
+                ? loss
+                  ? `${ring.fromName}旧疆`
+                  : island || sea
+                    ? ring.fromName
+                    : `${ring.fromName}故地`
+                : polity.name,
+              loss ? "#8b949e" : sea ? "#4aa3ff" : polity.color,
               true,
             ),
             interactive: false,
@@ -760,7 +778,7 @@ export function createTerritoryScene(
     }
 
     // 州府大致辖区（示意环），先画在点位下方，随区划图层统一显隐。
-    for (const region of buildDivisionRegions(period)) {
+    for (const region of buildDivisionRegions(period, month)) {
       L.polygon(region.ring, {
         pane: "tchDivisionPane",
         color: "#ffd27a",
@@ -778,7 +796,7 @@ export function createTerritoryScene(
     const capitalPoints = buildCapitalSpecs(period, month).map((capital) => capital.latlng);
     const placed: Array<[number, number]> = [];
     const minGap = map.getZoom() >= 7 ? 0.08 : 0.22;
-    const divisions = buildDivisionSpecs(period).filter((division) => {
+    const divisions = buildDivisionSpecs(period, month).filter((division) => {
       const [lat, lng] = division.latlng;
       const near = (point: [number, number], gap: number): boolean =>
         Math.hypot(lat - point[0], (lng - point[1]) * Math.cos((lat * Math.PI) / 180)) < gap;

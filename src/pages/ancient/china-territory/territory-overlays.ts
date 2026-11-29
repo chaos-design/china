@@ -1,6 +1,6 @@
 import { resolvePeriodAt } from "./chronicle-control";
-import { periodStartMonth } from "./chronicle-time";
-import type { ChroniclePeriod, LngLat, WarEvent, WarOp } from "./types";
+import { periodStartMonth, toMonthIndex } from "./chronicle-time";
+import type { AdminDivision, ChroniclePeriod, LngLat, WarEvent, WarOp } from "./types";
 
 /**
  * 纯几何规格层：把编年数据换算成 Leaflet 可直接消费的图层规格。
@@ -85,7 +85,7 @@ export interface PolityRingSpec {
   /** 闭合环 [lat, lng]（已做曲线化）。 */
   ring: Array<[number, number]>;
   /** own=原有；absorbed=吞并；gain=战争所得；loss=战争所失。 */
-  kind: "own" | "absorbed" | "gain" | "loss";
+  kind: "own" | "absorbed" | "gain" | "loss" | "island" | "sea";
   /** 原属政权 / 外部势力名。 */
   fromName?: string;
   /** 变更年份。 */
@@ -366,8 +366,24 @@ export function buildCoreRegionSpecs(period: ChroniclePeriod): CoreRegionSpec[] 
 }
 
 /** 一期的政区采样点（zoom 渐进显隐由 scene 消费）。 */
-export function buildDivisionSpecs(period: ChroniclePeriod): DivisionSpec[] {
-  return period.divisions.map((division) => ({
+/** 某月实际存在的行政区划（如北直隶自明成祖迁都后才有）。 */
+export function divisionsAt(period: ChroniclePeriod, month?: number): AdminDivision[] {
+  if (month == null) return [...period.divisions];
+  return period.divisions.filter((division) => {
+    if (division.sinceYear != null) {
+      const start = toMonthIndex(division.sinceYear, division.sinceMonth ?? 1);
+      if (start > month) return false;
+    }
+    if (division.untilYear != null) {
+      const end = toMonthIndex(division.untilYear, division.untilMonth ?? 12);
+      if (end < month) return false;
+    }
+    return true;
+  });
+}
+
+export function buildDivisionSpecs(period: ChroniclePeriod, month?: number): DivisionSpec[] {
+  return divisionsAt(period, month).map((division) => ({
     name: division.name,
     kind: division.kind,
     latlng: toLatLng(division.seat),
@@ -383,28 +399,33 @@ export interface DivisionRegionSpec {
 }
 
 /** 州府大致辖区：以治所为圆心的示意环（不是实测边界），放大后随点位一起出现。 */
-export function buildDivisionRegions(period: ChroniclePeriod): DivisionRegionSpec[] {
-  return period.divisions.slice(0, 60).map((division, index) => {
-    const radius = /省|行省|将军/.test(division.kind)
-      ? 1.7
-      : /路|道/.test(division.kind)
-        ? 1.2
-        : /府|州|郡/.test(division.kind)
-          ? 0.8
-          : 0.6;
-    const seed = division.name.length + index;
-    const ring: Array<[number, number]> = [];
-    for (let i = 0; i <= 16; i += 1) {
-      const angle = (i / 16) * Math.PI * 2;
-      const jitter = 0.82 + ((seed * 7 + i * 13) % 17) / 100;
-      ring.push([
-        division.seat[1] + radius * jitter * Math.cos(angle),
-        division.seat[0] + radius * jitter * Math.sin(angle),
-      ]);
-    }
-    ring[ring.length - 1] = [...ring[0]];
-    return { name: division.name, kind: division.kind, ring };
-  });
+export function buildDivisionRegions(
+  period: ChroniclePeriod,
+  month?: number,
+): DivisionRegionSpec[] {
+  return divisionsAt(period, month)
+    .slice(0, 60)
+    .map((division, index) => {
+      const radius = /省|行省|将军/.test(division.kind)
+        ? 1.7
+        : /路|道/.test(division.kind)
+          ? 1.2
+          : /府|州|郡/.test(division.kind)
+            ? 0.8
+            : 0.6;
+      const seed = division.name.length + index;
+      const ring: Array<[number, number]> = [];
+      for (let i = 0; i <= 16; i += 1) {
+        const angle = (i / 16) * Math.PI * 2;
+        const jitter = 0.82 + ((seed * 7 + i * 13) % 17) / 100;
+        ring.push([
+          division.seat[1] + radius * jitter * Math.cos(angle),
+          division.seat[0] + radius * jitter * Math.sin(angle),
+        ]);
+      }
+      ring[ring.length - 1] = [...ring[0]];
+      return { name: division.name, kind: division.kind, ring };
+    });
 }
 
 /** 一期的重要城市采样点（按当前控制方着色；与区划同为 zoom 渐进显隐）。 */

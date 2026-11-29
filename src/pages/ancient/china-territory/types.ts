@@ -233,6 +233,8 @@ export interface ChroniclePolity {
   capitals: readonly PolityCapital[];
   /** 重要城市采样（渲染为小圆点，放大后出现）；游牧政权可缺省。 */
   cities?: readonly PolityCity[];
+  /** 纳入版图的岛屿（海南、台湾、澎湖、库页岛等）与海域示意。 */
+  islands?: readonly IslandSeaRegion[];
   sources: readonly string[];
 }
 
@@ -254,6 +256,20 @@ export interface AdminDivision {
   note: string;
   /** 今地参考（如「今陕西西安」），用于地图上对应历史治所。 */
   modern?: string;
+  /** 设置 / 更名年份（缺省 = 全期存在），如北直隶自明成祖迁都后才有。 */
+  sinceYear?: number;
+  untilYear?: number;
+  sinceMonth?: number;
+  untilMonth?: number;
+}
+
+/** 岛屿 / 海域示意环（附属于某政权，非实测边界）。 */
+export interface IslandSeaRegion {
+  name: string;
+  /** island = 岛屿实控；sea = 海域 / 群岛示意（虚线）。 */
+  kind: "island" | "sea";
+  ring: readonly LngLat[];
+  note: string;
 }
 
 /** 边防 / 大型工程要素。线状（长城、边墙、界壕、运河）或点状（边镇、都护府、要塞）。 */

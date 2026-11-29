@@ -24,7 +24,7 @@ export interface ResolvedRing {
   polity: ChroniclePolity;
   ring: readonly LngLat[];
   /** own=原有；absorbed=吞并；gain=战争所得；loss=战争所失（虚线旧疆）。 */
-  kind: "own" | "absorbed" | "gain" | "loss";
+  kind: "own" | "absorbed" | "gain" | "loss" | "island" | "sea";
   /** 原属政权 / 外部势力（absorbed、gain、loss 时）。 */
   fromPolity?: ChroniclePolity | null;
   /** 外部势力名（无对应 polity 时）。 */
@@ -141,7 +141,16 @@ export function resolvePeriodAt(period: ChroniclePeriod, month: number): Resolve
       : undefined;
     return {
       polity,
-      rings: [{ polity, ring: polity.territory, kind: "own" }],
+      rings: [
+        { polity, ring: polity.territory, kind: "own" as const },
+        ...(polity.islands ?? []).map((region) => ({
+          polity,
+          ring: region.ring,
+          kind: region.kind,
+          fromName: region.name,
+          note: region.note,
+        })),
+      ],
       absorbedNames: [],
       active,
       absorbedBy,
@@ -158,16 +167,20 @@ export function resolvePeriodAt(period: ChroniclePeriod, month: number): Resolve
     const owner = resolvedById.get(ownerId);
     if (!owner) continue;
     const absorbed = absorbedAt.get(polity.id)!;
-    owner.rings.push({
-      polity: owner.polity,
-      ring: polity.territory,
-      kind: "absorbed",
-      fromPolity: polity,
-      sinceYear: absorbed.year,
-    });
+    const entry = resolvedById.get(polity.id)!;
+    for (const ring of entry.rings) {
+      owner.rings.push({
+        polity: owner.polity,
+        ring: ring.ring,
+        kind: ring.kind === "own" ? "absorbed" : ring.kind,
+        fromPolity: polity,
+        fromName: ring.fromName,
+        note: ring.note,
+        sinceYear: absorbed.year,
+      });
+    }
     owner.absorbedNames.push(polity.name);
     // 记录被并入者的最终归属，便于右侧显示
-    const entry = resolvedById.get(polity.id)!;
     entry.absorbedBy = owner.polity;
   }
 

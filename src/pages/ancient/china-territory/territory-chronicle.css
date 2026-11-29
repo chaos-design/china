@@ -1442,8 +1442,18 @@
   color: #c9d1d9;
   border-radius: 6px;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
-  max-width: 260px;
+  max-width: 240px;
+  width: max-content;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  line-height: 1.5;
   padding: 6px 10px;
+}
+.tch-root .leaflet-tooltip.tch-tip * {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 /* 气泡不显示指向箭头，避免小窗里遮挡地名与战场 */
 .tch-root .leaflet-tooltip.tch-tip::before,

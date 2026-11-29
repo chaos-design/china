@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { toMonthIndex } from "./chronicle-time";
 import { CHRONICLE_ERAS, CHRONICLE_PERIODS, periodsOfEra } from "./registry";
+import { divisionsAt } from "./territory-overlays";
 import { ERA_LABELS } from "./types";
 
 /**
@@ -12,7 +13,7 @@ import { ERA_LABELS } from "./types";
 
 const LON_MIN = 72;
 const LON_MAX = 142;
-const LAT_MIN = 15;
+const LAT_MIN = 10;
 const LAT_MAX = 58;
 
 function isLngLatInBounds(ll: readonly [number, number]): boolean {
@@ -266,6 +267,42 @@ describe("chronicle data invariants", () => {
     expect(
       qing?.divisions.filter((division) => division.kind === "将军辖区").length,
     ).toBeGreaterThanOrEqual(5);
+  });
+
+  it("islands and sea areas are attached to real polities with closed rings", () => {
+    let total = 0;
+    for (const period of CHRONICLE_PERIODS) {
+      for (const polity of period.polities) {
+        for (const region of polity.islands ?? []) {
+          total += 1;
+          expect(["island", "sea"]).toContain(region.kind);
+          expect(region.name.length).toBeGreaterThan(0);
+          expect(region.ring.length).toBeGreaterThanOrEqual(3);
+          expect(region.ring[0]).toEqual(region.ring[region.ring.length - 1]);
+          for (const ll of region.ring) expect(isLngLatInBounds(ll)).toBe(true);
+        }
+      }
+    }
+    expect(total).toBeGreaterThanOrEqual(20);
+    const qing = CHRONICLE_PERIODS.find((period) => period.id === "qing")!;
+    const names = qing.polities.flatMap((polity) => (polity.islands ?? []).map((r) => r.name));
+    expect(names).toContain("海南岛");
+    expect(names).toContain("台湾岛");
+    expect(names.some((name) => name.includes("南海"))).toBe(true);
+  });
+
+  it("dated administrative divisions appear only after their setup year", () => {
+    const ming = CHRONICLE_PERIODS.find((period) => period.id === "ming")!;
+    const before = toMonthIndex(1380, 1);
+    const after = toMonthIndex(1420, 1);
+    expect(ming.divisions.some((division) => division.name === "北直隶")).toBe(true);
+    expect(divisionsAt(ming, before).some((division) => division.name === "北直隶")).toBe(false);
+    expect(divisionsAt(ming, after).some((division) => division.name === "北直隶")).toBe(true);
+    for (const division of ming.divisions) {
+      if (division.untilYear != null) {
+        expect(division.untilYear).toBeGreaterThanOrEqual(division.sinceYear ?? ming.startYear);
+      }
+    }
   });
 
   it("war-driven territory patches are closed, dated and linked to real actors", () => {

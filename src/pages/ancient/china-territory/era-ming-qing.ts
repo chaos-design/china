@@ -237,7 +237,13 @@ export const MING_QING_PERIODS: ChroniclePeriod[] = [
       },
     ],
     divisions: [
-      { name: "北直隶", kind: "布政司", seat: [116.4, 39.9], note: "京师顺天府" },
+      {
+        name: "北直隶",
+        kind: "布政司",
+        seat: [116.4, 39.9],
+        note: "明成祖迁都北京后置（1403 起），此前无北直隶",
+        sinceYear: 1403,
+      },
       { name: "南直隶", kind: "布政司", seat: [118.8, 32.06], note: "应天府，留都" },
       { name: "山东", kind: "布政司", seat: [117.0, 36.65], note: "治济南" },
       { name: "山西", kind: "布政司", seat: [112.55, 37.87], note: "治太原" },

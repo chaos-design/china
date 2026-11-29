@@ -10,7 +10,7 @@ import {
 } from "./chronicle-time";
 import type { PolityHoverInfo, WarOpHoverInfo } from "./leaflet-scene";
 import { RareName } from "./rare-pinyin";
-import { buildPolitySpecs, buildWarList } from "./territory-overlays";
+import { buildPolitySpecs, buildWarList, divisionsAt } from "./territory-overlays";
 import {
   type ChronicleFigure,
   type ChroniclePeriod,
@@ -79,6 +79,7 @@ export function PeriodDetail({
   onSelectWar,
 }: PeriodDetailProps) {
   const warList = buildWarList(period);
+  const currentDivisions = divisionsAt(period, month);
   const regionalIds = new Set(
     buildPolitySpecs(period, month)
       .filter((spec) => spec.regional)
@@ -122,8 +123,8 @@ export function PeriodDetail({
     }>
   ).filter((group) => group.items.length > 0);
   // 州府按古制层级分组呈现（郡 / 州 / 道 / 路 / 府 / 省 / 军镇…），不再混作一栏。
-  const divisionGroups = new Map<string, Array<(typeof period.divisions)[number]>>();
-  for (const division of period.divisions) {
+  const divisionGroups = new Map<string, Array<(typeof currentDivisions)[number]>>();
+  for (const division of currentDivisions) {
     const list = divisionGroups.get(division.kind) ?? [];
     list.push(division);
     divisionGroups.set(division.kind, list);
@@ -459,7 +460,7 @@ export function PeriodDetail({
 
         <details open className="tch-fold" aria-label="行政区划">
           <summary>
-            行政区划（采样） <em>{period.divisions.length}</em>
+            行政区划（采样） <em>{currentDivisions.length}</em>
           </summary>
           <div className="tch-division-groups">
             {[...divisionGroups.entries()].map(([kind, items]) => (
