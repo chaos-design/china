@@ -1839,12 +1839,6 @@
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6);
   overflow: hidden;
 }
-.tch-battle-inset.is-empty {
-  opacity: 0.5;
-}
-.tch-battle-inset.is-empty .tch-battle-inset-map {
-  filter: grayscale(1) brightness(0.7);
-}
 .tch-battle-inset > header,
 .tch-battle-inset > footer {
   flex-shrink: 0;

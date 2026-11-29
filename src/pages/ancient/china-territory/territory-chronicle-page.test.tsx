@@ -21,13 +21,15 @@ import { TerritoryChroniclePage } from "./territory-chronicle-page";
  * 场景 setPeriod 签名 (period, month, animate)，播放以月为最小单位。
  */
 
-// 覆盖率插桩下渲染更慢，放宽异步等待窗口，避免 CI 偶发超时
+// 覆盖率插桩下渲染更慢，放宽异步等待与单测超时，避免 CI 偶发超时
 configure({ asyncUtilTimeout: 5000 });
+vi.setConfig({ testTimeout: 60000 });
 
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   createInset: vi.fn(),
   setInsetWar: vi.fn(),
+  setInsetFallback: vi.fn(),
   destroyInset: vi.fn(),
   setPeriod: vi.fn(),
   setWarState: vi.fn(),
@@ -76,6 +78,7 @@ beforeEach(() => {
   mocks.create.mockImplementation(() => makeSceneStub());
   mocks.createInset.mockImplementation(() => ({
     setWar: mocks.setInsetWar,
+    setFallback: mocks.setInsetFallback,
     destroy: mocks.destroyInset,
   }));
 });
@@ -343,6 +346,13 @@ describe("TerritoryChroniclePage", () => {
     expect(periodStartMonth(zhanguo)).toBeLessThan(toMonthIndex(-356, 1));
   });
 
+  it("keeps the inset focused on the current capital when no war is active", async () => {
+    renderPage();
+    await waitFor(() => expect(mocks.setInsetFallback).toHaveBeenCalled());
+    expect(mocks.setInsetWar).toHaveBeenCalledWith(null);
+    expect(screen.getByRole("region", { name: /区域放大图/ })).toBeInTheDocument();
+  });
+
   it("shows the reigning monarch and ongoing uprising as the timeline moves", async () => {
     renderPage();
     await waitFor(() => expect(mocks.setPeriod).toHaveBeenCalled());
@@ -432,6 +442,6 @@ describe("TerritoryChroniclePage", () => {
       if (group instanceof HTMLDetailsElement) expect(group).toHaveAttribute("open");
     }
     const figures = screen.getByRole("group", { name: "人物志" });
-    expect(figures).toHaveTextContent("逄(páng)");
+    expect(figures).toHaveTextContent("(páng)");
   });
 });

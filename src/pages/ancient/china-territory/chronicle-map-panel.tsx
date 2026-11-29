@@ -13,6 +13,7 @@ import {
   type WarOpHoverInfo,
 } from "./leaflet-scene";
 import { RareName } from "./rare-pinyin";
+import { buildCapitalSpecs } from "./territory-overlays";
 import type { ChroniclePeriod, WarEvent } from "./types";
 
 /**
@@ -118,6 +119,12 @@ export function ChronicleMapPanel({
     inset?.setWar(activeWar);
   }, [inset, activeWar]);
 
+  // 没有战役可放大时，小地图锁定当前朝代的国都区域，而不是留一块空白。
+  const capital = useMemo(() => buildCapitalSpecs(period, month)[0] ?? null, [period, month]);
+  useEffect(() => {
+    inset?.setFallback(capital ? { name: capital.name, latlng: capital.latlng } : null);
+  }, [inset, capital]);
+
   // 小窗里的战役阶段轮播：让「战斗态势」在播放中可见，而不是静态箭头。
   useEffect(() => {
     const phaseCount = activeWar?.phases?.length ?? 0;
@@ -218,13 +225,14 @@ export function ChronicleMapPanel({
         ))}
       </div>
       <section
-        className={cn("tch-battle-inset", !activeWar && "is-empty", !insetOpen && "is-collapsed")}
-        aria-label={activeWar ? `${activeWar.name}战场放大图` : "战场放大图"}
-        aria-hidden={activeWar ? undefined : true}
+        className={cn("tch-battle-inset", !insetOpen && "is-collapsed")}
+        aria-label={
+          activeWar ? `${activeWar.name}战场放大图` : `${capital?.name ?? "国都"}区域放大图`
+        }
       >
-        <header key={activeWar?.id ?? "empty"}>
-          <strong>{activeWar ? `⚔ ${activeWar.name}` : "战场放大"}</strong>
-          <span>{activeWar?.year ?? "暂无战役"}</span>
+        <header key={activeWar?.id ?? capital?.name ?? "empty"}>
+          <strong>{activeWar ? `⚔ ${activeWar.name}` : `★ 国都 · ${capital?.name ?? "—"}`}</strong>
+          <span>{activeWar?.year ?? period.yearLabel}</span>
           <button
             type="button"
             className="tch-inset-toggle"
@@ -270,7 +278,7 @@ export function ChronicleMapPanel({
               防守 {activeWar.sideB}
             </>
           ) : (
-            "推进时间轴至战役年份即自动放大"
+            `当前朝代国都区域 · ${capital?.polityName ?? period.name}`
           )}
         </footer>
       </section>

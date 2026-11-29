@@ -5,11 +5,11 @@ import { CHRONICLE_PERIODS } from "./registry";
 /** 生僻字注音：只注名单里确实出现的难读字，常见字不加噪音。 */
 describe("rare character pinyin", () => {
   it("annotates rare characters once, in order", () => {
-    expect(rarePinyinOf("关龙逄")).toEqual(["逄(páng)"]);
-    expect(rarePinyinOf("召公奭")).toEqual(["奭(shì)"]);
-    expect(rarePinyinOf("澶渊之盟")).toEqual(["澶(chán)"]);
+    expect(rarePinyinOf("关龙逄")).toEqual(["páng"]);
+    expect(rarePinyinOf("召公奭")).toEqual(["shì"]);
+    expect(rarePinyinOf("澶渊之盟")).toEqual(["chán"]);
     expect(rarePinyinOf("寻常姓名")).toEqual([]);
-    expect(rarePinyinOf("逄逄")).toEqual(["逄(páng)"]);
+    expect(rarePinyinOf("逄逄")).toEqual(["páng"]);
   });
 
   it("covers every rare character actually used in figure and war names", () => {

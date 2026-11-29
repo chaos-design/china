@@ -71,7 +71,7 @@ export function TerritoryChroniclePage() {
   const [month, setMonth] = useState(() => readInitialMonth(minMonth, maxMonth));
   const [selectedWarId, setSelectedWarId] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
-  const [speed, setSpeed] = useState<PlaySpeed>(1);
+  const [speed, setSpeed] = useState<PlaySpeed>(12);
   const [hover, setHover] = useState<ChronicleHover | null>(null);
   const [layers, setLayers] = useState<LayerVisibility>({
     territory: true,

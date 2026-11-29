@@ -60,7 +60,7 @@ export const RARE_PINYIN: Record<string, string> = {
   匍: "pú",
 };
 
-/** 名字中的生僻字注音列表（去重、保序）。 */
+/** 名字中的生僻字读音（按出现顺序去重，不再重复原字）。 */
 export function rarePinyinOf(text: string): string[] {
   const seen = new Set<string>();
   const result: string[] = [];
@@ -68,19 +68,19 @@ export function rarePinyinOf(text: string): string[] {
     const pinyin = RARE_PINYIN[char];
     if (pinyin && !seen.has(char)) {
       seen.add(char);
-      result.push(`${char}(${pinyin})`);
+      result.push(pinyin);
     }
   }
   return result;
 }
 
-/** 带注音的名字：原名 + 紧跟的注音小字。 */
+/** 带注音的名字：原名旁直接补「(pinyin)」，不重复生僻字本身。 */
 export function RareName({ name }: { name: string }): ReactNode {
   const pinyin = rarePinyinOf(name);
   return (
     <>
       {name}
-      {pinyin.length > 0 ? <span className="tch-pinyin">{pinyin.join(" ")}</span> : null}
+      {pinyin.length > 0 ? <span className="tch-pinyin">({pinyin.join(" ")})</span> : null}
     </>
   );
 }

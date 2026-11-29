@@ -886,6 +886,8 @@ export function createTerritoryScene(
 export interface BattleInsetScene {
   /** 切换当前战役：按战役要素包围盒放大重绘。 */
   setWar(war: WarEvent | null): void;
+  /** 无战役时改为展示当前朝代国都区域，不留黑块。 */
+  setFallback(capital: { name: string; latlng: [number, number] } | null): void;
   destroy(): void;
 }
 
@@ -910,10 +912,42 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
   ).addTo(map);
   const group = L.layerGroup().addTo(map);
   let currentWar: WarEvent | null = null;
+  let fallbackCapital: { name: string; latlng: [number, number] } | null = null;
   let insetFront: { stop: () => void } | null = null;
   // 小窗曾随战役出现/消失，Leaflet 在未测量尺寸的容器里会渲染空白；
   // 定时 + 切换后重测确保内嵌 iframe 不触发 ResizeObserver 时也能正常出图。
   const resizeTimer = window.setInterval(() => map.invalidateSize({ pan: false }), 600);
+
+  function renderFallback(): void {
+    group.clearLayers();
+    if (!fallbackCapital) return;
+    const { latlng, name } = fallbackCapital;
+    L.circle(latlng, {
+      radius: 70000,
+      color: "#f3c46b",
+      weight: 1.5,
+      opacity: 0.8,
+      fillColor: "#f3c46b",
+      fillOpacity: 0.08,
+      interactive: false,
+    }).addTo(group);
+    L.marker(latlng, {
+      icon: capitalIcon("#f3c46b", "main", `国都 · ${name}`, false),
+      interactive: false,
+    }).addTo(group);
+    map.invalidateSize({ animate: false, pan: false });
+    map.flyToBounds(
+      [
+        [latlng[0] - 1.2, latlng[1] - 1.5],
+        [latlng[0] + 1.2, latlng[1] + 1.5],
+      ],
+      {
+        padding: [12, 12],
+        maxZoom: 9,
+        duration: prefersReducedMotion() ? 0 : 0.9,
+      },
+    );
+  }
 
   function setWar(war: WarEvent | null): void {
     if (war?.id === currentWar?.id) return;
@@ -921,7 +955,10 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
     insetFront?.stop();
     insetFront = null;
     group.clearLayers();
-    if (!war) return;
+    if (!war) {
+      renderFallback();
+      return;
+    }
     const spec = buildWarSpec(war, {});
     for (const arrow of spec.arrows) {
       const color = SIDE_COLORS[arrow.side];
@@ -989,6 +1026,17 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
 
   return {
     setWar,
+    setFallback(capital) {
+      if (
+        fallbackCapital?.name === capital?.name &&
+        fallbackCapital?.latlng[0] === capital?.latlng[0] &&
+        fallbackCapital?.latlng[1] === capital?.latlng[1]
+      ) {
+        return;
+      }
+      fallbackCapital = capital;
+      if (!currentWar) renderFallback();
+    },
     destroy() {
       insetFront?.stop();
       window.clearInterval(resizeTimer);
