@@ -22,12 +22,13 @@ function globalIndex(id: string): number {
   return CHRONICLE_PERIODS.findIndex((period) => period.id === id);
 }
 
+/** 默认收起：只有用户显式展开过（存 "1"）才恢复展开状态。 */
 function readStoredOpen(): boolean {
-  if (typeof window === "undefined") return true;
+  if (typeof window === "undefined") return false;
   try {
-    return window.localStorage.getItem(STORAGE_KEY) !== "0";
+    return window.localStorage.getItem(STORAGE_KEY) === "1";
   } catch {
-    return true;
+    return false;
   }
 }
 

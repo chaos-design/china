@@ -286,8 +286,8 @@ export function createTerritoryScene(
     hasWarContent = true;
     const spec = buildWarSpec(activeWar, {
       pxPerDegree: pxPerDegree(map),
-      primaryWidthPx: 8,
-      secondaryWidthPx: 5,
+      primaryWidthPx: 6,
+      secondaryWidthPx: 4,
     });
     // 军事推进：细虚线只示方向沿完整路线流动，短箭头在中段指向、
     // 不落到具体城池；红=甲方、蓝=乙方，尖端带呼吸动画便于辨认。
@@ -725,6 +725,9 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
   ).addTo(map);
   const group = L.layerGroup().addTo(map);
   let currentWar: WarEvent | null = null;
+  // 小窗曾随战役出现/消失，Leaflet 在未测量尺寸的容器里会渲染空白；
+  // 定时 + 切换后重测确保内嵌 iframe 不触发 ResizeObserver 时也能正常出图。
+  const resizeTimer = window.setInterval(() => map.invalidateSize({ pan: false }), 600);
 
   function setWar(war: WarEvent | null): void {
     if (war?.id === currentWar?.id) return;
@@ -776,12 +779,19 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
             [war.center[1] + 0.8, war.center[0] + 0.8],
           ]
         : spec.bounds;
+    map.invalidateSize({ animate: false, pan: false });
     map.fitBounds(bounds, { animate: false, padding: [12, 12], maxZoom: 9 });
+    window.setTimeout(() => {
+      if (currentWar?.id !== war.id) return;
+      map.invalidateSize({ animate: false, pan: false });
+      map.fitBounds(bounds, { animate: false, padding: [12, 12], maxZoom: 9 });
+    }, 120);
   }
 
   return {
     setWar,
     destroy() {
+      window.clearInterval(resizeTimer);
       map.remove();
     },
   };

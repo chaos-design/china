@@ -56,7 +56,8 @@ const lastMonth = toMonthIndex(CHRONICLE_PERIODS[CHRONICLE_PERIODS.length - 1].e
 
 beforeEach(() => {
   vi.clearAllMocks();
-  window.localStorage.removeItem("territory-chronicle-menu-open");
+  // 目录默认收起；多数交互测试显式恢复展开状态
+  window.localStorage.setItem("territory-chronicle-menu-open", "1");
   mocks.create.mockImplementation(() => makeSceneStub());
   mocks.createInset.mockImplementation(() => ({
     setWar: mocks.setInsetWar,
@@ -171,6 +172,10 @@ describe("TerritoryChroniclePage", () => {
     fireEvent.click(screen.getByRole("button", { name: /跳到战国七雄/ }));
     expect(Number((slider as HTMLInputElement).value)).toBe(periodStartMonth(zhanguo));
     expect(mocks.setPeriod.mock.calls[mocks.setPeriod.mock.calls.length - 1][0].id).toBe("zhanguo");
+    // 轨道下方的小圆点（事件刻度）也可点击进入对应月份
+    const before = Number((slider as HTMLInputElement).value);
+    fireEvent.click(screen.getByRole("button", { name: /^长平之战 ·/ }));
+    expect(Number((slider as HTMLInputElement).value)).not.toBe(before);
   });
 
   it("toggles layer chips and forwards visibility to the scene", async () => {
@@ -225,8 +230,12 @@ describe("TerritoryChroniclePage", () => {
     renderPage();
     await waitFor(() => expect(mocks.create).toHaveBeenCalled());
     const select = screen.getByLabelText("播放速度");
-    fireEvent.change(select, { target: { value: "4" } });
-    expect((select as HTMLSelectElement).value).toBe("4");
+    fireEvent.change(select, { target: { value: "6" } });
+    expect((select as HTMLSelectElement).value).toBe("6");
+    expect(select).toHaveTextContent("1月/秒");
+    expect(select).toHaveTextContent("一季/秒");
+    expect(select).toHaveTextContent("半年/秒");
+    expect(select).toHaveTextContent("一年/秒");
   });
 
   it("exposes the schematic-boundary caliber note and layer group semantics", async () => {
@@ -309,6 +318,15 @@ describe("TerritoryChroniclePage", () => {
     // 增补人物也进入人物志（王室 / 朝堂 / 意难平）
     expect(figures).toHaveTextContent("胡亥");
     expect(figures).toHaveTextContent("王翦");
+  });
+
+  it("keeps the chronicle menu collapsed by default", async () => {
+    window.localStorage.removeItem("territory-chronicle-menu-open");
+    renderPage();
+    await waitFor(() => expect(mocks.create).toHaveBeenCalled());
+    expect(screen.queryByRole("navigation", { name: "历代编年" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /编年目录/ }));
+    expect(screen.getByRole("navigation", { name: "历代编年" })).toBeInTheDocument();
   });
 
   it("collapses and restores the chronicle menu with persisted state", async () => {

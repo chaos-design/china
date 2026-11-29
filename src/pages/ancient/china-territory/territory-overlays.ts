@@ -335,9 +335,9 @@ export interface WarSpecOptions {
    * （缩放时视觉宽度稳定，不会在放大后变成巨箭）；缺省用固定度数。
    */
   pxPerDegree?: number;
-  /** 主攻箭头目标屏幕宽度（px，默认 8）。 */
+  /** 主攻箭头目标屏幕宽度（px，默认 6）。 */
   primaryWidthPx?: number;
-  /** 次要箭头目标屏幕宽度（px，默认 5）。 */
+  /** 次要箭头目标屏幕宽度（px，默认 4）。 */
   secondaryWidthPx?: number;
 }
 
@@ -380,8 +380,8 @@ export function buildWarSpec(war: WarEvent, options: WarSpecOptions = {}): WarSp
   const arrows: WarArrowSpec[] = [];
   const battles: WarSpec["battles"] = [];
   const encircles: WarSpec["encircles"] = [];
-  const primaryWidthPx = options.primaryWidthPx ?? 8;
-  const secondaryWidthPx = options.secondaryWidthPx ?? 5;
+  const primaryWidthPx = options.primaryWidthPx ?? 6;
+  const secondaryWidthPx = options.secondaryWidthPx ?? 4;
   const pxPerDegree = options.pxPerDegree;
   let arrowIndex = 0;
   for (const op of war.ops ?? []) {
@@ -395,9 +395,9 @@ export function buildWarSpec(war: WarEvent, options: WarSpecOptions = {}): WarSp
       arrowIndex += 1;
       // 屏幕像素宽度 → 度（经度方向 1° 的像素数在 Web 墨卡托下与纬度无关）
       const widthPx = priority === 1 ? primaryWidthPx : secondaryWidthPx;
-      const tailWidth = pxPerDegree ? widthPx / pxPerDegree : priority === 1 ? 0.09 : 0.06;
-      const headWidth = tailWidth * 0.62;
-      const barbLength = tailWidth * 2.1;
+      const tailWidth = pxPerDegree ? widthPx / pxPerDegree : priority === 1 ? 0.07 : 0.05;
+      const headWidth = tailWidth * 1.7;
+      const barbLength = tailWidth * 3.4;
       arrows.push({
         name: op.name,
         side: op.side,
@@ -649,30 +649,34 @@ export function buildArrowPolygon(
   // 左右轮廓（前进方向左侧为 +normal）
   const left: Array<{ x: number; y: number }> = [];
   const right: Array<{ x: number; y: number }> = [];
-  for (let s = 0; s < samples.length; s += 1) {
-    const p = samples[s];
-    const t = s / (samples.length - 1);
-    const w = (tailWidth + (headWidth - tailWidth) * t) / 2;
+  // 细直箭杆 + 末端三角箭头，形态接近「→」，不再使用夸张倒钩。
+  const w = tailWidth / 2;
+  for (const p of samples) {
     const nx = -p.dy;
     const ny = p.dx;
     left.push({ x: p.x + nx * w, y: p.y + ny * w });
     right.push({ x: p.x - nx * w, y: p.y - ny * w });
   }
   const tip = samples[samples.length - 1];
-  const barbBackX = tip.x - tip.dx * barbLength;
-  const barbBackY = tip.y - tip.dy * barbLength;
-  const barbHalf = headWidth * 1.9;
+  const headLength = Math.min(barbLength, total * 0.5);
+  const headStart = Math.max(
+    0,
+    Math.ceil((samples.length - 1) * (1 - headLength / Math.max(1e-9, total))),
+  );
+  const shaftLeft = left.slice(0, headStart + 1);
+  const shaftRight = right.slice(0, headStart + 1);
+  const barbBackX = tip.x - tip.dx * headLength;
+  const barbBackY = tip.y - tip.dy * headLength;
   const headNX = -tip.dy;
   const headNY = tip.dx;
-  const barbR = { x: barbBackX + headNX * barbHalf, y: barbBackY + headNY * barbHalf };
-  const barbL = { x: barbBackX - headNX * barbHalf, y: barbBackY - headNY * barbHalf };
-  // 环序：左缘前进 → 右倒钩 → 尖端 → 左倒钩 → 右缘后退 → 闭合
+  const barbR = { x: barbBackX + headNX * headWidth, y: barbBackY + headNY * headWidth };
+  const barbL = { x: barbBackX - headNX * headWidth, y: barbBackY - headNY * headWidth };
   const ring: Array<{ x: number; y: number }> = [
-    ...left,
-    { x: barbR.x, y: barbR.y },
+    ...shaftLeft,
+    barbL,
     { x: tip.x, y: tip.y },
-    { x: barbL.x, y: barbL.y },
-    ...right.slice().reverse(),
+    barbR,
+    ...shaftRight.reverse(),
   ];
   const out = ring.map((p) => [p.x / cosLat, p.y] as [number, number]);
   out.push([out[0][0], out[0][1]]);

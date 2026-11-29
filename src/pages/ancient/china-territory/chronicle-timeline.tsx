@@ -22,10 +22,15 @@ import { type ChroniclePeriod, ERA_COLORS, ERA_LABELS } from "./types";
  * - 期起点 / 战争 / 控制变更各有刻度，hover 显示对应时间信息。
  */
 
-export const PLAY_SPEEDS = [1, 4, 12] as const;
+/** 速度 = 每秒推进的月数：1 月 / 1 季(3 月) / 半年(6 月) / 一年(12 月)。 */
+export const PLAY_SPEEDS = [1, 3, 6, 12] as const;
 export type PlaySpeed = (typeof PLAY_SPEEDS)[number];
-/** 1× 速度下每秒推进的月数（= 1 年/秒）。 */
-export const BASE_MONTHS_PER_SECOND = 12;
+export const PLAY_SPEED_LABELS: Record<PlaySpeed, string> = {
+  1: "1月/秒",
+  3: "一季/秒",
+  6: "半年/秒",
+  12: "一年/秒",
+};
 
 interface HoverInfo {
   label: string;
@@ -129,7 +134,7 @@ export function ChronicleTimeline({
           >
             {PLAY_SPEEDS.map((value) => (
               <option key={value} value={value}>
-                {value}×
+                {PLAY_SPEED_LABELS[value]}
               </option>
             ))}
           </select>
@@ -240,6 +245,7 @@ export function ChronicleTimeline({
                   event.month === month && "is-current",
                 )}
                 style={{ left: `${at * 100}%` }}
+                onClick={() => onSeek(event.month)}
                 onMouseEnter={() =>
                   showHover(
                     {

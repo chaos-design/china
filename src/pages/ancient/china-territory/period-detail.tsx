@@ -153,36 +153,6 @@ export function PeriodDetail({
       </header>
 
       <div className="tch-detail-body">
-        {hover ? <HoverCard hover={hover} /> : null}
-
-        <section className="tch-section tch-annals" aria-label="编年速报">
-          <h3>
-            编年速报
-            <span className="tch-section-meta">截至 {dateText}</span>
-          </h3>
-          <ol className="tch-annal-list">
-            {annals.slice(0, 16).map((entry) => {
-              const at = fromMonthIndex(entry.month);
-              const isNow = month - entry.month <= 12;
-              return (
-                <li
-                  key={`${entry.month}-${entry.kind}-${entry.text}`}
-                  className={cn("tch-annal", `is-${entry.kind}`, isNow && "is-now")}
-                >
-                  <span className="tch-annal-date">
-                    {entry.monthKnown ? formatYearMonth(at) : formatYear(at.year)}
-                  </span>
-                  <span className="tch-annal-kind">{ANNAL_KIND_LABEL[entry.kind]}</span>
-                  <span className="tch-annal-text">{entry.text}</span>
-                </li>
-              );
-            })}
-            {annals.length === 0 ? (
-              <li className="tch-annal is-empty">本期尚未到有记载的编年事件。</li>
-            ) : null}
-          </ol>
-        </section>
-
         <section className="tch-section tch-court" aria-label="当朝统治">
           <h3>
             当朝统治
@@ -224,6 +194,36 @@ export function PeriodDetail({
               </ol>
             </details>
           ) : null}
+        </section>
+
+        {hover ? <HoverCard hover={hover} /> : null}
+
+        <section className="tch-section tch-annals" aria-label="编年速报">
+          <h3>
+            编年速报
+            <span className="tch-section-meta">截至 {dateText}</span>
+          </h3>
+          <ol className="tch-annal-list">
+            {annals.slice(0, 16).map((entry) => {
+              const at = fromMonthIndex(entry.month);
+              const isNow = month - entry.month <= 12;
+              return (
+                <li
+                  key={`${entry.month}-${entry.kind}-${entry.text}`}
+                  className={cn("tch-annal", `is-${entry.kind}`, isNow && "is-now")}
+                >
+                  <span className="tch-annal-date">
+                    {entry.monthKnown ? formatYearMonth(at) : formatYear(at.year)}
+                  </span>
+                  <span className="tch-annal-kind">{ANNAL_KIND_LABEL[entry.kind]}</span>
+                  <span className="tch-annal-text">{entry.text}</span>
+                </li>
+              );
+            })}
+            {annals.length === 0 ? (
+              <li className="tch-annal is-empty">本期尚未到有记载的编年事件。</li>
+            ) : null}
+          </ol>
         </section>
 
         <section className="tch-section" aria-label="暴乱处置">

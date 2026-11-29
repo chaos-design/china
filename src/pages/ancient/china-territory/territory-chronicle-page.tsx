@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { cn } from "../../../lib/utils";
 import { activeUprisings, inventionsAtOrBefore, monarchAt } from "./chronicle-context";
@@ -17,7 +17,7 @@ import {
   periodStartMonth,
   warStartMonth,
 } from "./chronicle-time";
-import { BASE_MONTHS_PER_SECOND, ChronicleTimeline, type PlaySpeed } from "./chronicle-timeline";
+import { ChronicleTimeline, type PlaySpeed } from "./chronicle-timeline";
 import { type ChronicleHover, PeriodDetail } from "./period-detail";
 import { CHRONICLE_PERIODS } from "./registry";
 import "./territory-chronicle.css";
@@ -41,7 +41,8 @@ export function TerritoryChroniclePage() {
   const [month, setMonth] = useState(minMonth);
   const [selectedWarId, setSelectedWarId] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
-  const [speed, setSpeed] = useState<PlaySpeed>(1);
+  const [speed, setSpeed] = useState<PlaySpeed>(12);
+  const playAccumulatorRef = useRef(0);
   const [hover, setHover] = useState<ChronicleHover | null>(null);
   const [layers, setLayers] = useState<LayerVisibility>({
     territory: true,
@@ -84,12 +85,15 @@ export function TerritoryChroniclePage() {
   // 自动播放：按月推进（1× = 1 年/秒），播到最后一月自动停。
   useEffect(() => {
     if (!playing) return;
-    const monthsPerTick = Math.max(
-      1,
-      Math.round((BASE_MONTHS_PER_SECOND * speed * PLAY_TICK_MS) / 1000),
-    );
+    // 速度 = 每月/季/半年/年每秒推进的月数；小数累计到整月才写入状态，
+    // 因此 1 月/秒也能稳定推进，且读数始终为整数月。
+    playAccumulatorRef.current = 0;
     const timer = window.setInterval(() => {
-      setMonth((current) => Math.min(maxMonth, current + monthsPerTick));
+      playAccumulatorRef.current += (speed * PLAY_TICK_MS) / 1000;
+      const step = Math.floor(playAccumulatorRef.current);
+      if (step <= 0) return;
+      playAccumulatorRef.current -= step;
+      setMonth((current) => Math.min(maxMonth, current + step));
     }, PLAY_TICK_MS);
     return () => window.clearInterval(timer);
   }, [playing, speed, maxMonth]);
@@ -195,9 +199,15 @@ export function TerritoryChroniclePage() {
     <article className="tch-root" data-testid="territory-chronicle-root">
       <header className="tch-header">
         <div className="tch-header-title">
-          <h1>历代疆域编年 · 卫星战争沙盘</h1>
+          <h1>
+            中国历代疆域编年
+            <span className="tch-header-kicker">
+              HISTORICAL TERRITORY CHRONICLE · SATELLITE SAND TABLE
+            </span>
+          </h1>
           <p>
-            卫星影像之上按月推演疆域、都城、区划与战争｜所有边界为示意范围（据谭其骧《中国历史地图集》概化），非实测边界
+            历史地理 · 卫星影像 ·
+            军事推演｜按月呈现疆域、州府、都城与战役；所有边界为示意范围（据谭其骧《中国历史地图集》概化），非实测边界
           </p>
         </div>
         <fieldset className="tch-layer-chips">
