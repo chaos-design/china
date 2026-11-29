@@ -1293,11 +1293,11 @@
   }
 }
 
-/* 路由加载：卷轴只展开一次，进行中由一道朱砂光带缓慢扫过，只动 transform / opacity。 */
-@keyframes route-scroll-paper {
+/* 路由加载：青绿山水横卷一次铺开，进行中由朱砂光带缓慢扫过，只动 transform / opacity。 */
+@keyframes route-landscape-paper {
   from {
-    opacity: 0.72;
-    transform: scaleX(0.22);
+    opacity: 0.68;
+    transform: scaleX(0.16);
   }
   to {
     opacity: 1;
@@ -1305,65 +1305,65 @@
   }
 }
 
-@keyframes route-scroll-left-roll {
+@keyframes route-landscape-left-roll {
   from {
-    transform: translateX(68px);
+    transform: translateX(42vw);
   }
   to {
     transform: translateX(0);
   }
 }
 
-@keyframes route-scroll-right-roll {
+@keyframes route-landscape-right-roll {
   from {
-    transform: translateX(-68px);
+    transform: translateX(-42vw);
   }
   to {
     transform: translateX(0);
   }
 }
 
-@keyframes route-scroll-sweep {
+@keyframes route-landscape-sweep {
   0% {
     opacity: 0;
-    transform: translateX(-120%);
+    transform: translateX(0);
   }
-  22%,
-  78% {
+  18%,
+  82% {
     opacity: 1;
   }
   100% {
     opacity: 0;
-    transform: translateX(120%);
+    transform: translateX(420%);
   }
 }
 
-.route-scroll-paper {
-  animation: route-scroll-paper 760ms cubic-bezier(0.22, 1, 0.36, 1) both;
+.route-landscape {
+  animation: route-landscape-paper 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
   transform-origin: center;
   will-change: transform, opacity;
 }
 
-.route-scroll-roll--left {
-  animation: route-scroll-left-roll 760ms cubic-bezier(0.22, 1, 0.36, 1) both;
+.route-landscape-roll--left {
+  animation: route-landscape-left-roll 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform;
 }
 
-.route-scroll-roll--right {
-  animation: route-scroll-right-roll 760ms cubic-bezier(0.22, 1, 0.36, 1) both;
+.route-landscape-roll--right {
+  animation: route-landscape-right-roll 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform;
 }
 
-.route-scroll-sweep {
-  animation: route-scroll-sweep 1900ms ease-in-out infinite;
+.route-landscape-sweep {
+  animation: route-landscape-sweep 1900ms ease-in-out infinite;
   will-change: transform, opacity;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .route-scroll-paper,
-  .route-scroll-roll--left,
-  .route-scroll-roll--right,
-  .route-scroll-sweep {
+  .route-landscape,
+  .route-landscape-roll--left,
+  .route-landscape-roll--right,
+  .route-landscape-sweep {
     animation: none;
     opacity: 1;
     transform: none;
