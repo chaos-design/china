@@ -152,14 +152,14 @@ describe("SunziPage 三十六计沙盘", () => {
     expect(sceneStyle().style.getPropertyValue("--sunzi-zoom")).toBe("1");
   });
 
-  it("沙盘小人按军种区分，视角可切换", () => {
+  it("部队以令箭表示并按军种加注，视角可切换", () => {
     render(<SunziPage />);
     const board = screen.getByTestId("sunzi-board");
     const bottom = screen.getByTestId("sunzi-bottom");
 
     expect(board).toHaveAttribute("role", "img");
-    expect(board.querySelector('[data-branch="chariot"]')).toBeTruthy();
-    expect(board.querySelector('[data-branch="infantry"]')).toBeTruthy();
+    expect(board.querySelector('[data-kind="army-arrow"][data-branch="chariot"]')).toBeTruthy();
+    expect(board.querySelector('[data-kind="army-arrow"][data-branch="infantry"]')).toBeTruthy();
 
     fireEvent.click(within(bottom).getByRole("button", { name: "俯视" }));
     expect(board).toHaveAttribute("data-view", "top");

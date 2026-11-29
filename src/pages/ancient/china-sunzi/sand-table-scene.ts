@@ -1,26 +1,27 @@
 import * as THREE from "three";
 
 import {
+  buildArmyArrow,
   buildMove,
-  buildSoldier,
   buildStronghold,
   labelSprite,
   moveLabel,
   placeSide,
   type SandPalette,
   sideColor,
-  standard,
   unitFacing,
   unitJitter,
-} from "./sand-table-figures";
+} from "./ink-figures";
+import { BOARD_DEPTH, BOARD_WIDTH, boardToWorld, PAPER_Y } from "./ink-landscape";
+import { getMapSkin, type MapSkinResult } from "./ink-map-skin";
 import { type LabelCandidate, resolveLabelOffsets } from "./sand-table-labels";
-import { getMapSkin, type MapSkinResult } from "./sand-table-map-skin";
-import { BOARD_DEPTH, BOARD_WIDTH, boardToWorld, surfaceHeight } from "./sand-table-terrain";
 import type { BattleStep, MapScene } from "./types";
 
-/** 3D 名牌宽度（世界单位）与优先级：数字越小越固定，重叠时低优先级牌让位。 */
-const LABEL_WIDTH = { move: 1.9, place: 2, unit: 2.1 } as const;
+/** 3D 名牌宽度（世界单位）与优先级：城郭 > 行动 > 部队。 */
+const LABEL_WIDTH = { move: 1.8, place: 1.9, unit: 1.8 } as const;
 const LABEL_RANK = { move: 1, place: 0, unit: 2 } as const;
+/** 令箭在纸面上的视觉尺寸。 */
+const ARROW_SCALE = 2;
 
 export interface SceneData {
   battle: MapScene;
@@ -36,73 +37,6 @@ export interface SceneHandle {
   update(data: SceneData): void;
   setCamera(view: SceneData["view"], zoom: number): void;
   dispose(): void;
-}
-
-/**
- * 确定性沙粒纹理：同一张沙盘每次重建得到同一张沙面，
- * 不用外部图片，也不让切幕时沙纹闪变。
- */
-function makeSandTexture(): THREE.CanvasTexture {
-  const size = 256;
-  const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
-  const context = canvas.getContext("2d");
-  if (context) {
-    let seed = 20261127;
-    const random = () => {
-      seed = (seed * 1664525 + 1013904223) >>> 0;
-      return seed / 4294967296;
-    };
-    const image = context.createImageData(size, size);
-    for (let index = 0; index < image.data.length; index += 4) {
-      const grain = 226 + random() * 28;
-      image.data[index] = grain;
-      image.data[index + 1] = grain - 5;
-      image.data[index + 2] = grain - 14;
-      image.data[index + 3] = 255;
-    }
-    context.putImageData(image, 0, 0);
-    for (let index = 0; index < 420; index += 1) {
-      context.fillStyle = `rgba(118, 92, 58, ${0.05 + random() * 0.12})`;
-      context.fillRect(random() * size, random() * size, 1, 1);
-    }
-    // 真实沙面的斑驳：低频墨斑与纸纤维纹，同一份确定性种子。
-    for (let index = 0; index < 46; index += 1) {
-      const x = random() * size;
-      const y = random() * size;
-      const radius = 3 + random() * 14;
-      const blot = context.createRadialGradient(x, y, 0, x, y, radius);
-      blot.addColorStop(0, `rgba(118, 92, 58, ${0.04 + random() * 0.06})`);
-      blot.addColorStop(1, "rgba(118, 92, 58, 0)");
-      context.fillStyle = blot;
-      context.beginPath();
-      context.arc(x, y, radius, 0, Math.PI * 2);
-      context.fill();
-    }
-    for (let index = 0; index < 26; index += 1) {
-      context.strokeStyle = `rgba(96, 78, 52, ${0.02 + random() * 0.03})`;
-      context.lineWidth = 0.6 + random() * 1.4;
-      const y = random() * size;
-      context.beginPath();
-      context.moveTo(random() * size, y);
-      context.bezierCurveTo(
-        random() * size,
-        y + (random() - 0.5) * 10,
-        random() * size,
-        y + (random() - 0.5) * 10,
-        random() * size,
-        y + (random() - 0.5) * 6,
-      );
-      context.stroke();
-    }
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(10, 7);
-  texture.encoding = THREE.sRGBEncoding;
-  return texture;
 }
 
 function readColors(): SandPalette {
@@ -122,9 +56,8 @@ function readColors(): SandPalette {
 }
 
 /**
- * 按需动画的 Three.js 沙盘：静止时零渲染；换幕时才启动一段带缓动的补间，
- * 完成后立刻停表。时钟用 performance.now() 并配定时器兜底，
- * 因为嵌入环境的 rAF 时间戳可能冻结，纯 rAF 循环会把动画卡在首帧。
+ * 按需渲染的水墨舆图沙盘：一张平铺的画纸，山川河流全在烘焙皮肤里；
+ * 3D 层只放浮在纸面上的令箭、城郭与行动箭。静止时零渲染，换幕才跑一段补间。
  */
 export function createSandTableScene(
   container: HTMLElement,
@@ -142,8 +75,6 @@ export function createSandTableScene(
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setClearColor(readColors().paper, 0);
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.domElement.style.width = "100%";
   renderer.domElement.style.height = "100%";
@@ -153,7 +84,7 @@ export function createSandTableScene(
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 200);
-  const target = new THREE.Vector3(0, 0.15, 0);
+  const target = new THREE.Vector3(0, PAPER_Y, 0);
   let yaw = 0;
   let pitch = 0.78;
   let distance = 42;
@@ -165,9 +96,7 @@ export function createSandTableScene(
     duration: number;
     from: Map<string, { x: number; z: number; scale: number }>;
     targets: Map<string, THREE.Vector3>;
-    /** 行军路径：部队沿曲线推进（与标图箭一致），不走直线瞬移。 */
     paths: Map<string, THREE.QuadraticBezierCurve3>;
-    /** 朝向插值：起点的行军方向 → 落位后的作战朝向。 */
     headings: Map<string, { end: number; start: number }>;
   }
   let transition: Transition | null = null;
@@ -176,14 +105,7 @@ export function createSandTableScene(
   let lastFrameStamp = -1;
   let currentStepId: string | null = null;
   let currentBattleId: string | null = null;
-  // 沙粒纹理只生成一次：换幕重建地形时复用，避免每次阻塞主线程做 65k 像素噪点。
-  let sandMap: THREE.CanvasTexture | null = null;
-  const getSandMap = () => {
-    sandMap ??= makeSandTexture();
-    return sandMap;
-  };
-  const unitGroups = new Map<string, THREE.Group>();
-  /** 本幕全部名牌的布局输入；renderNext 重建后跑一次确定性避让再落位。 */
+  const arrowGroups = new Map<string, THREE.Group>();
   const labelPlacements: Array<{ candidate: LabelCandidate; sprite: THREE.Sprite }> = [];
   const placeLabel = (sprite: THREE.Sprite, x: number, z: number, width: number, rank: number) => {
     labelPlacements.push({ candidate: { halfWidth: width / 2, rank, x, z }, sprite });
@@ -193,35 +115,21 @@ export function createSandTableScene(
     curve: THREE.QuadraticBezierCurve3;
     offset: number;
   }> = [];
-  const clashRings: Array<{ mesh: THREE.Mesh; start: number }> = [];
   const reduceMotion =
     typeof window.matchMedia === "function" &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // 正弦缓入缓出：首尾更柔，换幕推进没有 cubic 那种突然加速的顿感。
   const easeInOut = (t: number) => -(Math.cos(Math.PI * t) - 1) / 2;
 
-  // 暖白主光是物理光，不随明暗主题换色；地形与兵力才由 CSS 令牌重着色。
+  // 暖白主光是物理光；画面色由 CSS 令牌决定，明暗主题自动跟进。
   const hemi = new THREE.HemisphereLight(
     new THREE.Color(0xfff6e8),
-    new THREE.Color(0xece6da),
-    0.62,
+    new THREE.Color(0xeee9df),
+    0.72,
   );
-  const ambient = new THREE.AmbientLight(new THREE.Color(0xfff6e8), 0.4);
-  const key = new THREE.DirectionalLight(new THREE.Color(0xfff4df), 0.92);
-  key.position.set(18, 26, 9);
-  key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024);
-  key.shadow.camera.left = -26;
-  key.shadow.camera.right = 26;
-  key.shadow.camera.top = 20;
-  key.shadow.camera.bottom = -20;
-  key.shadow.camera.near = 1;
-  key.shadow.camera.far = 80;
-  key.shadow.bias = -0.0009;
-  const fill = new THREE.DirectionalLight(new THREE.Color(0xd4e0f0), 0.34);
-  fill.position.set(-16, 11, -14);
-  scene.add(hemi, ambient, key, fill);
+  const key = new THREE.DirectionalLight(new THREE.Color(0xfff4df), 0.72);
+  key.position.set(12, 26, 8);
+  scene.add(hemi, key);
 
   const content = new THREE.Group();
   scene.add(content);
@@ -282,12 +190,11 @@ export function createSandTableScene(
         return;
       }
       if (object instanceof THREE.Mesh || object instanceof THREE.Line) {
-        // 共享缓存的原件（geometry/material 带 shared 标记）跨重建复用，不随场景销毁。
         if (object.geometry && !object.geometry.userData.shared) object.geometry.dispose();
         const material = object.material as THREE.Material | THREE.Material[] | undefined;
         const disposeMaterial = (item: THREE.Material) => {
           const texture = (item as THREE.MeshStandardMaterial).map;
-          if (texture && texture !== sandMap) texture.dispose();
+          if (texture && texture !== skinTexture?.texture) texture.dispose();
           if (!item.userData.shared) item.dispose();
         };
         if (Array.isArray(material)) material.forEach(disposeMaterial);
@@ -305,7 +212,7 @@ export function createSandTableScene(
     transition = null;
   }
 
-  /** 单帧推进：performance.now 计时，rAF 与定时器重复触发时按 12ms 去重。 */
+  /** 单帧推进：performance.now 计时，rAF 与定时器按 16ms 去重。 */
   function tick() {
     const active = transition;
     if (!active || document.hidden) return;
@@ -316,19 +223,14 @@ export function createSandTableScene(
     const eased = easeInOut(t);
 
     for (const unit of data.step.units) {
-      const group = unitGroups.get(unit.id);
+      const group = arrowGroups.get(unit.id);
       const from = active.from.get(unit.id);
       const target = active.targets.get(unit.id);
       if (!group || !from || !target) continue;
       const path = active.paths.get(unit.id);
       if (path) {
-        // 沿行军路径推进：y 贴地表，朝向先跟路径切线（行军方向）再回到作战朝向。
         const point = path.getPoint(eased);
-        group.position.set(
-          point.x,
-          surfaceHeight(point.x, point.z) + 0.02 + Math.sin(eased * Math.PI * 6) * 0.05 * (1 - t),
-          point.z,
-        );
+        group.position.set(point.x, PAPER_Y + 0.02, point.z);
         const heading = active.headings.get(unit.id);
         if (heading) {
           const delta = ((heading.end - heading.start + Math.PI) % (Math.PI * 2)) - Math.PI;
@@ -337,35 +239,25 @@ export function createSandTableScene(
       } else {
         group.position.x = from.x + (target.x - from.x) * eased;
         group.position.z = from.z + (target.z - from.z) * eased;
-        group.position.y = target.y + Math.sin(eased * Math.PI * 6) * 0.07 * (1 - t);
       }
-      group.scale.setScalar(1.8 * (from.scale + (1 - from.scale) * eased));
-      group.rotation.z = Math.sin(eased * Math.PI * 10) * 0.07 * (1 - t);
+      group.scale.setScalar(ARROW_SCALE * (from.scale + (1 - from.scale) * eased));
+      group.rotation.z = Math.sin(eased * Math.PI * 8) * 0.04 * (1 - t);
     }
 
     for (const flow of flowMarkers) {
       flow.mesh.position.copy(flow.curve.getPoint((t * 1.15 + flow.offset) % 1));
-      flow.mesh.scale.setScalar(0.7 + Math.sin(t * Math.PI) * 0.5);
-    }
-
-    for (const clash of clashRings) {
-      const age = (now - clash.start) / 700;
-      const visible = age >= 0 && age < 1;
-      clash.mesh.visible = visible;
-      if (!visible) continue;
-      clash.mesh.scale.setScalar(0.5 + age * 1.5);
-      (clash.mesh.material as THREE.MeshBasicMaterial).opacity = 0.65 * (1 - age);
+      flow.mesh.scale.setScalar(0.65 + Math.sin(t * Math.PI) * 0.45);
     }
 
     positionCamera();
 
     if (t >= 1) {
-      for (const [id, group] of unitGroups) {
+      for (const [id, group] of arrowGroups) {
         const target = active.targets.get(id);
         if (target) group.position.copy(target);
         const heading = active.headings.get(id);
         if (heading) group.rotation.y = heading.end;
-        group.scale.setScalar(1.8);
+        group.scale.setScalar(ARROW_SCALE);
         group.rotation.z = 0;
       }
       stopAnimation();
@@ -383,19 +275,17 @@ export function createSandTableScene(
     const paths = new Map<string, THREE.QuadraticBezierCurve3>();
     const headings = new Map<string, { end: number; start: number }>();
     for (const unit of data.step.units) {
-      const group = unitGroups.get(unit.id);
+      const group = arrowGroups.get(unit.id);
       if (!group) continue;
       targets.set(unit.id, group.position.clone());
       const old = previous.get(unit.id);
       if (old) {
         group.position.x = old.x;
         group.position.z = old.z;
-        group.scale.setScalar(1.8 * old.scale);
+        group.scale.setScalar(ARROW_SCALE * old.scale);
         from.set(unit.id, old);
-        // 行军路径：旧位 → 新位的贝塞尔曲线，垂直偏移按 id 确定性取侧与幅度，
-        // 队伍走弧线而不是直线瞬移；y 逐帧贴地表。
-        const startVec = new THREE.Vector3(old.x, 0, old.z);
-        const endVec = group.position.clone().setY(0);
+        const startVec = new THREE.Vector3(old.x, PAPER_Y, old.z);
+        const endVec = group.position.clone().setY(PAPER_Y);
         const seg = endVec.clone().sub(startVec);
         const length = Math.hypot(seg.x, seg.z);
         const mid = startVec.clone().lerp(endVec, 0.5);
@@ -425,279 +315,62 @@ export function createSandTableScene(
     };
     lastFrameStamp = -1;
     rafId = requestAnimationFrame(tick);
-    // 只在 rAF 被后台节流停摆时兜底；16ms 去重让正常帧率始终由 rAF 决定。
     fallbackId = window.setInterval(tick, 100);
   }
 
-  /** 指北罗盘：参谋沙盘的图面要素，平贴地表，墨圈朱针。 */
-  function buildCompass(colors: SandPalette) {
-    const compass = new THREE.Group();
-    const centerX = BOARD_WIDTH / 2 - 3.8;
-    const centerZ = -BOARD_DEPTH / 2 + 3.8;
-    const baseY = surfaceHeight(centerX, centerZ) + 0.07;
-    compass.position.set(centerX, baseY, centerZ);
-    const disc = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.02, 1.06, 0.045, 28),
-      new THREE.MeshStandardMaterial({
-        color: colors.paper.clone().lerp(colors.ochre, 0.14),
-        roughness: 0.92,
-      }),
-    );
-    compass.add(disc);
-    const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(1.0, 0.03, 6, 40),
-      standard(colors.ink, 0.7),
-    );
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.026;
-    compass.add(ring);
-    const inner = new THREE.Mesh(
-      new THREE.TorusGeometry(0.66, 0.014, 5, 32),
-      standard(colors.ink, 0.75),
-    );
-    inner.rotation.x = -Math.PI / 2;
-    inner.position.y = 0.026;
-    compass.add(inner);
-    // 指北朱针：北 = -z（与 DOM 指北针同一口径）。
-    const north = new THREE.Mesh(
-      new THREE.ConeGeometry(0.16, 0.62, 4),
-      standard(colors.a, 0.5, 0.2),
-    );
-    north.rotation.x = -Math.PI / 2;
-    north.position.set(0, 0.05, -0.31);
-    compass.add(north);
-    const south = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.5, 4), standard(colors.ink, 0.6));
-    south.rotation.x = Math.PI / 2;
-    south.position.set(0, 0.05, 0.29);
-    compass.add(south);
-    for (const [x, z] of [
-      [1.0, 0],
-      [-1.0, 0],
-      [0, 1.0],
-      [0, -1.0],
-    ]) {
-      const tick = new THREE.Mesh(
-        new THREE.BoxGeometry(0.05, 0.02, 0.2),
-        standard(colors.ink, 0.75),
-      );
-      tick.position.set(x * 0.82, 0.03, z * 0.82);
-      if (x !== 0) tick.rotation.y = Math.PI / 2;
-      compass.add(tick);
-    }
-    content.add(compass);
-  }
-
-  /** 城池间的驿道：淡色路基 + 赭色虚线 + 中途驿站，比单根细虚线更像沙盘路网。 */
-  function buildRoads(current: SceneData, colors: SandPalette) {
-    const places = [...current.battle.places].sort((a, b) => a.x - b.x);
-    for (let index = 0; index < places.length - 1; index += 1) {
-      const from = boardToWorld([places[index].x, places[index].y]);
-      const to = boardToWorld([places[index + 1].x, places[index + 1].y]);
-      const points: THREE.Vector3[] = [];
-      for (let step = 0; step <= 24; step += 1) {
-        const ratio = step / 24;
-        const x = from.x + (to.x - from.x) * ratio;
-        const z = from.z + (to.z - from.z) * ratio + Math.sin(ratio * Math.PI) * 0.62;
-        points.push(new THREE.Vector3(x, surfaceHeight(x, z) + 0.06, z));
-      }
-      const curve = new THREE.CatmullRomCurve3(points);
-      content.add(
-        new THREE.Mesh(
-          new THREE.TubeGeometry(curve, 48, 0.075, 6, false),
-          new THREE.MeshStandardMaterial({
-            color: colors.ochre.clone().lerp(colors.paper, 0.55),
-            transparent: true,
-            opacity: 0.58,
-            roughness: 0.9,
-            depthWrite: false,
-          }),
-        ),
-      );
-      const raised = points.map((point) => point.clone().setY(point.y + 0.1));
-      const dashes = new THREE.Line(
-        new THREE.BufferGeometry().setFromPoints(raised),
-        new THREE.LineDashedMaterial({
-          color: colors.ochre.clone().lerp(colors.ink, 0.28),
-          dashSize: 0.38,
-          gapSize: 0.24,
-          transparent: true,
-          opacity: 0.9,
-        }),
-      );
-      dashes.computeLineDistances();
-      content.add(dashes);
-
-      const station = raised[12];
-      const post = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.1, 0.1, 0.06, 8),
-        new THREE.MeshStandardMaterial({ color: colors.ochre, roughness: 0.7 }),
-      );
-      post.position.set(station.x, station.y + 0.02, station.z);
-      content.add(post);
-    }
-  }
-
-  /** 双方贴身时亮起交锋环，为「拼杀」给出可见的时机点。 */
-  function buildClashes(current: SceneData, colors: SandPalette) {
-    if (current.step.moves.length === 0) return;
-    for (const first of current.step.units) {
-      for (const second of current.step.units) {
-        if (first.side === second.side) continue;
-        if (Math.hypot(first.x - second.x, first.y - second.y) > 150) continue;
-        const a = boardToWorld([first.x, first.y]);
-        const b = boardToWorld([second.x, second.y]);
-        const x = (a.x + b.x) / 2;
-        const z = (a.z + b.z) / 2;
-        const ring = new THREE.Mesh(
-          new THREE.RingGeometry(0.32, 0.46, 24),
-          new THREE.MeshBasicMaterial({
-            color: colors.ochre,
-            transparent: true,
-            opacity: 0.65,
-            side: THREE.DoubleSide,
-            depthWrite: false,
-          }),
-        );
-        ring.rotation.x = -Math.PI / 2;
-        ring.position.set(x, surfaceHeight(x, z) + 0.22, z);
-        ring.visible = false;
-        content.add(ring);
-        clashRings.push({ mesh: ring, start: performance.now() + 380 });
-      }
-    }
-  }
-
+  /** 木案与宣纸托底：水墨舆图是一件摊开的画，不是金属沙盘。 */
   function buildTray(colors: SandPalette) {
     const tray = new THREE.Mesh(
-      new THREE.BoxGeometry(BOARD_WIDTH + 0.9, 1.04, BOARD_DEPTH + 0.9),
+      new THREE.BoxGeometry(BOARD_WIDTH + 0.9, 0.72, BOARD_DEPTH + 0.9),
       new THREE.MeshStandardMaterial({
-        color: colors.ink.clone().lerp(colors.paper, 0.14),
-        roughness: 0.86,
-        metalness: 0.08,
+        color: colors.ink.clone().lerp(colors.ochre, 0.16),
+        roughness: 0.9,
       }),
     );
-    tray.position.y = -0.55;
-    tray.receiveShadow = true;
+    tray.position.y = PAPER_Y - 0.44;
     content.add(tray);
 
     const liner = new THREE.Mesh(
-      new THREE.BoxGeometry(BOARD_WIDTH + 0.16, 0.12, BOARD_DEPTH + 0.16),
+      new THREE.BoxGeometry(BOARD_WIDTH + 0.12, 0.08, BOARD_DEPTH + 0.12),
       new THREE.MeshStandardMaterial({
-        color: colors.paper.clone().lerp(colors.ochre, 0.22),
-        roughness: 0.94,
+        color: colors.paper.clone().lerp(colors.ochre, 0.18),
+        roughness: 0.98,
       }),
     );
-    liner.position.y = -0.17;
-    liner.receiveShadow = true;
+    liner.position.y = PAPER_Y - 0.06;
     content.add(liner);
-
-    // 朱砂压边：托盘内沿一圈细红线，军用沙盘的界划。
-    const inlay = new THREE.Mesh(
-      new THREE.BoxGeometry(BOARD_WIDTH + 0.04, 0.035, BOARD_DEPTH + 0.04),
-      new THREE.MeshStandardMaterial({
-        color: colors.a,
-        roughness: 0.5,
-        metalness: 0.1,
-        transparent: true,
-        opacity: 0.72,
-      }),
-    );
-    inlay.position.y = -0.095;
-    content.add(inlay);
-
-    for (const x of [-BOARD_WIDTH / 2 - 0.28, BOARD_WIDTH / 2 + 0.28]) {
-      for (const z of [-BOARD_DEPTH / 2 - 0.28, BOARD_DEPTH / 2 + 0.28]) {
-        const corner = new THREE.Mesh(
-          new THREE.BoxGeometry(0.62, 0.18, 0.62),
-          new THREE.MeshStandardMaterial({ color: colors.ochre, roughness: 0.42, metalness: 0.55 }),
-        );
-        corner.position.set(x, -0.05, z);
-        corner.castShadow = true;
-        content.add(corner);
-        // 包角上的铜钉
-        const stud = new THREE.Mesh(
-          new THREE.SphereGeometry(0.075, 8, 6),
-          new THREE.MeshStandardMaterial({ color: colors.ochre, roughness: 0.35, metalness: 0.7 }),
-        );
-        stud.position.set(x * 0.965, 0.05, z * 0.965);
-        content.add(stud);
-      }
-    }
   }
 
-  /**
-   * 地表 = 烘焙舆图皮肤（sand-table-map-skin）：山体阴影、等高线、控区套染、
-   * 经纬网与边缘晕影一次烘进画布，作为地台贴图——真实军事沙盘的制法。
-   * 3D 侧只保留几何起伏与 bump 沙粒，图面信息全部在皮肤层。
-   */
-  function buildTerrain(current: SceneData, colors: SandPalette) {
-    const geometry = new THREE.PlaneGeometry(BOARD_WIDTH, BOARD_DEPTH, 96, 64);
-    geometry.rotateX(-Math.PI / 2);
-    const positions = geometry.attributes.position;
-    for (let index = 0; index < positions.count; index += 1) {
-      const x = positions.getX(index);
-      const z = positions.getZ(index);
-      positions.setY(index, surfaceHeight(x, z));
-    }
-    geometry.computeVertexNormals();
-    const sandTexture = getSandMap();
-    const skin = getMapSkin(current.battle, current.step, colors);
-    const ground = new THREE.Mesh(
-      geometry,
-      new THREE.MeshStandardMaterial({
-        roughness: 0.94,
-        metalness: 0.02,
-        map: getSkinTexture(skin),
-        bumpMap: sandTexture,
-        bumpScale: 0.12,
-      }),
-    );
-    // 图面明暗由皮肤承担；接收投影会在山脊上留下大块灰色阴影斑。
-    ground.receiveShadow = false;
-    content.add(ground);
-  }
-
-  /** 皮肤纹理缓存：画布同 key 复用时连 GPU 上传也省掉。 */
-  let skinTextureCache: { canvas: HTMLCanvasElement; texture: THREE.CanvasTexture } | null = null;
+  let skinTexture: { canvas: HTMLCanvasElement; texture: THREE.CanvasTexture } | undefined;
   function getSkinTexture(skin: MapSkinResult): THREE.CanvasTexture {
-    if (skinTextureCache && skinTextureCache.canvas === skin.canvas) {
-      return skinTextureCache.texture;
-    }
-    skinTextureCache?.texture.dispose();
+    if (skinTexture && skinTexture.canvas === skin.canvas) return skinTexture.texture;
+    skinTexture?.texture.dispose();
     const texture = new THREE.CanvasTexture(skin.canvas);
     texture.encoding = THREE.sRGBEncoding;
     texture.anisotropy = 4;
-    skinTextureCache = { canvas: skin.canvas, texture };
+    skinTexture = { canvas: skin.canvas, texture };
     return texture;
   }
 
-  function buildRivers(current: SceneData, colors: SandPalette) {
-    for (const river of current.battle.rivers) {
-      if (river.points.length < 2) continue;
-      const points = river.points.map((point) => {
-        const world = boardToWorld(point);
-        return new THREE.Vector3(world.x, surfaceHeight(world.x, world.z) + 0.08, world.z);
-      });
-      const curve = new THREE.CatmullRomCurve3(points);
-      content.add(
-        new THREE.Mesh(
-          new THREE.TubeGeometry(curve, 56, 0.105, 7, false),
-          new THREE.MeshStandardMaterial({
-            color: colors.b.clone().lerp(colors.paper, 0.28),
-            roughness: 0.34,
-            metalness: 0.12,
-          }),
-        ),
-      );
-    }
+  /** 纸面：完全没有高度场，山川河流都是印在纸上的水墨。 */
+  function buildPaper(current: SceneData, colors: SandPalette) {
+    const geometry = new THREE.PlaneGeometry(BOARD_WIDTH, BOARD_DEPTH);
+    geometry.rotateX(-Math.PI / 2);
+    geometry.translate(0, PAPER_Y, 0);
+    const skin = getMapSkin(current.battle, current.step, colors);
+    // 水墨不靠打光：unlit 材质才能把烘焙好的墨色原样留在纸面上。
+    const paper = new THREE.Mesh(
+      geometry,
+      new THREE.MeshBasicMaterial({ map: getSkinTexture(skin) }),
+    );
+    content.add(paper);
   }
 
   function buildStrongholds(current: SceneData, colors: SandPalette) {
     for (const place of current.battle.places) {
       const world = boardToWorld([place.x, place.y]);
-      const height = surfaceHeight(world.x, world.z);
       const stronghold = buildStronghold(place, colors);
-      stronghold.position.set(world.x, height + 0.02, world.z);
+      stronghold.position.set(world.x, PAPER_Y + 0.01, world.z);
       content.add(stronghold);
 
       const label = labelSprite(
@@ -706,7 +379,7 @@ export function createSandTableScene(
         LABEL_WIDTH.place,
         "place",
       );
-      label.position.set(world.x, height + 1.25, world.z);
+      label.position.set(world.x, PAPER_Y + 1.45, world.z);
       content.add(label);
       placeLabel(label, world.x, world.z, LABEL_WIDTH.place, LABEL_RANK.place);
     }
@@ -715,14 +388,12 @@ export function createSandTableScene(
   function buildUnits(current: SceneData, colors: SandPalette) {
     for (const unit of current.step.units) {
       const world = boardToWorld([unit.x, unit.y]);
-      const height = surfaceHeight(world.x, world.z);
-      const soldier = buildSoldier(unit, colors, unitFacing(unit, current.step.moves));
-      soldier.position.set(world.x, height + 0.02, world.z);
-      soldier.scale.setScalar(1.8);
-      content.add(soldier);
-      unitGroups.set(unit.id, soldier);
+      const arrow = buildArmyArrow(unit, colors, unitFacing(unit, current.step.moves));
+      arrow.position.set(world.x, PAPER_Y + 0.02, world.z);
+      arrow.scale.setScalar(ARROW_SCALE);
+      content.add(arrow);
+      arrowGroups.set(unit.id, arrow);
 
-      // 部队名牌压在脚下，与城池名牌分层，再由避让把贴营的牌推开。
       const label = labelSprite(
         unit.label,
         sideColor(unit.side, colors),
@@ -730,7 +401,7 @@ export function createSandTableScene(
         "unit",
         unit.branch,
       );
-      label.position.set(world.x, height + 0.55, world.z);
+      label.position.set(world.x, PAPER_Y + 1.05, world.z);
       content.add(label);
       placeLabel(label, world.x, world.z, LABEL_WIDTH.unit, LABEL_RANK.unit);
     }
@@ -751,23 +422,22 @@ export function createSandTableScene(
         LABEL_WIDTH.move,
         "move",
       );
-      label.position.set(midpointX, surfaceHeight(midpointX, midpointZ) + 1.05, midpointZ);
+      label.position.set(midpointX, PAPER_Y + 1.4, midpointZ);
       content.add(label);
       placeLabel(label, midpointX, midpointZ, LABEL_WIDTH.move, LABEL_RANK.move);
 
-      // 沿路线流转的光点，只示意推进方向，不冒充真实行军轨迹。
-      const start = new THREE.Vector3(from.x, surfaceHeight(from.x, from.z) + 0.68, from.z);
-      const end = new THREE.Vector3(to.x, surfaceHeight(to.x, to.z) + 0.68, to.z);
+      const start = new THREE.Vector3(from.x, PAPER_Y + 0.16, from.z);
+      const end = new THREE.Vector3(to.x, PAPER_Y + 0.16, to.z);
       const middle = start.clone().lerp(end, 0.5);
       const delta = end.clone().sub(start);
       middle.x += -delta.z * 0.15;
       middle.z += delta.x * 0.15;
       const flow = new THREE.Mesh(
-        new THREE.SphereGeometry(0.12, 8, 6),
+        new THREE.SphereGeometry(0.1, 8, 6),
         new THREE.MeshBasicMaterial({
           color: sideColor(move.side, colors),
           transparent: true,
-          opacity: 0.85,
+          opacity: 0.8,
         }),
       );
       content.add(flow);
@@ -781,26 +451,20 @@ export function createSandTableScene(
 
   function renderNext() {
     stopAnimation();
-    unitGroups.clear();
+    arrowGroups.clear();
     labelPlacements.length = 0;
     flowMarkers.length = 0;
-    clashRings.length = 0;
     disposeContent();
     const colors = readColors();
     buildTray(colors);
-    buildTerrain(data, colors);
-    buildCompass(colors);
-    buildRivers(data, colors);
-    buildRoads(data, colors);
+    buildPaper(data, colors);
     buildStrongholds(data, colors);
     buildUnits(data, colors);
     buildMoves(data, colors);
-    buildClashes(data, colors);
     applyLabelOffsets();
     setCamera(data.view, data.zoom);
   }
 
-  /** 名牌避让按换幕后的终局位置计算；补间期间牌不动，落位即正确。 */
   function applyLabelOffsets() {
     const offsets = resolveLabelOffsets(labelPlacements.map((item) => item.candidate));
     for (const { candidate, sprite } of labelPlacements) {
@@ -813,7 +477,6 @@ export function createSandTableScene(
 
   let appliedView: SceneData["view"] | null = null;
   function setCamera(view: SceneData["view"], zoom: number) {
-    // 只有切换视角预设才重置俯角；缩放与换幕保留用户拖拽出的观察姿态。
     if (view !== appliedView) {
       pitch = view === "top" ? 1.32 : 0.78;
       appliedView = view;
@@ -822,7 +485,6 @@ export function createSandTableScene(
     positionCamera();
   }
 
-  // 切换明暗主题时重读令牌重着色；无需页面显式通知。
   const themeObserver = new MutationObserver(() => renderNext());
   themeObserver.observe(document.documentElement, {
     attributes: true,
@@ -835,11 +497,11 @@ export function createSandTableScene(
   return {
     update(next) {
       const previous = new Map<string, { x: number; z: number; scale: number }>();
-      for (const [id, group] of unitGroups) {
+      for (const [id, group] of arrowGroups) {
         previous.set(id, {
           x: group.position.x,
           z: group.position.z,
-          scale: group.scale.x / 1.8,
+          scale: group.scale.x / ARROW_SCALE,
         });
       }
       const changedStep = currentStepId !== null && currentStepId !== next.step.id;
@@ -860,7 +522,7 @@ export function createSandTableScene(
       canvas.removeEventListener("pointerup", onUp);
       canvas.removeEventListener("pointercancel", onUp);
       disposeContent();
-      sandMap?.dispose();
+      skinTexture?.texture.dispose();
       renderer.dispose();
       canvas.remove();
     },

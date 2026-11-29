@@ -1,6 +1,6 @@
 /* Hallmark · v2.0.0 · shape: app screen · genre: editorial · theme: 水下兵书 (in-system water-ink, by request; catalog deal waived per AGENTS.md)
  * pre-emit critique: P4 H4 E5 S5 R4 V4 · weakest: V — a full-bleed tilted board replaces the project's usual left-rail shell
- * signature: a full-bleed sand table with branch-specific soldier figures, plus all thirty-six stratagems with sourced text
+ * signature: a full-bleed Song-style ink landscape with side-coloured army arrows, plus all thirty-six stratagems with sourced text
  * nav: the project's four-column mega menu · footer: none here; left index, centre board, right reading, bottom controls
  * posture: restrained · built in-system · v2.0.0
  */
@@ -312,9 +312,8 @@
 }
 
 .sunzi-board__force-mark {
-  border-radius: 2px;
-  box-shadow: inset 0 0 0 1px hsl(var(--ink) / 0.25);
-  height: 0.62rem;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  height: 0.7rem;
   width: 0.62rem;
 }
 
@@ -468,24 +467,102 @@
   transform: translateZ(54px);
 }
 
-.sunzi-graticule path {
-  fill: none;
-  stroke: hsl(var(--ink) / 0.06);
-  stroke-width: 1;
+/* 宋代水墨底稿：淡墨远山、浓墨近山、云气留白与松林点苔。 */
+.sunzi-ink-wash {
+  fill: hsl(var(--ink) / 0.13);
 }
 
-.sunzi-contour {
-  fill: none;
-  stroke: hsl(var(--ink) / 0.1);
-  stroke-dasharray: 4 7;
-  stroke-width: 1;
+g[data-depth="0"] .sunzi-ink-wash {
+  fill: hsl(var(--ink) / 0.07);
 }
 
-.sunzi-ridge {
+g[data-depth="1"] .sunzi-ink-wash {
+  fill: hsl(var(--ink) / 0.11);
+}
+
+g[data-depth="2"] .sunzi-ink-wash {
+  fill: hsl(var(--ink) / 0.17);
+}
+
+.sunzi-ink-cun {
   fill: none;
-  stroke: hsl(var(--ink) / 0.22);
+  opacity: 0.44;
+  stroke: hsl(var(--ink) / 0.7);
   stroke-linecap: round;
-  stroke-width: 3;
+  stroke-width: 1.8;
+}
+
+.sunzi-paper-wash {
+  fill: hsl(var(--paper));
+}
+
+.sunzi-ink-ridge {
+  fill: none;
+  stroke: hsl(var(--ink) / 0.62);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 3.4;
+}
+
+.sunzi-ink-ridge[data-depth="0"] {
+  opacity: 0.52;
+  stroke-width: 2.4;
+}
+
+.sunzi-ink-ridge[data-depth="1"] {
+  opacity: 0.78;
+  stroke-width: 3.4;
+}
+
+.sunzi-ink-ridge[data-depth="2"] {
+  opacity: 1;
+  stroke-width: 5;
+}
+
+.sunzi-ink-mist {
+  pointer-events: none;
+}
+
+.sunzi-ink-pine {
+  fill: none;
+  opacity: 0.68;
+  stroke: hsl(var(--ink) / 0.9);
+  stroke-linecap: round;
+  stroke-width: 2.2;
+}
+
+.sunzi-ink-river__wash {
+  fill: none;
+  opacity: 0.6;
+  stroke: hsl(var(--blueprint) / 0.5);
+  stroke-linecap: round;
+  stroke-width: 14;
+}
+
+.sunzi-ink-river__line {
+  fill: none;
+  opacity: 0.86;
+  stroke: hsl(var(--ink) / 0.9);
+  stroke-linecap: round;
+  stroke-width: 2.4;
+}
+
+.sunzi-ink-cartouche rect {
+  fill: hsl(var(--paper) / 0.86);
+  stroke: hsl(var(--ink) / 0.5);
+  stroke-width: 1.4;
+}
+
+.sunzi-ink-cartouche text {
+  fill: hsl(var(--ink) / 0.82);
+  font-family: var(--font-kai);
+  font-size: 22px;
+  text-anchor: middle;
+}
+
+.sunzi-ink-cartouche .sunzi-ink-seal {
+  fill: hsl(var(--vermillion));
+  font-size: 18px;
 }
 
 .sunzi-board__north {
@@ -580,10 +657,10 @@
 
 .sunzi-arrow {
   fill: none;
-  opacity: 0.88;
-  stroke-dasharray: 7 6;
+  opacity: 0.92;
   stroke-linecap: round;
-  stroke-width: 3.4;
+  stroke-linejoin: round;
+  stroke-width: 5;
 }
 
 .sunzi-arrow[data-side="a"] {
@@ -592,6 +669,15 @@
 
 .sunzi-arrow[data-side="b"] {
   stroke: var(--sunzi-b);
+}
+
+.sunzi-arrow[data-kind="feint"] {
+  stroke-dasharray: 9 9;
+  stroke-width: 3.2;
+}
+
+.sunzi-arrow[data-kind="pursuit"] {
+  stroke-width: 3.2;
 }
 
 .sunzi-arrowhead[data-side="a"] {
@@ -621,10 +707,7 @@
 }
 
 .sunzi-unit__figure {
-  filter: drop-shadow(0 2px 2px hsl(var(--ink) / 0.35));
-  transform: scale(1.35);
-  transform-box: fill-box;
-  transform-origin: center;
+  filter: drop-shadow(0 2px 2px hsl(var(--ink) / 0.3));
 }
 
 .sunzi-unit__shadow {
