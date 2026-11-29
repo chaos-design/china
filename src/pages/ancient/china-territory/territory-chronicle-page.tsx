@@ -72,6 +72,8 @@ export function TerritoryChroniclePage() {
   const [selectedWarId, setSelectedWarId] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState<PlaySpeed>(12);
+  /** 播放中正在小地图里模拟的战役；模拟结束前时间轴停在本月。 */
+  const [simulatingWarId, setSimulatingWarId] = useState<string | null>(null);
   const [hover, setHover] = useState<ChronicleHover | null>(null);
   const [layers, setLayers] = useState<LayerVisibility>({
     territory: true,
@@ -127,13 +129,21 @@ export function TerritoryChroniclePage() {
 
   // 自动播放：按月推进（1× = 1 年/秒），播到最后一月自动停。
   useEffect(() => {
-    if (!playing) return;
+    if (!playing || simulatingWarId) return;
     // 速度档就是「每步推进几个月」：1 = 1 月，3 = 1 季，6 = 半年，12 = 1 年。
     const timer = window.setInterval(() => {
       setMonth((current) => Math.min(maxMonth, current + speed));
     }, PLAY_TICK_MS);
     return () => window.clearInterval(timer);
-  }, [playing, speed, maxMonth]);
+  }, [playing, simulatingWarId, speed, maxMonth]);
+
+  // 自动播放遇到新战役：先让小地图把战役过程演完，再继续推进时间轴。
+  const playingWarId = activeWar?.id ?? null;
+  useEffect(() => {
+    setSimulatingWarId(playing && playingWarId ? playingWarId : null);
+  }, [playing, playingWarId]);
+
+  const finishSimulation = useCallback(() => setSimulatingWarId(null), []);
 
   useEffect(() => {
     if (month >= maxMonth) setPlaying(false);
@@ -297,6 +307,12 @@ export function TerritoryChroniclePage() {
             <i className="tch-legend-vassal" />
             藩属
           </span>
+          <span
+            className="tch-legend-era"
+            title="AD = 公元后（Anno Domini），BC = 公元前（Before Christ）；历史纪年没有公元 0 年"
+          >
+            AD / BC 纪年
+          </span>
         </div>
       </header>
 
@@ -311,6 +327,8 @@ export function TerritoryChroniclePage() {
           selectedWar={selectedWar}
           layers={layers}
           playing={playing}
+          simulatingWarId={simulatingWarId}
+          onSimulationComplete={finishSimulation}
           onWarElementClick={(warId) => selectWar(warId)}
           onPolityHover={(info) => setHover(info ? { kind: "polity", info } : null)}
           onWarOpHover={(info) => setHover(info ? { kind: "war", info } : null)}

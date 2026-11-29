@@ -269,7 +269,7 @@ export function PeriodDetail({
                   <li key={uprising.name}>
                     <strong>
                       <RareName name={uprising.name} />
-                      <em className="tch-uprising-tag">起义 / 叛乱</em>
+                      <em className="tch-uprising-tag">暴乱</em>
                     </strong>
                     <span className="tch-uprising-years">
                       {formatYear(uprising.startYear)}—{formatYear(uprising.endYear)}

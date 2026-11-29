@@ -262,6 +262,34 @@ describe("TerritoryChroniclePage", () => {
     }
   });
 
+  it("holds the timeline until the battle simulation finishes", async () => {
+    vi.useFakeTimers();
+    window.history.replaceState({}, "", `/?date=${encodeURIComponent("BC 260-01")}`);
+    try {
+      renderPage();
+      await vi.waitFor(() => expect(mocks.setPeriod).toHaveBeenCalled());
+      const slider = screen.getByRole("slider", { name: /推进时间轴/ });
+      const before = Number((slider as HTMLInputElement).value);
+      fireEvent.click(screen.getByRole("button", { name: "播放" }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(250);
+      });
+      // 战役模拟期间时间轴不动
+      expect(Number((slider as HTMLInputElement).value)).toBe(before);
+      // 长平之战 5 个阶段 × 2.6s，演完后恢复推进
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(13200);
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(250);
+      });
+      expect(Number((slider as HTMLInputElement).value)).toBeGreaterThan(before);
+    } finally {
+      vi.useRealTimers();
+      window.history.replaceState({}, "", "/");
+    }
+  });
+
   it("speed select changes playback rate value", async () => {
     renderPage();
     await waitFor(() => expect(mocks.create).toHaveBeenCalled());
@@ -302,6 +330,7 @@ describe("TerritoryChroniclePage", () => {
     expect(screen.getAllByText(/示意范围/).length).toBeGreaterThan(0);
     expect(screen.getByRole("group", { name: "图层开关" })).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "历代编年" })).toBeInTheDocument();
+    expect(screen.getByTitle(/AD = 公元后/)).toHaveTextContent("AD / BC 纪年");
   });
 
   it("wars with phase progressions open the right-side map briefing window", async () => {

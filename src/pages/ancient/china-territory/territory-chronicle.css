@@ -127,6 +127,12 @@
   border-top: 2px dashed #b58cff;
   display: inline-block;
 }
+.tch-legend-era {
+  color: #7d8590;
+  font-size: 10px;
+  cursor: help;
+  border-bottom: 1px dotted var(--tch-border);
+}
 .tch-legend-arrow::after {
   content: "";
   position: absolute;
@@ -156,7 +162,8 @@
   left: 10px;
   z-index: 600;
   width: 216px;
-  max-height: calc(100% - 24px);
+  /* 顶部留出控制读数与北向罗盘的空间，展开也不压住地图左上角时间信息 */
+  max-height: calc(100% - 88px);
   background: rgba(13, 17, 23, 0.92);
   border: 1px solid var(--tch-border);
   border-radius: 8px;
@@ -720,9 +727,9 @@
   margin-right: 6px;
 }
 .tch-court-list li em,
-.tch-uprising-list li em,
+.tch-uprising-list li em:not(.tch-uprising-tag),
 .tch-invention-list li em,
-.tch-monarch-now em {
+.tch-monarch-now em:not(.tch-regional-tag) {
   display: block;
   margin-top: 2px;
   font-style: normal;
@@ -732,6 +739,10 @@
 .tch-regional-tag,
 .tch-uprising-tag {
   display: inline-block;
+  width: max-content;
+  flex-shrink: 0;
+  white-space: nowrap;
+  vertical-align: middle;
   margin-left: 5px;
   padding: 0 4px;
   font-size: 9px;
@@ -1929,6 +1940,17 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.tch-inset-info {
+  flex-shrink: 0;
+  padding: 3px 8px;
+  font-size: 9px;
+  line-height: 1.4;
+  color: #9fb0c3;
+  border-top: 1px solid var(--tch-border);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .tch-inset-phases {
   flex: 0 1 92px;
   overflow-y: auto;
@@ -2221,6 +2243,27 @@
 
 /* ---------- 窄屏降级 ---------- */
 @media (max-width: 1023px) {
+  .tch-header {
+    gap: 8px 12px;
+    padding: 6px 10px;
+  }
+  .tch-header-title {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .tch-header-title h1 {
+    font-size: 15px;
+    flex-wrap: wrap;
+  }
+  .tch-header-title p,
+  .tch-header-kicker {
+    display: none;
+  }
+  .tch-legend {
+    margin-left: 0;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
   .tch-body {
     flex-direction: column;
     overflow-y: auto;

@@ -54,6 +54,9 @@ interface ChronicleMapPanelProps {
   layers: LayerVisibility;
   /** 自动播放时把新上线的战役战场框进取景（手动选战不打断）。 */
   playing: boolean;
+  /** 正在小地图里逐阶段模拟的战役；结束后回调页面继续推进时间轴。 */
+  simulatingWarId: string | null;
+  onSimulationComplete: () => void;
   onWarElementClick: (warId: string) => void;
   onPolityHover: (info: PolityHoverInfo | null) => void;
   onWarOpHover: (info: WarOpHoverInfo | null) => void;
@@ -68,6 +71,8 @@ export function ChronicleMapPanel({
   selectedWar,
   layers,
   playing,
+  simulatingWarId,
+  onSimulationComplete,
   onWarElementClick,
   onPolityHover,
   onWarOpHover,
@@ -125,17 +130,26 @@ export function ChronicleMapPanel({
     inset?.setFallback(capital ? { name: capital.name, latlng: capital.latlng } : null);
   }, [inset, capital]);
 
-  // 小窗里的战役阶段轮播：让「战斗态势」在播放中可见，而不是静态箭头。
+  // 战役逐阶段模拟：从首阶段演到末阶段，结束后（播放中）才让时间轴继续。
+  const simulatingRef = useRef(simulatingWarId);
+  simulatingRef.current = simulatingWarId;
   useEffect(() => {
-    const phaseCount = activeWar?.phases?.length ?? 0;
-    if (phaseCount === 0) return;
+    const warId = activeWar?.id ?? null;
+    if (!warId) return;
+    const phaseCount = Math.max(1, activeWar?.phases?.length ?? 1);
     setPhaseIndex(0);
-    const timer = window.setInterval(
-      () => setPhaseIndex((current) => (current + 1) % phaseCount),
-      2600,
-    );
+    let step = 0;
+    const timer = window.setInterval(() => {
+      step += 1;
+      if (step < phaseCount) {
+        setPhaseIndex(step);
+        return;
+      }
+      window.clearInterval(timer);
+      if (simulatingRef.current === warId) onSimulationComplete();
+    }, 2600);
     return () => window.clearInterval(timer);
-  }, [activeWar?.phases]);
+  }, [activeWar?.id, activeWar?.phases, onSimulationComplete]);
 
   // 控制图签名：月份推进但归属没变时不重建覆盖层（避免播放时每帧重绘）。
   const signature = useMemo(() => controlSignature(resolved), [resolved]);
@@ -250,6 +264,14 @@ export function ChronicleMapPanel({
               态势：{activeWar.phases[phaseIndex % activeWar.phases.length].year} ·{" "}
               {activeWar.phases[phaseIndex % activeWar.phases.length].text}
             </span>
+          </div>
+        ) : null}
+        {activeWar ? (
+          <div
+            className="tch-inset-info"
+            title={`${activeWar.sideA} vs ${activeWar.sideB}｜规模：${activeWar.scale ?? "史无确数"}｜损失：${activeWar.losses ?? "史无确数"}`}
+          >
+            规模：{activeWar.scale ?? "史无确数"} · 损失：{activeWar.losses ?? "史无确数"}
           </div>
         ) : null}
         {activeWar?.phases?.length && insetOpen ? (
