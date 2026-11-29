@@ -36,12 +36,12 @@ describe("chronicle time model", () => {
   });
 
   it("formats years without a year zero", () => {
-    expect(formatYear(-2070)).toBe("前2070");
-    expect(formatYear(1840)).toBe("1840");
-    expect(formatYearMonth({ year: -221, month: 3 })).toBe("前221-03");
-    expect(formatYearMonth({ year: 1840, month: 12 })).toBe("1840-12");
-    expect(formatBirthDeath(-259, 5)).toBe("前259-05");
-    expect(formatBirthDeath(181)).toBe("181年（月无考）");
+    expect(formatYear(-2070)).toBe("BC 2070");
+    expect(formatYear(1840)).toBe("AD 1840");
+    expect(formatYearMonth({ year: -221, month: 3 })).toBe("BC 221-03");
+    expect(formatYearMonth({ year: 1840, month: 12 })).toBe("AD 1840-12");
+    expect(formatBirthDeath(-259, 5)).toBe("BC 259-05");
+    expect(formatBirthDeath(181)).toBe("AD 181年（月无考）");
     expect(formatBirthDeath(undefined, 3)).toBe("生卒年无考");
   });
 

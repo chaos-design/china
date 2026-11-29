@@ -1,4 +1,13 @@
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  configure,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -11,6 +20,9 @@ import { TerritoryChroniclePage } from "./territory-chronicle-page";
  * 断言 React 侧的目录/详情/月度时间轴/图层开关与对场景的命令转发。
  * 场景 setPeriod 签名 (period, month, animate)，播放以月为最小单位。
  */
+
+// 覆盖率插桩下渲染更慢，放宽异步等待窗口，避免 CI 偶发超时
+configure({ asyncUtilTimeout: 5000 });
 
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
@@ -221,8 +233,8 @@ describe("TerritoryChroniclePage", () => {
         });
       }
       const yearText = document.querySelector(".tch-year")?.textContent ?? "";
-      expect(yearText).toMatch(/^前\d+-\d{2}$/);
-      expect(yearText).not.toBe("前2070-01");
+      expect(yearText).toMatch(/^(BC|AD) \d+-\d{2}$/);
+      expect(yearText).not.toBe("BC 2070-01");
       fireEvent.click(screen.getByRole("button", { name: "暂停" }));
       expect(screen.getByRole("button", { name: "播放" })).toBeInTheDocument();
     } finally {
@@ -307,7 +319,7 @@ describe("TerritoryChroniclePage", () => {
     fireEvent.change(slider, { target: { value: String(toMonthIndex(-356, 1)) } });
     const annals = within(detail).getByRole("region", { name: "编年速报" });
     expect(annals).toHaveTextContent("商鞅在秦变法");
-    expect(annals).toHaveTextContent("前356-01");
+    expect(annals).toHaveTextContent("BC 356-01");
     expect(within(detail).getByRole("region", { name: "人物动态" })).toHaveTextContent("商鞅");
     expect(screen.getByRole("region", { name: "此刻控制" })).toBeInTheDocument();
     expect(periodStartMonth(zhanguo)).toBeLessThan(toMonthIndex(-356, 1));
@@ -340,8 +352,8 @@ describe("TerritoryChroniclePage", () => {
     fireEvent.click(screen.getByRole("button", { name: /跳到秦（/ }));
     const detail = screen.getByRole("complementary", { name: "当朝详情" });
     const figures = within(detail).getByRole("group", { name: "人物志" });
-    expect(figures).toHaveTextContent("生：前259-01");
-    expect(figures).toHaveTextContent("卒：前210-07");
+    expect(figures).toHaveTextContent("生：BC 259-01");
+    expect(figures).toHaveTextContent("卒：BC 210-07");
     // 增补人物也进入人物志（王室 / 朝堂 / 意难平）
     expect(figures).toHaveTextContent("胡亥");
     expect(figures).toHaveTextContent("王翦");

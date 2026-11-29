@@ -1,6 +1,7 @@
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 
+import { formatYear } from "./chronicle-time";
 import {
   buildCapitalSpecs,
   buildCitySpecs,
@@ -897,10 +898,6 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
       map.remove();
     },
   };
-}
-
-function formatYear(year: number): string {
-  return year < 0 ? `前${-year}` : `${year}`;
 }
 
 /** 环的包围盒中心（Leaflet [lat, lng]）。 */

@@ -31,18 +31,18 @@ export function fromMonthIndex(index: number): ChronicleDate {
   return { year, month };
 }
 
-/** 年份显示（前 2070 / 1840）。 */
+/** 年份显示：公元前用 BC、公元后用 AD（无公元 0 年）。 */
 export function formatYear(year: number): string {
-  return year < 0 ? `前${-year}` : `${year}`;
+  return year < 0 ? `BC ${-year}` : `AD ${year}`;
 }
 
-/** 紧凑 ISO 风月份：YYYY-MM（公元前写作「前221-03」，无公元 0 年）。 */
+/** 紧凑月份：AD 1840-12 / BC 221-03。 */
 export function formatYearMonth(date: ChronicleDate): string {
   const month = String(date.month).padStart(2, "0");
   return `${formatYear(date.year)}-${month}`;
 }
 
-/** 人物生卒显示：有月份写「前259-05」，无考写「前259年（月无考）」。 */
+/** 人物生卒显示：有月份写「BC 259-05」，无考写「BC 259年（月无考）」。 */
 export function formatBirthDeath(year: number | undefined, month?: number): string {
   if (year == null) return "生卒年无考";
   return month != null
