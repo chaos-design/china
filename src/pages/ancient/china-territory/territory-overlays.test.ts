@@ -84,7 +84,7 @@ describe("territory-overlays", () => {
     const capitals = buildCapitalSpecs(qin);
     expect(capitals.length).toBeGreaterThanOrEqual(1);
     const xianyang = capitals.find((c) => c.name === "咸阳");
-    expect(xianyang?.polityName).toBe("秦帝国");
+    expect(xianyang?.polityName).toBe("秦朝");
     expect(xianyang?.kind).toBe("main");
     const polity = buildPolitySpecs(qin)[0];
     const lats = polity.ring.map((p) => p[0]);

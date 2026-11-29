@@ -413,7 +413,7 @@ export const PERIOD_CONTEXTS: Record<string, ChronicleContext> = {
         name: "郡县制",
         year: -221,
         brief: "分天下为三十六郡，官吏由中央任免。",
-        impact: "官僚帝国取代封建，影响两千年。",
+        impact: "官僚王朝取代封建，影响两千年。",
         source: "《史记·秦始皇本纪》",
       },
       {

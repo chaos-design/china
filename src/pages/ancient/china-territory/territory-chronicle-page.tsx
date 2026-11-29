@@ -309,9 +309,9 @@ export function TerritoryChroniclePage() {
           </span>
           <span
             className="tch-legend-era"
-            title="AD = 公元后（Anno Domini），BC = 公元前（Before Christ）；历史纪年没有公元 0 年"
+            title="AD（Anno Domini）= 公元后，BC（Before Christ）= 公元前；历史纪年没有公元 0 年"
           >
-            AD / BC 纪年
+            公元 / 公元前
           </span>
         </div>
       </header>

@@ -330,7 +330,7 @@ describe("TerritoryChroniclePage", () => {
     expect(screen.getAllByText(/示意范围/).length).toBeGreaterThan(0);
     expect(screen.getByRole("group", { name: "图层开关" })).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "历代编年" })).toBeInTheDocument();
-    expect(screen.getByTitle(/AD = 公元后/)).toHaveTextContent("AD / BC 纪年");
+    expect(screen.getByTitle(/AD（Anno Domini）= 公元后/)).toHaveTextContent("公元 / 公元前");
   });
 
   it("wars with phase progressions open the right-side map briefing window", async () => {

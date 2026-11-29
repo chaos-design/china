@@ -22,7 +22,7 @@ export const MING_QING_PERIODS: ChroniclePeriod[] = [
     polities: [
       {
         id: "ming-empire",
-        name: "明帝国",
+        name: "明朝",
         color: "#c8442e",
         note: "两京十三布政司 + 辽东都司；羁縻：奴儿干都司（黑龙江下游至库页岛诸卫）、乌思藏朵甘都司（青藏）、关西七卫（哈密—沙州）。西界嘉峪关，北倚边墙。",
         territory: [
@@ -517,7 +517,7 @@ export const MING_QING_PERIODS: ChroniclePeriod[] = [
     polities: [
       {
         id: "qing-empire",
-        name: "清帝国",
+        name: "清朝",
         color: "#b34a2c",
         note: "乾隆极盛格局：疆域一千三百余万平方公里（学界口径不一）。东北至外兴安岭鄂霍次克海（《尼布楚条约》1689），西北至巴尔喀什湖斋桑泊，北界萨彦岭恰克图（《恰克图条约》1728），西南界喜马拉雅；台湾、海南、库页岛皆入版图。",
         territory: [

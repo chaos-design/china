@@ -1009,7 +1009,7 @@ export const SONG_YUAN_PERIODS: ChroniclePeriod[] = [
     polities: [
       {
         id: "yuan-empire",
-        name: "元帝国",
+        name: "元朝",
         color: "#3f8fbf",
         note: "本部十行省 + 中书省腹里 + 岭北行省：北抵萨彦岭外贝加尔，东北至外兴安岭鄂霍次克海，西南以青藏宣政院辖地为羁縻，南至海。驿站四通（站赤）。",
         territory: [

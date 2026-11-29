@@ -977,7 +977,7 @@ export function getPeriodBounds(
     world.w = Math.min(world.w, b.w);
     world.e = Math.max(world.e, b.e);
   }
-  // 大帝国按数据联合包围盒取景；小邦按 focus 中心取景，避免缩得过近
+  // 大王朝按数据联合包围盒取景；小邦按 focus 中心取景，避免缩得过近
   const spanLat = world.n - world.s;
   const spanLng = world.e - world.w;
   if (spanLat < 3 && spanLng < 3) {

@@ -300,6 +300,7 @@ export function createTerritoryScene(
   map.createPane("tchDivisionPane");
   const divisionPane = map.getPane("tchDivisionPane");
   if (divisionPane) divisionPane.style.zIndex = "430";
+  const divisionRenderer = L.canvas({ pane: "tchDivisionPane", padding: 0.5 });
   const ghostGroup = L.layerGroup().addTo(map);
   let previousRings: Array<{
     ring: Array<[number, number]>;
@@ -534,7 +535,7 @@ export function createTerritoryScene(
       for (const prev of previousRings) {
         L.polygon(prev.ring, {
           color: prev.color,
-          weight: prev.kind === "own" ? 2 : 1,
+          weight: prev.kind === "own" ? 1.2 : 0.8,
           opacity: 0.55,
           fillColor: prev.color,
           fillOpacity: 0.18,
@@ -572,7 +573,7 @@ export function createTerritoryScene(
         const faded = absorbed || loss || sea;
         const polygon = L.polygon(ring.ring, {
           color: loss ? "#8b949e" : sea ? "#4aa3ff" : polity.color,
-          weight: faded ? 1 : gain || island ? 2.6 : 2.2,
+          weight: faded ? 0.8 : gain || island ? 1.5 : 1.2,
           opacity: faded ? 0.55 : 0.95,
           fillColor: loss ? "#8b949e" : sea ? "#4aa3ff" : polity.color,
           fillOpacity: faded ? 0.1 : gain || island ? 0.34 : 0.26,
@@ -781,6 +782,7 @@ export function createTerritoryScene(
     for (const region of buildDivisionRegions(period, month)) {
       L.polygon(region.ring, {
         pane: "tchDivisionPane",
+        renderer: divisionRenderer,
         color: "#ffd27a",
         weight: 1,
         opacity: 0.4,

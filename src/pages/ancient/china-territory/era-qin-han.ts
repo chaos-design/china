@@ -16,13 +16,13 @@ export const QIN_HAN_PERIODS: ChroniclePeriod[] = [
     endYear: -207,
     era: "qin-han",
     summary:
-      "秦并六国，「六王毕，四海一」，废分封行郡县，分天下为三十六郡（后增至四十余）。北筑长城遣蒙恬将三十万众北击匈奴收河南地，南凿灵渠平百越置南海桂林象郡，东至海暨朝鲜，西至临洮羌中，第一次铸成大一统帝国的地理框架。",
+      "秦并六国，「六王毕，四海一」，废分封行郡县，分天下为三十六郡（后增至四十余）。北筑长城遣蒙恬将三十万众北击匈奴收河南地，南凿灵渠平百越置南海桂林象郡，东至海暨朝鲜，西至临洮羌中，第一次铸成大一统王朝的地理框架。",
     polities: [
       {
         id: "qin-empire",
-        name: "秦帝国",
+        name: "秦朝",
         color: "#d9422f",
-        note: "帝国本部：北起阴山—辽东长城塞，西至陇西临洮，西南接氐羌，南至岭南三郡，东极海。郡县直输赋税，驰道直道四通。",
+        note: "王朝本部：北起阴山—辽东长城塞，西至陇西临洮，西南接氐羌，南至岭南三郡，东极海。郡县直输赋税，驰道直道四通。",
         territory: [
           [103.0, 35.0],
           [103.4, 36.0],
@@ -352,7 +352,7 @@ export const QIN_HAN_PERIODS: ChroniclePeriod[] = [
     polities: [
       {
         id: "han-empire",
-        name: "汉帝国",
+        name: "汉朝",
         color: "#c8442e",
         note: "直郡国凡百余：东至乐浪，南至日南，西至敦煌，北缘阴山长城。十三州部刺史监临郡国。西域都护府（乌垒）领三十六国，为军政羁縻。",
         territory: [
@@ -684,7 +684,7 @@ export const QIN_HAN_PERIODS: ChroniclePeriod[] = [
     polities: [
       {
         id: "dong-han-empire",
-        name: "汉帝国",
+        name: "汉朝",
         color: "#b34a2c",
         note: "十三州郡国百余：北缘长城、南至日南、东极乐浪玄菟、西至敦煌。西域以都护→长史府遥领，乌孙天山北独立。南匈奴入居西河美稷。",
         territory: [
