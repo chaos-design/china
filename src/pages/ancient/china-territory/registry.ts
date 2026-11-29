@@ -1,6 +1,9 @@
+import { PERIOD_CONTEXTS } from "./chronicle-context";
 import { EXTRA_PERIOD_FIGURES } from "./chronicle-figures-extra";
 import { MORE_PERIOD_FIGURES } from "./chronicle-figures-more";
 import { PERIOD_ANNALS, PERIOD_FIGURES } from "./chronicle-people";
+import { EXTRA_DEFENSES } from "./defense-extra";
+import { EXTRA_DIVISIONS } from "./division-extra";
 import { MING_QING_PERIODS } from "./era-ming-qing";
 import { PRE_QIN_PERIODS } from "./era-pre-qin";
 import { QIN_HAN_PERIODS } from "./era-qin-han";
@@ -28,6 +31,21 @@ const BASE_PERIODS: readonly ChroniclePeriod[] = [
 export const CHRONICLE_PERIODS: readonly ChroniclePeriod[] = BASE_PERIODS.map((period) => ({
   ...period,
   annals: period.annals ?? PERIOD_ANNALS[period.id] ?? [],
+  context: period.context ?? PERIOD_CONTEXTS[period.id] ?? {},
+  divisions: (() => {
+    const names = new Set(period.divisions.map((division) => division.name));
+    return [
+      ...period.divisions,
+      ...(EXTRA_DIVISIONS[period.id] ?? []).filter((division) => !names.has(division.name)),
+    ];
+  })(),
+  defenses: (() => {
+    const ids = new Set(period.defenses.map((defense) => defense.id));
+    return [
+      ...period.defenses,
+      ...(EXTRA_DEFENSES[period.id] ?? []).filter((defense) => !ids.has(defense.id)),
+    ];
+  })(),
   // 主档案 + 朝堂 / 王室 / 意难平 + 将领文官第二批；同期内同名以先出现者为准。
   figures: (() => {
     const result: ChronicleFigure[] = [];

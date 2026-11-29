@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { cn } from "../../../lib/utils";
+import { activeUprisings, inventionsAtOrBefore, monarchAt } from "./chronicle-context";
 import { resolvePeriodAt } from "./chronicle-control";
 import { ChronicleMapPanel, type LayerVisibility } from "./chronicle-map-panel";
 import { ChronicleMenu } from "./chronicle-menu";
@@ -64,6 +65,9 @@ export function TerritoryChroniclePage() {
     [period, month, activeWar],
   );
   const annals = useMemo(() => annalsAtOrBefore(period, month), [period, month]);
+  const monarch = useMemo(() => monarchAt(period.context, month), [period, month]);
+  const uprisings = useMemo(() => activeUprisings(period.context, month), [period, month]);
+  const inventions = useMemo(() => inventionsAtOrBefore(period.context, month), [period, month]);
   const date = fromMonthIndex(month);
 
   const clampMonth = useCallback(
@@ -223,11 +227,11 @@ export function TerritoryChroniclePage() {
           <span>
             <i className="tch-legend-star">★</i>都城
           </span>
-          <span title="红色 = 甲方（sideA）">
+          <span title="淡墨 = 甲方（sideA）">
             <i className="tch-legend-arrow is-side1" />
             甲方
           </span>
-          <span title="蓝色 = 乙方（sideB）">
+          <span title="水青 = 乙方（sideB）">
             <i className="tch-legend-arrow is-side2" />
             乙方
           </span>
@@ -264,6 +268,9 @@ export function TerritoryChroniclePage() {
           month={month}
           resolved={resolved}
           annals={annals}
+          monarch={monarch}
+          uprisings={uprisings}
+          inventions={inventions}
           hover={hover}
           selectedWarId={selectedWarId}
           onSelectWar={(warId) => selectWar(warId === selectedWarId ? null : warId)}
@@ -278,6 +285,7 @@ export function TerritoryChroniclePage() {
         month={month}
         playing={playing}
         speed={speed}
+        monarchLabel={monarch ? `${monarch.name} · ${monarch.title}` : undefined}
         onSeek={seekMonth}
         onStep={stepMonth}
         onTogglePlay={() => setPlaying((current) => !current)}

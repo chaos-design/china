@@ -1,7 +1,7 @@
 import { cn } from "../../../lib/utils";
 import type { ResolvedPeriod } from "./chronicle-control";
-import type { AnnalView } from "./chronicle-time";
 import {
+  type AnnalView,
   formatBirthDeath,
   formatYear,
   formatYearMonth,
@@ -11,7 +11,14 @@ import {
 import type { PolityHoverInfo, WarOpHoverInfo } from "./leaflet-scene";
 import { RareName } from "./rare-pinyin";
 import { buildWarList } from "./territory-overlays";
-import { type ChronicleFigure, type ChroniclePeriod, ERA_LABELS } from "./types";
+import {
+  type ChronicleFigure,
+  type ChroniclePeriod,
+  ERA_LABELS,
+  type PeriodInvention,
+  type PeriodMonarch,
+  type PeriodUprising,
+} from "./types";
 
 /** 地图要素悬停的完整说明（tooltip 只留两行，全文进右栏）。 */
 export type ChronicleHover =
@@ -33,6 +40,12 @@ interface PeriodDetailProps {
   resolved: ResolvedPeriod;
   /** 截至当前月份的编年速报（倒序）。 */
   annals: AnnalView[];
+  /** 当前月在位君主。 */
+  monarch: PeriodMonarch | null;
+  /** 当前月仍在处置的暴乱。 */
+  uprisings: readonly PeriodUprising[];
+  /** 截至当前月出现的改变历史进程的发明（倒序）。 */
+  inventions: readonly PeriodInvention[];
   /** 地图要素悬停的完整说明（tooltip 只留两行）。 */
   hover: ChronicleHover | null;
   selectedWarId: string | null;
@@ -58,6 +71,9 @@ export function PeriodDetail({
   month,
   resolved,
   annals,
+  monarch,
+  uprisings,
+  inventions,
   hover,
   selectedWarId,
   onSelectWar,
@@ -165,6 +181,151 @@ export function PeriodDetail({
               <li className="tch-annal is-empty">本期尚未到有记载的编年事件。</li>
             ) : null}
           </ol>
+        </section>
+
+        <section className="tch-section tch-court" aria-label="当朝统治">
+          <h3>
+            当朝统治
+            <span className="tch-section-meta">君王 · 暴乱 · 发明</span>
+          </h3>
+          {monarch ? (
+            <div className="tch-monarch-now">
+              <span className="tch-monarch-label">在位</span>
+              <strong>
+                <RareName name={monarch.name} />
+              </strong>
+              <span>
+                {monarch.title} · {formatYear(monarch.startYear)}—{formatYear(monarch.endYear)}
+              </span>
+              <p>{monarch.note}</p>
+              {monarch.source ? <em>{monarch.source}</em> : null}
+            </div>
+          ) : (
+            <p className="tch-court-empty">此月无明确在位君主记载。</p>
+          )}
+          {period.context?.monarchs && period.context.monarchs.length > 0 ? (
+            <details className="tch-fold tch-court-fold">
+              <summary>
+                本期君王谱 <em>{period.context.monarchs.length}</em>
+              </summary>
+              <ol className="tch-court-list">
+                {(period.context.monarchs ?? []).map((entry) => (
+                  <li key={`${entry.name}-${entry.startYear}`}>
+                    <strong>
+                      <RareName name={entry.name} />
+                    </strong>
+                    <span>
+                      {entry.title} · {formatYear(entry.startYear)}—{formatYear(entry.endYear)}
+                    </span>
+                    <p>{entry.note}</p>
+                    {entry.source ? <em>{entry.source}</em> : null}
+                  </li>
+                ))}
+              </ol>
+            </details>
+          ) : null}
+        </section>
+
+        <section className="tch-section" aria-label="暴乱处置">
+          <h3>
+            暴乱处置
+            <span className="tch-section-meta">
+              {uprisings.length > 0 ? `${uprisings.length} 起进行中` : "本期无在办暴乱"}
+            </span>
+          </h3>
+          {uprisings.length > 0 ? (
+            <ul className="tch-uprising-list">
+              {uprisings.map((uprising) => (
+                <li key={uprising.name} className="is-active">
+                  <strong>
+                    <RareName name={uprising.name} />
+                  </strong>
+                  <span className="tch-uprising-years">
+                    {formatYear(uprising.startYear)}—{formatYear(uprising.endYear)}
+                  </span>
+                  <p>{uprising.brief}</p>
+                  <p className="tch-uprising-way">处置：{uprising.suppression}</p>
+                  <p className="tch-uprising-result">结果：{uprising.outcome}</p>
+                  {uprising.source ? <em>{uprising.source}</em> : null}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="tch-court-empty">当前月份没有正在处置的暴乱记录。</p>
+          )}
+          {period.context?.uprisings && period.context.uprisings.length > uprisings.length ? (
+            <details className="tch-fold tch-court-fold">
+              <summary>
+                本期全部暴乱 <em>{period.context.uprisings.length}</em>
+              </summary>
+              <ul className="tch-uprising-list">
+                {(period.context.uprisings ?? []).map((uprising) => (
+                  <li key={uprising.name}>
+                    <strong>
+                      <RareName name={uprising.name} />
+                    </strong>
+                    <span className="tch-uprising-years">
+                      {formatYear(uprising.startYear)}—{formatYear(uprising.endYear)}
+                    </span>
+                    <p>{uprising.brief}</p>
+                    <p className="tch-uprising-way">处置：{uprising.suppression}</p>
+                    <p className="tch-uprising-result">结果：{uprising.outcome}</p>
+                    {uprising.source ? <em>{uprising.source}</em> : null}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
+        </section>
+
+        <section className="tch-section" aria-label="改变历史的发明">
+          <h3>
+            改变历史的发明
+            <span className="tch-section-meta">截至 {dateText}</span>
+          </h3>
+          {inventions.length > 0 ? (
+            <ul className="tch-invention-list">
+              {inventions.slice(0, 3).map((invention) => (
+                <li key={invention.name}>
+                  <strong>
+                    <RareName name={invention.name} />
+                  </strong>
+                  <span className="tch-invention-year">
+                    {formatYear(invention.year)}
+                    {invention.month != null ? `年${invention.month}月` : "年"}
+                  </span>
+                  <p>{invention.brief}</p>
+                  <p className="tch-invention-impact">影响：{invention.impact}</p>
+                  {invention.source ? <em>{invention.source}</em> : null}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="tch-court-empty">本期在此前月份尚无已记载的重大发明。</p>
+          )}
+          {period.context?.inventions && period.context.inventions.length > 3 ? (
+            <details className="tch-fold tch-court-fold">
+              <summary>
+                本期全部发明 <em>{period.context.inventions.length}</em>
+              </summary>
+              <ul className="tch-invention-list">
+                {(period.context.inventions ?? []).map((invention) => (
+                  <li key={invention.name}>
+                    <strong>
+                      <RareName name={invention.name} />
+                    </strong>
+                    <span className="tch-invention-year">{formatYear(invention.year)}年</span>
+                    <p>{invention.brief}</p>
+                    <p className="tch-invention-impact">影响：{invention.impact}</p>
+                    {invention.source ? <em>{invention.source}</em> : null}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
+          {period.context?.sources && period.context.sources.length > 0 ? (
+            <p className="tch-caliber-note">背景出处：{period.context.sources.join("；")}</p>
+          ) : null}
         </section>
 
         {livingFigures.length > 0 ? (

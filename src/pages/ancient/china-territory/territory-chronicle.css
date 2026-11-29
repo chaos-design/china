@@ -102,7 +102,7 @@
 .tch-legend-arrow {
   width: 16px;
   height: 0;
-  border-top: 3px solid #ff6b52;
+  border-top: 3px solid #dedbd0;
   display: inline-block;
   position: relative;
 }
@@ -117,13 +117,13 @@
   right: -1px;
   top: -4px;
   border: 4px solid transparent;
-  border-left: 7px solid #ff6b52;
+  border-left: 7px solid #dedbd0;
 }
 .tch-legend-arrow.is-side2 {
-  border-top-color: #4aa3ff;
+  border-top-color: #5fc6d8;
 }
 .tch-legend-arrow.is-side2::after {
-  border-left-color: #4aa3ff;
+  border-left-color: #5fc6d8;
 }
 
 /* ---------- 主体：全幅地图 + 悬浮面板 ---------- */
@@ -613,6 +613,99 @@
 }
 .tch-fold > :not(summary) {
   margin-top: 7px;
+}
+/* ---------- 当朝统治：君王 / 暴乱 / 发明 ---------- */
+.tch-monarch-now {
+  padding: 7px 9px;
+  border-left: 2px solid var(--tch-accent-2);
+  border-radius: 0 5px 5px 0;
+  background: rgba(243, 156, 18, 0.08);
+  font-size: 11px;
+  line-height: 1.6;
+  color: #9fb0c3;
+}
+.tch-monarch-label {
+  display: inline-block;
+  margin-right: 5px;
+  padding: 0 4px;
+  font-size: 9px;
+  color: #0d1117;
+  background: var(--tch-accent-2);
+  border-radius: 3px;
+}
+.tch-monarch-now strong {
+  font-size: 12.5px;
+  color: var(--tch-text);
+}
+.tch-monarch-now p {
+  margin-top: 3px;
+}
+.tch-court-empty {
+  font-size: 10.5px;
+  color: #6e7681;
+  font-style: italic;
+}
+.tch-court-fold {
+  margin-top: 6px;
+  padding-top: 4px;
+  border-top: none;
+}
+.tch-court-list,
+.tch-uprising-list,
+.tch-invention-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tch-court-list li,
+.tch-uprising-list li,
+.tch-invention-list li {
+  padding: 5px 7px;
+  background: var(--tch-panel-2);
+  border: 1px solid var(--tch-border);
+  border-radius: 5px;
+  font-size: 10.5px;
+  line-height: 1.6;
+  color: #9fb0c3;
+}
+.tch-court-list li strong,
+.tch-uprising-list li strong,
+.tch-invention-list li strong {
+  font-size: 12px;
+  color: var(--tch-text);
+  margin-right: 6px;
+}
+.tch-court-list li em,
+.tch-uprising-list li em,
+.tch-invention-list li em,
+.tch-monarch-now em {
+  display: block;
+  margin-top: 2px;
+  font-style: normal;
+  font-size: 9px;
+  color: #6e7681;
+}
+.tch-uprising-list li.is-active {
+  border-left: 2px solid var(--tch-accent);
+  background: rgba(255, 92, 71, 0.08);
+}
+.tch-uprising-years,
+.tch-invention-year {
+  font-family: Consolas, Monaco, monospace;
+  color: var(--tch-accent-2);
+  font-size: 9.5px;
+}
+.tch-uprising-way {
+  color: #7ab8ff;
+}
+.tch-uprising-result {
+  color: #c9a05a;
+}
+.tch-invention-impact {
+  color: #6faf8f;
 }
 /* ---------- 人物动态（编年高亮） ---------- */
 .tch-live-figures {
@@ -1418,6 +1511,23 @@
   font-style: normal;
   font-size: 10px;
 }
+.tch-defense-point em {
+  font-style: normal;
+  font-size: 9px;
+  opacity: 0.7;
+}
+.tch-defense-point.is-wall i {
+  color: #ffd27a;
+}
+.tch-defense-point.is-pass i {
+  color: #7ab8ff;
+}
+.tch-defense-point.is-seat i {
+  color: #c58cff;
+}
+.tch-defense-point.is-fort i {
+  color: #ff8f6b;
+}
 .tch-battle {
   display: inline-flex;
   align-items: center;
@@ -1487,12 +1597,12 @@
   opacity: 0.85;
 }
 .tch-arrow-tip.is-side1 {
-  border-bottom-color: #ff5c47;
-  filter: drop-shadow(0 0 4px rgba(255, 92, 71, 0.9));
+  border-bottom-color: #dedbd0;
+  filter: drop-shadow(0 0 4px rgba(0, 0, 0, 0.95));
 }
 .tch-arrow-tip.is-side2 {
-  border-bottom-color: #4aa3ff;
-  filter: drop-shadow(0 0 4px rgba(74, 163, 255, 0.9));
+  border-bottom-color: #5fc6d8;
+  filter: drop-shadow(0 0 4px rgba(95, 198, 216, 0.9));
 }
 @keyframes tch-tip-pulse {
   0%,
@@ -1555,10 +1665,10 @@
   flex-shrink: 0;
 }
 .tch-battle-inset > footer i.is-side1 {
-  background: #ff5c47;
+  background: #dedbd0;
 }
 .tch-battle-inset > footer i.is-side2 {
-  background: #4aa3ff;
+  background: #5fc6d8;
 }
 .tch-battle-inset-map {
   flex: 1;

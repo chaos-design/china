@@ -99,10 +99,11 @@ describe("territory-overlays", () => {
     expect(hexi?.note).toContain("走廊");
   });
 
-  it("division specs keep kind and note; 清 exposes exactly 25 divisions", () => {
+  it("division specs keep kind, note and modern places; 清 exposes 25+ divisions", () => {
     const qing = buildDivisionSpecs(getChroniclePeriod("qing"));
-    expect(qing).toHaveLength(25);
-    expect(qing.filter((d) => d.kind === "将军辖区")).toHaveLength(5);
+    expect(qing.length).toBeGreaterThanOrEqual(25);
+    expect(qing.filter((d) => d.kind === "将军辖区").length).toBeGreaterThanOrEqual(5);
+    expect(qing.some((d) => d.modern?.includes("今"))).toBe(true);
     const ming = buildDivisionSpecs(getChroniclePeriod("ming"));
     expect(ming.some((d) => d.name === "奴儿干都司")).toBe(true);
   });

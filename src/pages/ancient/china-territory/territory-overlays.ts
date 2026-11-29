@@ -73,6 +73,8 @@ export interface DivisionSpec {
   kind: string;
   latlng: [number, number];
   note: string;
+  /** 今地参考。 */
+  modern?: string;
 }
 
 export interface CitySpec {
@@ -264,6 +266,7 @@ export function buildDivisionSpecs(period: ChroniclePeriod): DivisionSpec[] {
     kind: division.kind,
     latlng: toLatLng(division.seat),
     note: division.note,
+    modern: division.modern,
   }));
 }
 
@@ -332,9 +335,9 @@ export interface WarSpecOptions {
    * （缩放时视觉宽度稳定，不会在放大后变成巨箭）；缺省用固定度数。
    */
   pxPerDegree?: number;
-  /** 主攻箭头目标屏幕宽度（px，默认 9）。 */
+  /** 主攻箭头目标屏幕宽度（px，默认 8）。 */
   primaryWidthPx?: number;
-  /** 次要箭头目标屏幕宽度（px，默认 6）。 */
+  /** 次要箭头目标屏幕宽度（px，默认 5）。 */
   secondaryWidthPx?: number;
 }
 
@@ -364,7 +367,7 @@ export function directionIndicator(points: readonly LngLat[]): {
     ];
   };
   const startDistance = total * 0.38;
-  const indicatorLength = Math.min(2.6, Math.max(0.5, total * 0.26));
+  const indicatorLength = Math.min(1.8, Math.max(0.4, total * 0.2));
   const endDistance = Math.min(total, startDistance + indicatorLength);
   const start = at(startDistance);
   const tip = at(endDistance);
@@ -377,8 +380,8 @@ export function buildWarSpec(war: WarEvent, options: WarSpecOptions = {}): WarSp
   const arrows: WarArrowSpec[] = [];
   const battles: WarSpec["battles"] = [];
   const encircles: WarSpec["encircles"] = [];
-  const primaryWidthPx = options.primaryWidthPx ?? 9;
-  const secondaryWidthPx = options.secondaryWidthPx ?? 6;
+  const primaryWidthPx = options.primaryWidthPx ?? 8;
+  const secondaryWidthPx = options.secondaryWidthPx ?? 5;
   const pxPerDegree = options.pxPerDegree;
   let arrowIndex = 0;
   for (const op of war.ops ?? []) {

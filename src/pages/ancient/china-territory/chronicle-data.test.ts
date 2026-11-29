@@ -255,13 +255,47 @@ describe("chronicle data invariants", () => {
       }
     }
     expect(offenders).toEqual([]);
-    // 重点期锁数量：秦 36 郡采样≥16、明两京十三司+羁縻≥18、清十八省+将军辖区=25
+    // 重点期锁数量：秦 36 郡采样≥16、明两京十三司+羁縻≥18、清十八省+将军辖区≥25
     const qin = CHRONICLE_PERIODS.find((period) => period.id === "qin");
     expect(qin?.divisions.length).toBeGreaterThanOrEqual(16);
     const ming = CHRONICLE_PERIODS.find((period) => period.id === "ming");
     expect(ming?.divisions.length).toBeGreaterThanOrEqual(18);
     const qing = CHRONICLE_PERIODS.find((period) => period.id === "qing");
-    expect(qing?.divisions.length).toBe(25);
+    expect(qing?.divisions.length).toBeGreaterThanOrEqual(25);
+    expect(
+      qing?.divisions.filter((division) => division.kind === "将军辖区").length,
+    ).toBeGreaterThanOrEqual(5);
+  });
+
+  it("division and defense samples carry reference places and sourced notes", () => {
+    for (const period of CHRONICLE_PERIODS) {
+      expect(period.divisions.length).toBeGreaterThanOrEqual(5);
+      const names = new Set<string>();
+      for (const division of period.divisions) {
+        expect(names.has(division.name), `${period.id}: 政区重复 ${division.name}`).toBe(false);
+        names.add(division.name);
+        expect(division.kind.length).toBeGreaterThan(0);
+        expect(division.note.length).toBeGreaterThan(2);
+        expect(isLngLatInBounds(division.seat)).toBe(true);
+        if (division.modern != null) expect(division.modern.length).toBeGreaterThan(2);
+      }
+      expect(period.defenses.length).toBeGreaterThanOrEqual(1);
+      const ids = new Set<string>();
+      for (const defense of period.defenses) {
+        expect(ids.has(defense.id), `${period.id}: 防御要素重复 ${defense.id}`).toBe(false);
+        ids.add(defense.id);
+        expect(defense.kind.length).toBeGreaterThan(0);
+        expect(defense.note.length).toBeGreaterThan(4);
+        if (defense.points) {
+          expect(defense.points.length).toBeGreaterThanOrEqual(2);
+          for (const ll of defense.points) expect(isLngLatInBounds(ll)).toBe(true);
+        } else if (defense.ll) {
+          expect(isLngLatInBounds(defense.ll)).toBe(true);
+        } else {
+          throw new Error(`${period.id}/${defense.id}: 缺少几何`);
+        }
+      }
+    }
   });
 
   it("split-era periods present multiple polities", () => {

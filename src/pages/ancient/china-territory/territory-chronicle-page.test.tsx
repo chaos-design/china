@@ -111,7 +111,7 @@ describe("TerritoryChroniclePage", () => {
       periodStartMonth(CHRONICLE_PERIODS.find((p) => p.id === "zhanguo")!),
     );
     expect(mocks.setPeriod.mock.calls[0][2]).toBe(true);
-    expect(screen.getByText(/商鞅变法/)).toBeInTheDocument();
+    expect(screen.getAllByText(/商鞅变法/).length).toBeGreaterThan(0);
   });
 
   it("selecting a war seeks to its start month, forwards deployment and flies to the battlefield", async () => {
@@ -274,6 +274,27 @@ describe("TerritoryChroniclePage", () => {
     expect(within(detail).getByRole("region", { name: "人物动态" })).toHaveTextContent("商鞅");
     expect(screen.getByRole("region", { name: "此刻控制" })).toBeInTheDocument();
     expect(periodStartMonth(zhanguo)).toBeLessThan(toMonthIndex(-356, 1));
+  });
+
+  it("shows the reigning monarch and ongoing uprising as the timeline moves", async () => {
+    renderPage();
+    await waitFor(() => expect(mocks.setPeriod).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: /跳到唐 · 吐蕃/ }));
+    const detail = screen.getByRole("complementary", { name: "当朝详情" });
+    const court = within(detail).getByRole("region", { name: "当朝统治" });
+    // 唐期起始月为 618 年 1 月，高祖在位
+    expect(court).toHaveTextContent("李渊");
+    expect(
+      screen.getByRole("slider", { name: /推进时间轴/ }).getAttribute("aria-valuetext"),
+    ).toContain("在位 李渊 · 唐高祖");
+    fireEvent.change(screen.getByRole("slider", { name: /推进时间轴/ }), {
+      target: { value: String(toMonthIndex(758, 1)) },
+    });
+    const unrest = within(detail).getByRole("region", { name: "暴乱处置" });
+    expect(unrest).toHaveTextContent("安史之乱");
+    expect(within(detail).getByRole("region", { name: "改变历史的发明" })).toHaveTextContent(
+      "雕版印刷",
+    );
   });
 
   it("shows enriched biographies with birth year and month in the folded figure list", async () => {

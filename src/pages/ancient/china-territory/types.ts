@@ -116,6 +116,55 @@ export interface ControlZone {
   note: string;
 }
 
+/** 当期在位的君主（月粒度以 startYear/endYear 归属，月份缺省按全年）。 */
+export interface PeriodMonarch {
+  name: string;
+  /** 庙号 / 谥号 / 身份（如「唐太宗」「后主」「摄政王」）。 */
+  title: string;
+  startYear: number;
+  endYear: number;
+  startMonth?: number;
+  endMonth?: number;
+  /** 一句施政要点（与暴乱 / 发明互为背景）。 */
+  note: string;
+  source?: string;
+}
+
+/** 当期暴乱 / 叛乱 / 民变：记录起讫、处置与结果。 */
+export interface PeriodUprising {
+  name: string;
+  startYear: number;
+  endYear: number;
+  /** 起止月（缺省按 1 月 / 12 月）。 */
+  startMonth?: number;
+  endMonth?: number;
+  brief: string;
+  /** 处置方式（镇压 / 招抚 / 和亲 / 禅让…）。 */
+  suppression: string;
+  outcome: string;
+  source?: string;
+}
+
+/** 改变历史进程的发明 / 制度（按年上线，月无考者只写年份）。 */
+export interface PeriodInvention {
+  name: string;
+  year: number;
+  month?: number;
+  brief: string;
+  /** 历史影响（为什么改变进程）。 */
+  impact: string;
+  source?: string;
+}
+
+/** 一期的统治与文明背景（与疆域几何分离，由 registry 按期并入）。 */
+export interface ChronicleContext {
+  monarchs?: readonly PeriodMonarch[];
+  uprisings?: readonly PeriodUprising[];
+  inventions?: readonly PeriodInvention[];
+  /** 本期背景材料的总体出处。 */
+  sources?: readonly string[];
+}
+
 /** 编年速报条目：播放 / 拖动时间时右侧实时更新的编年体记录。 */
 export interface ChronicleAnnal {
   year: number;
@@ -183,6 +232,8 @@ export interface AdminDivision {
   kind: string;
   seat: LngLat;
   note: string;
+  /** 今地参考（如「今陕西西安」），用于地图上对应历史治所。 */
+  modern?: string;
 }
 
 /** 边防 / 大型工程要素。线状（长城、边墙、界壕、运河）或点状（边镇、都护府、要塞）。 */
@@ -260,6 +311,8 @@ export interface ChroniclePeriod {
   controlZones?: readonly ControlZone[];
   /** 编年速报（右侧播放时实时更新；缺省时由战争与控制变更派生）。 */
   annals?: readonly ChronicleAnnal[];
+  /** 当期统治（君王 / 暴乱 / 发明），按月实时解析。 */
+  context?: ChronicleContext;
   /** 人物志（右侧底部，默认折叠）。 */
   figures?: readonly ChronicleFigure[];
   /** 本期总体出处（政区与疆域口径）。 */

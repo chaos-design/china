@@ -15,8 +15,8 @@ import {
 } from "./territory-overlays";
 import type { ChroniclePeriod, WarEvent } from "./types";
 
-/** 敌我双色：红 = 甲方（sideA），蓝 = 乙方（sideB），箭头与图例共用。 */
-const SIDE_COLORS: Record<1 | 2, string> = { 1: "#ff5c47", 2: "#4aa3ff" };
+/** 箭头双色：甲方用淡墨色、乙方用水青色，红蓝仍用于战场与徽标。 */
+const SIDE_COLORS: Record<1 | 2, string> = { 1: "#dedbd0", 2: "#5fc6d8" };
 
 /**
  * Leaflet 场景层（命令式，jsdom 无真实瓦片环境，coverage 排除）。
@@ -152,10 +152,26 @@ function divisionIcon(name: string, kind: string): L.DivIcon {
   });
 }
 
-function defensePointIcon(name: string): L.DivIcon {
+function defensePointIcon(name: string, kind: string): L.DivIcon {
+  const glyph = /长城|边墙|界壕|墙/.test(kind)
+    ? "▱"
+    : /关隘|关口|渡口|海口/.test(kind)
+      ? "◆"
+      : /都护府|将军|都司/.test(kind)
+        ? "◎"
+        : /炮台|战场/.test(kind)
+          ? "✦"
+          : "■";
+  const cls = /长城|边墙|界壕/.test(kind)
+    ? "is-wall"
+    : /关隘|关口/.test(kind)
+      ? "is-pass"
+      : /都护府|将军|都司/.test(kind)
+        ? "is-seat"
+        : "is-fort";
   return L.divIcon({
     className: "tch-label-anchor",
-    html: `<span class="tch-defense-point"><i>▲</i>${escapeHtml(name)}</span>`,
+    html: `<span class="tch-defense-point ${cls}"><i>${glyph}</i>${escapeHtml(name)}<em>${escapeHtml(kind)}</em></span>`,
   });
 }
 
@@ -270,8 +286,8 @@ export function createTerritoryScene(
     hasWarContent = true;
     const spec = buildWarSpec(activeWar, {
       pxPerDegree: pxPerDegree(map),
-      primaryWidthPx: 9,
-      secondaryWidthPx: 6,
+      primaryWidthPx: 8,
+      secondaryWidthPx: 5,
     });
     // 军事推进：细虚线只示方向沿完整路线流动，短箭头在中段指向、
     // 不落到具体城池；红=甲方、蓝=乙方，尖端带呼吸动画便于辨认。
@@ -552,7 +568,9 @@ export function createTerritoryScene(
         );
         defenseGroup.addLayer(line);
       } else if (defense.point) {
-        const marker = L.marker(defense.point, { icon: defensePointIcon(defense.name) });
+        const marker = L.marker(defense.point, {
+          icon: defensePointIcon(defense.name, defense.kind),
+        });
         marker.bindTooltip(
           tooltipHtml(`${defense.name} · ${defense.kind}`, clampText(defense.note, 42)),
           { className: "tch-tip", direction: "bottom", offset: [0, 8], opacity: 1 },
@@ -576,12 +594,29 @@ export function createTerritoryScene(
       defenseGroup.addLayer(marker);
     }
 
-    for (const division of buildDivisionSpecs(period)) {
+    // 州府点位与都城/彼此保持最小间距，避免标注互相覆盖；放大后阈值收紧显示更多。
+    const capitalPoints = buildCapitalSpecs(period, month).map((capital) => capital.latlng);
+    const placed: Array<[number, number]> = [];
+    const minGap = map.getZoom() >= 7 ? 0.08 : 0.22;
+    const divisions = buildDivisionSpecs(period).filter((division) => {
+      const [lat, lng] = division.latlng;
+      const near = (point: [number, number], gap: number): boolean =>
+        Math.hypot(lat - point[0], (lng - point[1]) * Math.cos((lat * Math.PI) / 180)) < gap;
+      if (capitalPoints.some((point) => near(point, 0.35))) return false;
+      if (placed.some((point) => near(point, minGap))) return false;
+      placed.push(division.latlng);
+      return true;
+    });
+    for (const division of divisions) {
       const marker = L.marker(division.latlng, {
         icon: divisionIcon(division.name, division.kind),
       });
       marker.bindTooltip(
-        tooltipHtml(`${division.name} · ${division.kind}`, clampText(division.note, 42)),
+        tooltipHtml(
+          `${division.name} · ${division.kind}`,
+          clampText(division.note, 42),
+          division.modern ? `今地参考：${division.modern}` : undefined,
+        ),
         { className: "tch-tip", direction: "bottom", offset: [0, 8], opacity: 1 },
       );
       divisionGroup.addLayer(marker);

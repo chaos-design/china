@@ -41,6 +41,8 @@ interface ChronicleTimelineProps {
   month: number;
   playing: boolean;
   speed: PlaySpeed;
+  /** 当前月在位君主（时间轴读数与 aria 说明同步显示）。 */
+  monarchLabel?: string;
   onSeek: (month: number) => void;
   onStep: (months: number) => void;
   onTogglePlay: () => void;
@@ -59,6 +61,7 @@ export function ChronicleTimeline({
   month,
   playing,
   speed,
+  monarchLabel,
   onSeek,
   onStep,
   onTogglePlay,
@@ -216,7 +219,9 @@ export function ChronicleTimeline({
           step={1}
           value={month}
           aria-label="推进时间轴（按月）"
-          aria-valuetext={`${formatYearMonth(date)} ${period.display ?? period.name}`}
+          aria-valuetext={`${formatYearMonth(date)} ${period.display ?? period.name}${
+            monarchLabel ? ` · 在位 ${monarchLabel}` : ""
+          }`}
           onChange={(event) => onSeek(Number(event.target.value))}
         />
 
@@ -267,8 +272,8 @@ export function ChronicleTimeline({
         <strong className="tch-year">{formatYearMonth(date)}</strong>
         <span className="tch-stop-label">
           <i className={cn("tch-live-dot", !playing && "is-hidden")} aria-hidden="true" />
-          {period.display ?? period.name}
-          {currentEvent ? ` · ${currentEvent.label}` : ""}
+          {monarchLabel ? `君：${monarchLabel}` : (period.display ?? period.name)}
+          {!monarchLabel && currentEvent ? ` · ${currentEvent.label}` : ""}
         </span>
       </div>
     </footer>
