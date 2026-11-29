@@ -201,7 +201,7 @@
   #dart{
     position:absolute;left:0;top:0;width:72px;height:72px;z-index:1200;
     pointer-events:none;display:none;
-    will-change:transform,left,top;
+    will-change:transform;
   }
   #dart svg{display:block;width:100%;height:100%;overflow:visible;
     filter:drop-shadow(0 6px 6px rgba(0,0,0,.35));}
@@ -346,6 +346,37 @@
     box-shadow:0 6px 18px rgba(0,0,0,.35);transition:.15s;
   }
   #historyBtn:hover{border-color:var(--accent);transform:translateY(-1px);}
+  /* ============ 飞行镜头：相机缓跟随控制菜单 ============ */
+  #camBtn{
+    position:fixed;right:18px;top:108px;z-index:40;cursor:pointer;
+    font-size:13px;font-weight:600;color:var(--text);
+    background:rgba(12,16,40,.82);backdrop-filter:blur(8px);
+    border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:8px 14px;
+    box-shadow:0 6px 18px rgba(0,0,0,.35);transition:.15s;
+  }
+  #camBtn:hover{border-color:var(--accent);transform:translateY(-1px);}
+  #camBtn.on{border-color:var(--accent);color:var(--accent);}
+  #camMenu{
+    position:fixed;right:18px;top:148px;z-index:45;width:252px;display:none;
+    background:rgba(10,14,34,.94);backdrop-filter:blur(12px);
+    border:1px solid rgba(255,204,51,.28);border-radius:12px;
+    padding:12px 14px;box-shadow:0 12px 34px rgba(0,0,0,.5);
+  }
+  #camMenu.open{display:block;animation:camPop .18s ease-out;}
+  @keyframes camPop{from{opacity:0;transform:translateY(-6px);}to{opacity:1;transform:none;}}
+  #camMenu h4{margin:0 0 9px;font-size:13px;color:var(--accent);letter-spacing:.5px;}
+  #camRow{display:flex;align-items:center;justify-content:space-between;gap:8px;
+    cursor:pointer;font-size:13px;color:var(--text);user-select:none;}
+  #camSwitch{width:38px;height:21px;border-radius:12px;flex:none;position:relative;
+    background:rgba(255,255,255,.16);transition:background .2s;}
+  #camSwitch::after{content:"";position:absolute;left:3px;top:3px;width:15px;height:15px;
+    border-radius:50%;background:#fff;transition:transform .2s;}
+  #camMenu.on #camSwitch{background:var(--accent);}
+  #camMenu.on #camSwitch::after{transform:translateX(17px);}
+  #camLevels{display:flex;gap:6px;margin-top:10px;}
+  #camLevels .tag{flex:1;text-align:center;font-size:11px;padding:4px 0;}
+  #camMenu .cam-note{margin-top:9px;font-size:10.5px;color:var(--muted);line-height:1.5;}
+  #camMenu .cam-hint{margin-top:5px;font-size:10.5px;color:#ffcf6b;}
   #drawer{
     position:fixed;top:0;right:0;bottom:0;width:min(360px,90vw);z-index:1500;
     background:rgba(10,14,34,.96);backdrop-filter:blur(14px);
@@ -504,6 +535,20 @@
 
   <!-- N6：结果历史抽屉触发按钮 + 抽屉本体 -->
   <button id="historyBtn">🕘 历史结果</button>
+
+  <!-- 飞行镜头：受控相机缓跟随的开关与强度 -->
+  <button id="camBtn" title="飞行镜头设置">🎥 飞行镜头</button>
+  <div id="camMenu">
+    <h4>🎥 飞行镜头</h4>
+    <div id="camRow"><span>地图跟随飞机</span><span id="camSwitch"></span></div>
+    <div id="camLevels">
+      <div class="tag" data-level="0.5">柔和</div>
+      <div class="tag" data-level="1">标准</div>
+      <div class="tag" data-level="1.8">紧贴</div>
+    </div>
+    <div class="cam-note">开启后，飞行途中地图会缓慢跟随飞机移动，让地面参照物流动起来。</div>
+    <div class="cam-hint">手动拖动或缩放会暂停跟随；下次「随机选取」自动恢复。</div>
+  </div>
 
   <!-- 顶层 hover 推荐气泡（fixed 定位，z-index 最高，永不被地图/面板遮挡） -->
   <div id="spotTip">
@@ -1575,20 +1620,60 @@ const plane = {x:0, y:0, lng:0, lat:0, heading:0, pitch:0, roll:0, alt:0,
                liftPx:0, scale:0.5, visible:false, geoLocked:false};
 const CRUISE_LIFT = 90;
 
+/* 受控相机缓跟随：飞行途中地图中心指数逼近飞机，让地面参照物流动；
+   用户手势（拖动 / 滚轮 / 双指）立即打断，下一轮「随机选取」按偏好恢复。 */
+const CAM_FOLLOW_KEY='dart-cam-follow', CAM_LEVEL_KEY='dart-cam-level';
+function camRead(key, fallback){
+  try{ const v=localStorage.getItem(key); return v==null?fallback:v; }catch(e){ return fallback; }
+}
+function camWrite(key, value){ try{ localStorage.setItem(key,String(value)); }catch(e){} }
+const camFollow={
+  enabled: camRead(CAM_FOLLOW_KEY,'0')==='1',
+  level: Number(camRead(CAM_LEVEL_KEY,'1'))||1,
+  interrupted:false, lastPan:0, boundsReleased:false
+};
+function followCamera(lng,lat){
+  if(!camFollow.enabled||camFollow.interrupted) return;
+  if(!camFollow.boundsReleased){
+    // 全国视图（zoom 4）的视口比 maxBounds 还宽，Leaflet 会把中心锁死；
+    // 飞行期间临时解除边界，让镜头真正跟得上飞机，下一轮开始时恢复。
+    map.setMaxBounds(null); camFollow.boundsReleased=true;
+  }
+  const now=performance.now();
+  if(now-camFollow.lastPan<48) return;         // ~20Hz，避免每帧 panTo 抖动
+  const pp=map.latLngToContainerPoint([lat,lng]), ctr=map.getSize().divideBy(2);
+  const dx=pp.x-ctr.x, dy=pp.y-ctr.y;
+  if(Math.abs(dx)<36&&Math.abs(dy)<36) return;  // 死区：飞机接近画面中心时不晃地图
+  camFollow.lastPan=now;
+  const k=Math.max(0.04,Math.min(0.13,0.06*camFollow.level));
+  map.panBy([dx*k,dy*k], {animate:false});      // 屏幕像素级缓跟随，盘旋时也不会剧烈旋转
+}
+function interruptCamFollow(){
+  if(!camFollow.interrupted){ camFollow.interrupted=true; syncCamMenu(); }
+}
+map.on('dragstart', interruptCamFollow);
+document.getElementById('map').addEventListener('wheel', interruptCamFollow, {passive:true});
+mapWrap.addEventListener('touchstart', e=>{ if(e.touches.length>1) interruptCamFollow(); }, {passive:true});
+
+let lastShadowFilter='';
 function setAltShadow(h){
-  const dy=6+18*h, blur=5+14*h, op=0.4-0.15*h;
-  dartSvg.style.filter=`drop-shadow(0 ${dy.toFixed(1)}px ${blur.toFixed(1)}px rgba(0,0,0,${op.toFixed(2)}))`;
+  // 高度阴影每帧都写 filter 会强制 SVG 重栅格化；量化后只在真正变化时更新。
+  const q=Math.round(h*20)/20;
+  const dy=6+18*q, blur=5+14*q, op=0.4-0.15*q;
+  const filter=`drop-shadow(0 ${dy.toFixed(1)}px ${blur.toFixed(1)}px rgba(0,0,0,${op.toFixed(2)}))`;
+  if(filter===lastShadowFilter) return;
+  lastShadowFilter=filter; dartSvg.style.filter=filter;
 }
 // 俯视透视：先绕机身纵轴滚转、再绕横轴俯仰、最后转航向；
 // 透视让机头抬起时近大远小，爬升/进近的姿态一眼可辨。
+// 位置全部交给 transform（left/top 固定为 0），避免逐帧触发 layout。
 function placePlane(x,y,heading,pitch,roll,scaleBase){
   const sc=scaleBase!=null?scaleBase:0.5;   // 近大远小由尺度表达，高度另由 lift + 阴影表达
   plane.x=x; plane.y=y; plane.heading=heading; plane.pitch=pitch||0; plane.roll=roll||0;
-  const rx=Math.round(x), ry=Math.round(y);
-  dart.style.left=rx+'px'; dart.style.top=ry+'px';
   dart.style.transform=
-    `translate3d(-50%,-50%,0) perspective(520px) rotateZ(${heading.toFixed(2)}deg) `+
-    `rotateX(${(-(pitch||0)).toFixed(2)}deg) rotateY(${(roll||0).toFixed(2)}deg) scale(${sc.toFixed(3)})`;
+    `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) translate(-50%,-50%) perspective(520px) `+
+    `rotateZ(${heading.toFixed(2)}deg) rotateX(${(-(pitch||0)).toFixed(2)}deg) `+
+    `rotateY(${(roll||0).toFixed(2)}deg) scale(${sc.toFixed(3)})`;
   setAltShadow(plane.alt);
 }
 function drawPlane(){
@@ -1612,12 +1697,24 @@ function clampPixelToChina(px,py){
   const lng=Math.max(sw.lng+pad,Math.min(ne.lng-pad,ll.lng));
   return geoToPixel(lng,lat);
 }
-// 地图移动时重绘飞机
-map.on('move zoom zoomanim',()=>{ if(plane.visible&&plane.geoLocked) drawPlane(); });
+// 地图移动时重绘飞机：Leaflet 一帧内会连发 move/zoom/zoomanim，
+// 合并到一次 rAF，避免同一帧重复写 transform 与阴影 filter。
+let planeDrawPending=false;
+map.on('move zoom zoomanim',()=>{
+  if(!plane.visible||!plane.geoLocked||planeDrawPending) return;
+  planeDrawPending=true;
+  requestAnimationFrame(()=>{ planeDrawPending=false; drawPlane(); });
+});
 
 // 翼尖涡流：两道细长白带沿翼展方向生成、向外扩散消失（比散点更像真实凝结尾迹）
+const MAX_TRAIL_NODES=12;
+function capTrail(){
+  const nodes=mapWrap.querySelectorAll('.contrail,.wheel-smoke');
+  for(let i=0,n=nodes.length; i<n-MAX_TRAIL_NODES; i++) nodes[i].remove();
+}
 function spawnContrail(x,y,heading,spread){
   const h=heading*Math.PI/180, wx=Math.cos(h), wy=Math.sin(h);
+  capTrail();
   for(const s of [-1,1]){
     const t=document.createElement('div');
     t.className='contrail';
@@ -1631,6 +1728,7 @@ function spawnContrail(x,y,heading,spread){
 }
 // 轮胎烟：滑跑与接地瞬间贴地扩散的灰色烟团
 function spawnSmoke(x,y){
+  capTrail();
   const t=trail.cloneNode(); t.id=''; t.className='wheel-smoke';
   t.style.cssText=trail.style.cssText;
   t.style.left=x+'px'; t.style.top=y+'px'; t.style.display='block';
@@ -1675,6 +1773,7 @@ function flyPlane(tLng,tLat,opts={}){
       const x=gx, y=gy-lift;
       const gll=map.containerPointToLatLng([gx,gy]);
       plane.lng=gll.lng; plane.lat=gll.lat; plane.liftPx=lift; plane.alt=1;
+      followCamera(gll.lng,gll.lat);
       plane.heading=heading; plane.pitch=0; plane.roll=roll; plane.scale=0.52;
       placePlane(x,y,heading,0,roll,0.52);
       puffAcc+=Math.hypot(x-prevX,y-prevY);
@@ -1726,6 +1825,7 @@ function takeoff(gLng,gLat,opts={}){
       const x=groundX, y=groundY-lift;
       const gll=map.containerPointToLatLng([groundX,groundY]);
       plane.lng=gll.lng; plane.lat=gll.lat; plane.liftPx=lift;
+      followCamera(gll.lng,gll.lat);
       plane.alt=lift/CRUISE_LIFT; plane.heading=hdg; plane.pitch=pitch; plane.roll=0; plane.scale=scale;
       placePlane(x,y,hdg,pitch,0,scale);
       puffAcc+=Math.hypot(x-prevX,y-prevY);
@@ -1742,7 +1842,10 @@ function takeoff(gLng,gLat,opts={}){
 function land(tLng,tLat,opts={}){
   return new Promise(resolve=>{
     const sLng=plane.lng, sLat=plane.lat, dur=opts.dur||1800, t0=performance.now();
-    const startH=plane.heading;               // 保持进近航向，不随微小位移空转
+    const startH=plane.heading;
+    // 落地航向对准最后位置：由进近起点指向落点的屏幕方向，与起飞/巡航同一口径。
+    const sp=geoToPixel(sLng,sLat), tp=geoToPixel(tLng,tLat);
+    const landH=Math.atan2(tp.y-sp.y,tp.x-sp.x)*180/Math.PI+90;
     plane.geoLocked=true; plane.visible=true;
     dart.style.display='block';
     dart.classList.add('gear-down','flaps-down'); dart.classList.remove('boost');
@@ -1763,8 +1866,11 @@ function land(tLng,tLat,opts={}){
         scale=(0.59+0.03*s)*(1-0.08*Math.sin(Math.PI*t));
         if(!touched){ touched=true; spawnSmoke(g.x,g.y); if(navigator.vibrate) navigator.vibrate(35); }
       }
-      const heading=startH, x=g.x, y=g.y-lift;
+      // 进近前段把机头从盘旋航向转到落点方向，接地前已完全对齐。
+      const heading=lerpAngle(startH,landH,smooth(Math.min(1,k/0.62)));
+      const x=g.x, y=g.y-lift;
       plane.lng=lng; plane.lat=lat; plane.heading=heading; plane.pitch=pitch; plane.roll=0;
+      followCamera(lng,lat);
       plane.liftPx=lift; plane.alt=lift/CRUISE_LIFT; plane.scale=scale;
       placePlane(x,y,heading,pitch,0,scale);
       if(lift>26){ puffAcc+=Math.hypot(x-prevX,y-prevY);
@@ -1773,7 +1879,8 @@ function land(tLng,tLat,opts={}){
       if(k<1) requestAnimationFrame(frame);
       else{
         const tp2=geoToPixel(tLng,tLat);
-        plane.liftPx=0; plane.alt=0; plane.pitch=0;
+        plane.liftPx=0; plane.alt=0; plane.pitch=0; plane.heading=landH;
+        placePlane(g.x,g.y,landH,0,0,plane.scale);
         showImpact(tp2.x,tp2.y);
         setTimeout(()=>resolve(),180);
       }
@@ -1815,6 +1922,7 @@ function circle(cx,cy,opts={}){
       const x=gx, y=gy-lift;
       const gll=map.containerPointToLatLng([gx,gy]);
       plane.lng=gll.lng; plane.lat=gll.lat; plane.liftPx=lift; plane.alt=1;
+      followCamera(gll.lng,gll.lat);
       plane.heading=heading; plane.pitch=0; plane.roll=roll; plane.scale=0.54;
       placePlane(x,y,heading,0,roll,0.54);
       puffAcc+=Math.hypot(x-prevX,y-prevY);
@@ -1903,6 +2011,9 @@ btn.onclick = async ()=>{
   if(provs.length===0){ setStatus('😕 当前地理大区下没有候选省份，请调整筛选'); return; }
 
   // 重置 UI：回到全国视图，标注省份 + 省会/主要城市
+  // 新一轮飞行：恢复边界锁定并按偏好重新启用镜头跟随
+  if(camFollow.boundsReleased){ map.setMaxBounds(CHINA_BOUNDS); camFollow.boundsReleased=false; }
+  camFollow.interrupted=false; syncCamMenu();
   btn.disabled=true; resultBox.style.display='none';
   viewMode='china';
   highlightProvince=null; highlightGeo=null; cityBorderGeo=null; cityMarks=[];
@@ -2292,6 +2403,39 @@ document.getElementById('drawerClear').onclick=()=>{
   historyList=[]; saveHistory(); renderHistory();
 };
 renderHistory();   // 初始渲染（含历史持久化数据）
+
+/* 飞行镜头控制菜单：开关 + 强度，偏好写入 localStorage */
+const camBtn=document.getElementById('camBtn'), camMenu=document.getElementById('camMenu');
+function syncCamMenu(){
+  camMenu.classList.toggle('on',camFollow.enabled);
+  camBtn.classList.toggle('on',camFollow.enabled&&!camFollow.interrupted);
+  camBtn.textContent=camFollow.interrupted?'🎥 镜头已暂停':'🎥 飞行镜头';
+  for(const el of camMenu.querySelectorAll('#camLevels .tag'))
+    el.classList.toggle('on',Number(el.dataset.level)===camFollow.level);
+}
+camBtn.onclick=(e)=>{ e.stopPropagation(); camMenu.classList.toggle('open'); };
+document.getElementById('camRow').onclick=()=>{
+  camFollow.enabled=!camFollow.enabled;
+  camFollow.interrupted=false;
+  if(!camFollow.enabled&&camFollow.boundsReleased){
+    map.setMaxBounds(CHINA_BOUNDS); camFollow.boundsReleased=false;   // 关闭跟随即恢复边界
+  }
+  camWrite(CAM_FOLLOW_KEY,camFollow.enabled?'1':'0');
+  syncCamMenu();
+};
+for(const el of camMenu.querySelectorAll('#camLevels .tag')){
+  el.onclick=()=>{
+    camFollow.level=Number(el.dataset.level);
+    camWrite(CAM_LEVEL_KEY,camFollow.level);
+    syncCamMenu();
+  };
+}
+document.addEventListener('pointerdown', e=>{
+  if(camMenu.classList.contains('open')&&!camMenu.contains(e.target)&&e.target!==camBtn)
+    camMenu.classList.remove('open');
+});
+document.addEventListener('keydown', e=>{ if(e.key==='Escape') camMenu.classList.remove('open'); });
+syncCamMenu();
 
 function wait(ms){ return new Promise(r=>setTimeout(r,ms)); }
 </script>

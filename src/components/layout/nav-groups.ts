@@ -109,7 +109,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
   },
   {
     blurb:
-      "手艺与道路：二十项非遗是向内的传承，陆海丝路是向外的往来，两条线在唐宋交汇，也是这批内容最厚的一段。",
+      "手艺与行旅：二十项非遗是向内的传承，陆海丝路与随机旅行是向外的往来，两条线在唐宋交汇，也是这批内容最厚的一段。",
     id: "culture",
     items: [
       {
@@ -123,6 +123,12 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         highlights: ["陆上丝路", "海上丝路", "海疆经略"],
         label: "丝绸之路与海疆",
         to: "/silk-road",
+      },
+      {
+        dimensions: ["历史"],
+        highlights: ["卫星地图随机选城", "飞机飞行动画", "景点与逐日攻略"],
+        label: "随机旅行目的地",
+        to: "/china-dart-picker",
       },
     ],
     label: "文化与交通",
