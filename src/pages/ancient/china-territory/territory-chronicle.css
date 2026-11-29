@@ -121,6 +121,12 @@
   font-style: normal;
   font-size: 11px;
 }
+.tch-legend-vassal {
+  width: 16px;
+  height: 0;
+  border-top: 2px dashed #b58cff;
+  display: inline-block;
+}
 .tch-legend-arrow::after {
   content: "";
   position: absolute;
@@ -1413,6 +1419,30 @@
   color: #9fb0c3;
 }
 
+/* 疆域缓变：新区渐显、旧区（割让 / 吞并 / 改朝换代）渐隐 */
+.tch-territory.is-entering {
+  animation: tch-territory-in 1.05s ease-out both;
+}
+.tch-territory.is-leaving {
+  animation: tch-territory-out 1.05s ease-in both;
+  pointer-events: none;
+}
+@keyframes tch-territory-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes tch-territory-out {
+  from {
+    opacity: 0.7;
+  }
+  to {
+    opacity: 0;
+  }
+}
 /* ---------- 地图标注 ---------- */
 .tch-label-anchor {
   background: none;
@@ -1425,9 +1455,12 @@
   font-weight: 800;
   letter-spacing: 4px;
   color: var(--polity-color, #fff);
+  /* 深色卫星底图上提高明度与描边，政权名始终可读 */
+  filter: brightness(1.5) saturate(1.15);
   text-shadow:
-    0 0 6px rgba(0, 0, 0, 0.9),
-    0 1px 3px rgba(0, 0, 0, 0.9);
+    0 0 2px rgba(0, 0, 0, 1),
+    0 0 8px rgba(0, 0, 0, 1),
+    0 1px 3px rgba(0, 0, 0, 1);
   white-space: nowrap;
 }
 .tch-capital {
@@ -1437,10 +1470,12 @@
   transform: translate(-50%, -50%);
   font-size: 12px;
   font-weight: 700;
-  color: #ffe9c8;
+  color: #fff3dc;
+  filter: brightness(1.2);
   text-shadow:
-    0 0 5px rgba(0, 0, 0, 0.9),
-    0 1px 2px rgba(0, 0, 0, 0.9);
+    0 0 3px rgba(0, 0, 0, 1),
+    0 0 9px rgba(0, 0, 0, 1),
+    0 1px 2px rgba(0, 0, 0, 1);
   white-space: nowrap;
 }
 .tch-capital i {
@@ -1468,9 +1503,40 @@
   gap: 4px;
   transform: translate(-50%, -50%);
   font-size: 11px;
-  color: #ffd27a;
-  text-shadow: 0 0 5px rgba(0, 0, 0, 0.9);
+  color: #ffe6a0;
+  filter: brightness(1.25);
+  text-shadow:
+    0 0 3px rgba(0, 0, 0, 1),
+    0 0 7px rgba(0, 0, 0, 0.95);
   white-space: nowrap;
+}
+/* 拥挤处把州府名挪到一侧，并用引导线连回治所 */
+.tch-division.is-shift-1 {
+  transform: translate(-100%, -160%);
+}
+.tch-division.is-shift-2 {
+  transform: translate(0, -160%);
+}
+.tch-division.is-shift-3 {
+  transform: translate(-100%, 40%);
+}
+.tch-division.is-shift-4 {
+  transform: translate(0, 40%);
+}
+.tch-division[class*="is-shift-"]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1px;
+  height: 14px;
+  background: rgba(255, 230, 160, 0.7);
+  transform-origin: top center;
+  pointer-events: none;
+}
+.tch-division.is-shift-1::after,
+.tch-division.is-shift-3::after {
+  left: 100%;
 }
 .tch-division i {
   width: 6px;
@@ -1642,6 +1708,22 @@
 .tch-arrow-tip.is-secondary {
   transform-origin: center;
   opacity: 0.85;
+}
+.tch-arrow-tip.is-shift-1 {
+  margin-left: -12px;
+  margin-top: -9px;
+}
+.tch-arrow-tip.is-shift-2 {
+  margin-left: 12px;
+  margin-top: -9px;
+}
+.tch-arrow-tip.is-shift-3 {
+  margin-left: -12px;
+  margin-top: 9px;
+}
+.tch-arrow-tip.is-shift-4 {
+  margin-left: 12px;
+  margin-top: 9px;
 }
 .tch-arrow-tip.is-side1 {
   border-bottom-color: #dedbd0;

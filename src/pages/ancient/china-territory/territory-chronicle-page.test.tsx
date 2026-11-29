@@ -221,8 +221,8 @@ describe("TerritoryChroniclePage", () => {
         });
       }
       const yearText = document.querySelector(".tch-year")?.textContent ?? "";
-      expect(yearText).toMatch(/^前\d+年\d+月$/);
-      expect(yearText).not.toBe("前2070年01月");
+      expect(yearText).toMatch(/^前\d+年[一二三四五六七八九十]+月$/);
+      expect(yearText).not.toBe("前2070年一月");
       fireEvent.click(screen.getByRole("button", { name: "暂停" }));
       expect(screen.getByRole("button", { name: "播放" })).toBeInTheDocument();
     } finally {
@@ -258,6 +258,9 @@ describe("TerritoryChroniclePage", () => {
     expect(select).toHaveTextContent("3");
     expect(select).toHaveTextContent("6");
     expect(select).toHaveTextContent("12");
+    expect(select).toHaveTextContent("24");
+    expect(select).toHaveTextContent("36");
+    expect(select).toHaveTextContent("48");
   });
 
   it("exposes the schematic-boundary caliber note and layer group semantics", async () => {
@@ -334,8 +337,8 @@ describe("TerritoryChroniclePage", () => {
     fireEvent.click(screen.getByRole("button", { name: /跳到秦（/ }));
     const detail = screen.getByRole("complementary", { name: "当朝详情" });
     const figures = within(detail).getByRole("group", { name: "人物志" });
-    expect(figures).toHaveTextContent("生：前259年01月");
-    expect(figures).toHaveTextContent("卒：前210年07月");
+    expect(figures).toHaveTextContent("生：前259年一月");
+    expect(figures).toHaveTextContent("卒：前210年七月");
     // 增补人物也进入人物志（王室 / 朝堂 / 意难平）
     expect(figures).toHaveTextContent("胡亥");
     expect(figures).toHaveTextContent("王翦");

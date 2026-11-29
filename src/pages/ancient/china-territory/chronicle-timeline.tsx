@@ -23,7 +23,7 @@ import { type ChroniclePeriod, ERA_COLORS, ERA_LABELS } from "./types";
  */
 
 /** 速度 = 每秒推进的月数：1 月 / 1 季(3 月) / 半年(6 月) / 一年(12 月)。 */
-export const PLAY_SPEEDS = [1, 3, 6, 12] as const;
+export const PLAY_SPEEDS = [1, 3, 6, 12, 24, 36, 48] as const;
 export type PlaySpeed = (typeof PLAY_SPEEDS)[number];
 
 interface HoverInfo {

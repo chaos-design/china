@@ -288,6 +288,10 @@ export function TerritoryChroniclePage() {
             <i className="tch-legend-old" />
             旧疆
           </span>
+          <span>
+            <i className="tch-legend-vassal" />
+            藩属
+          </span>
         </div>
       </header>
 

@@ -1,4 +1,5 @@
 import { PERIOD_CONTEXTS } from "./chronicle-context";
+import { CIVIL_PERIOD_FIGURES } from "./chronicle-figures-civil";
 import { EXTRA_PERIOD_FIGURES } from "./chronicle-figures-extra";
 import { MORE_PERIOD_FIGURES } from "./chronicle-figures-more";
 import { PERIOD_ANNALS, PERIOD_FIGURES } from "./chronicle-people";
@@ -54,6 +55,7 @@ export const CHRONICLE_PERIODS: readonly ChroniclePeriod[] = BASE_PERIODS.map((p
       PERIOD_FIGURES[period.id] ?? [],
       EXTRA_PERIOD_FIGURES[period.id] ?? [],
       MORE_PERIOD_FIGURES[period.id] ?? [],
+      CIVIL_PERIOD_FIGURES[period.id] ?? [],
     ]) {
       for (const figure of source) {
         if (names.has(figure.name)) continue;

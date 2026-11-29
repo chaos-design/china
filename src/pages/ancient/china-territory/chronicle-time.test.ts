@@ -38,9 +38,9 @@ describe("chronicle time model", () => {
   it("formats years without a year zero", () => {
     expect(formatYear(-2070)).toBe("前2070");
     expect(formatYear(1840)).toBe("1840");
-    expect(formatYearMonth({ year: -221, month: 3 })).toBe("前221年03月");
-    expect(formatYearMonth({ year: 1840, month: 12 })).toBe("1840年12月");
-    expect(formatBirthDeath(-259, 5)).toBe("前259年05月");
+    expect(formatYearMonth({ year: -221, month: 3 })).toBe("前221年三月");
+    expect(formatYearMonth({ year: 1840, month: 12 })).toBe("1840年十二月");
+    expect(formatBirthDeath(-259, 5)).toBe("前259年五月");
     expect(formatBirthDeath(181)).toBe("181年（月无考）");
     expect(formatBirthDeath(undefined, 3)).toBe("生卒年无考");
   });
@@ -101,7 +101,9 @@ describe("chronicle time model", () => {
     }
     expect(events.some((event) => event.kind === "control")).toBe(true);
     expect(events.some((event) => event.kind === "city")).toBe(true);
-    expect(events.find((event) => event.kind === "control")?.detail).toMatch(/年\d+月/);
+    expect(events.find((event) => event.kind === "control")?.detail).toMatch(
+      /年[一二三四五六七八九十]+月/,
+    );
   });
 
   it("returns only wars and annals already started by the current month", () => {

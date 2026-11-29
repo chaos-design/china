@@ -36,17 +36,32 @@ export function formatYear(year: number): string {
   return year < 0 ? `前${-year}` : `${year}`;
 }
 
-/** 年月显示（前2070年01月 / 1840年12月）：月份固定两位，播放读数不抖。 */
+/** 中文月份（不用 01/02 这类数字，读图一眼就懂）。 */
+export const MONTH_CN = [
+  "一月",
+  "二月",
+  "三月",
+  "四月",
+  "五月",
+  "六月",
+  "七月",
+  "八月",
+  "九月",
+  "十月",
+  "十一月",
+  "十二月",
+] as const;
+
+/** 年月显示（前2070年一月 / 1840年十二月）。 */
 export function formatYearMonth(date: ChronicleDate): string {
-  const month = String(date.month).padStart(2, "0");
-  return `${formatYear(date.year)}年${month}月`;
+  return `${formatYear(date.year)}年${MONTH_CN[date.month - 1] ?? "一月"}`;
 }
 
-/** 人物生卒显示：有月份写「前259年05月」，无考写「前259年（月无考）」。 */
+/** 人物生卒显示：有月份写「前259年一月」，无考写「前259年（月无考）」。 */
 export function formatBirthDeath(year: number | undefined, month?: number): string {
   if (year == null) return "生卒年无考";
   return month != null
-    ? `${formatYear(year)}年${String(month).padStart(2, "0")}月`
+    ? `${formatYear(year)}年${MONTH_CN[month - 1] ?? "一月"}`
     : `${formatYear(year)}年（月无考）`;
 }
 
