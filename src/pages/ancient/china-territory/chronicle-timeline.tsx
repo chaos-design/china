@@ -67,6 +67,37 @@ export function ChronicleTimeline({
   onSpeedChange,
 }: ChronicleTimelineProps) {
   const [hover, setHover] = useState<HoverInfo | null>(null);
+  // 同一时间段的事件会挤在一起：保留优先级最高的一个圆点，其余计入提示，
+  // 避免命中区互相覆盖、点不到（用户要求「需要区分」）。
+  const { visibleEvents, tickCounts } = useMemo(() => {
+    const priority: Record<ChronicleEvent["kind"], number> = {
+      period: 0,
+      war: 1,
+      control: 2,
+      city: 3,
+      zone: 4,
+    };
+    const kept: ChronicleEvent[] = [];
+    const counts = new WeakMap<ChronicleEvent, number>();
+    for (const event of events) {
+      const at = monthRatio(event.month, minMonth, maxMonth);
+      const conflict = kept.find(
+        (item) => Math.abs(monthRatio(item.month, minMonth, maxMonth) - at) < 0.006,
+      );
+      if (!conflict) {
+        kept.push(event);
+        continue;
+      }
+      counts.set(conflict, (counts.get(conflict) ?? 0) + 1);
+      if (priority[event.kind] < priority[conflict.kind]) {
+        const index = kept.indexOf(conflict);
+        kept[index] = event;
+        counts.set(event, (counts.get(conflict) ?? 0) + (counts.get(event) ?? 0));
+        counts.delete(conflict);
+      }
+    }
+    return { visibleEvents: kept, tickCounts: counts };
+  }, [events, minMonth, maxMonth]);
   const eraBands = useMemo(() => buildEraBands(periods), [periods]);
   const periodBands = useMemo(() => buildPeriodBands(periods), [periods]);
   const periodIndex = getPeriodIndexForMonth(periods, month);
@@ -229,15 +260,17 @@ export function ChronicleTimeline({
         />
 
         <div className="tch-ticks">
-          {events.map((event, index) => {
+          {visibleEvents.map((event, index) => {
             const at = monthRatio(event.month, minMonth, maxMonth);
+            const hidden = tickCounts.get(event) ?? 0;
+            const extra = hidden > 0 ? ` · 附近另有 ${hidden} 起事件` : "";
             return (
               <button
                 key={`${event.kind}-${event.month}-${index}`}
                 type="button"
                 tabIndex={-1}
-                aria-label={`${event.label} · ${event.detail}`}
-                title={`${event.detail}（点击跳转）`}
+                aria-label={`${event.label} · ${event.detail}${extra}`}
+                title={`${event.detail}${extra}（点击跳转）`}
                 className={cn(
                   "tch-tick",
                   `is-${event.kind}`,
@@ -245,8 +278,12 @@ export function ChronicleTimeline({
                 )}
                 style={{ left: `${at * 100}%` }}
                 onClick={() => onSeek(event.month)}
-                onMouseEnter={() => showHover({ label: event.label, detail: event.detail }, at)}
-                onFocus={() => showHover({ label: event.label, detail: event.detail }, at)}
+                onMouseEnter={() =>
+                  showHover({ label: event.label, detail: `${event.detail}${extra}` }, at)
+                }
+                onFocus={() =>
+                  showHover({ label: event.label, detail: `${event.detail}${extra}` }, at)
+                }
                 onBlur={() => setHover(null)}
               ></button>
             );

@@ -15,7 +15,7 @@ import {
 } from "./territory-overlays";
 import type { ChroniclePeriod, WarEvent } from "./types";
 
-/** 箭头双色：甲方用淡墨色、乙方用水青色，红蓝仍用于战场与徽标。 */
+/** 箭头双色：进攻方用淡墨色、防守方用水青色，红蓝仍用于战场与徽标。 */
 const SIDE_COLORS: Record<1 | 2, string> = { 1: "#dedbd0", 2: "#5fc6d8" };
 
 /**
@@ -70,6 +70,8 @@ export interface TerritoryScene {
   setLayerVisible(key: TerritoryLayerKey, visible: boolean): void;
   setModernLabels(visible: boolean): void;
   flyToWar(war: WarEvent): void;
+  /** 自动播放中把当前战役的战场与部署大致框进取景。 */
+  fitWarArea(war: WarEvent): void;
   resetView(): void;
   destroy(): void;
 }
@@ -77,10 +79,10 @@ export interface TerritoryScene {
 const MAP_VIEW = { center: [35.5, 105] as [number, number], zoom: 4.4 };
 const ESRI_ATTRIBUTION = "© Esri, Maxar, Earthstar Geographics";
 const AMAP_ATTRIBUTION = "© AutoNavi (高德地图)";
-/** 左侧编年目录占位（展开时 216px + 间距），避免疆域被菜单压住。 */
-const FIT_PADDING_TOP_LEFT: [number, number] = [236, 28];
-/** 底部控制条占位。 */
-const FIT_PADDING_BOTTOM_RIGHT: [number, number] = [28, 92];
+/** 编年目录已移至左下，左上只需留出控制读数。 */
+const FIT_PADDING_TOP_LEFT: [number, number] = [24, 24];
+/** 右侧战役小窗 + 右下局部放大 + 底部时间轴占位，避免地图文案被面板盖住。 */
+const FIT_PADDING_BOTTOM_RIGHT: [number, number] = [320, 210];
 const FIT_MAX_ZOOM = 6.5;
 
 function escapeHtml(text: string): string {
@@ -175,11 +177,13 @@ function defensePointIcon(name: string, kind: string): L.DivIcon {
   });
 }
 
-/** 战场用双刀交叉图标（矢量、16px），不再用大字 emoji 遮挡地图内容。 */
-function battleIcon(side: 1 | 2): L.DivIcon {
+/** 战场用双刀交叉图标（矢量、16px）；小地图内额外加脉冲环表达战斗态势。 */
+function battleIcon(side: 1 | 2, pulse = false): L.DivIcon {
   return L.divIcon({
     className: "tch-label-anchor",
-    html: `<span class="tch-battle is-side${side}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3.5l3.2 3.2 9.1 9.1 2.1 2.1-1.6 1.6-2.1-2.1-9.1-9.1L4 16.6V3.5zm16 0v13.1l-2.6-2.6-9.1-9.1L5.8 6.3l9.1 9.1L17.7 18l1.6-1.6-2.1-2.1-9.1-9.1L20 3.5z" fill="currentColor"/></svg></span>`,
+    html: `<span class="tch-battle is-side${side}${pulse ? " is-pulsing" : ""}">${
+      pulse ? '<b class="tch-battle-ring"></b>' : ""
+    }<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3.5l3.2 3.2 9.1 9.1 2.1 2.1-1.6 1.6-2.1-2.1-9.1-9.1L4 16.6V3.5zm16 0v13.1l-2.6-2.6-9.1-9.1L5.8 6.3l9.1 9.1L17.7 18l1.6-1.6-2.1-2.1-9.1-9.1L20 3.5z" fill="currentColor"/></svg></span>`,
   });
 }
 
@@ -286,15 +290,15 @@ export function createTerritoryScene(
     hasWarContent = true;
     const spec = buildWarSpec(activeWar, {
       pxPerDegree: pxPerDegree(map),
-      primaryWidthPx: 5,
-      secondaryWidthPx: 3,
+      primaryWidthPx: 4,
+      secondaryWidthPx: 2.5,
     });
     // 军事推进：细虚线只示方向沿完整路线流动，短箭头在中段指向、
-    // 不落到具体城池；红=甲方、蓝=乙方，尖端带呼吸动画便于辨认。
+    // 不落到具体城池；淡墨=进攻、水青=防守，尖端带呼吸动画便于辨认。
     for (const arrow of spec.arrows) {
       const color = SIDE_COLORS[arrow.side];
       const primary = arrow.priority === 1;
-      const sideLabel = arrow.side === 1 ? `甲方 ${spec.sideA}` : `乙方 ${spec.sideB}`;
+      const sideLabel = arrow.side === 1 ? `进攻 ${spec.sideA}` : `防守 ${spec.sideB}`;
       const detailMeta = `${sideLabel} · ${primary ? "主攻" : "次要"}${
         arrow.kind === "retreat" ? "撤退" : "方向"
       }`;
@@ -681,6 +685,15 @@ export function createTerritoryScene(
         duration: 0.8,
       });
     },
+    fitWarArea(war) {
+      const spec = buildWarSpec(war, { pxPerDegree: pxPerDegree(map) });
+      map.flyToBounds(spec.bounds, {
+        paddingTopLeft: FIT_PADDING_TOP_LEFT,
+        paddingBottomRight: FIT_PADDING_BOTTOM_RIGHT,
+        maxZoom: 6.5,
+        duration: 0.8,
+      });
+    },
     resetView() {
       if (currentPeriod) {
         map.flyToBounds(getPeriodBounds(currentPeriod, currentMonth), {
@@ -770,7 +783,7 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
       }).addTo(group);
     }
     for (const battle of spec.battles) {
-      L.marker(battle.latlng, { icon: battleIcon(battle.side) }).addTo(group);
+      L.marker(battle.latlng, { icon: battleIcon(battle.side, true) }).addTo(group);
     }
     const bounds: L.LatLngBoundsExpression =
       spec.bounds[0][0] === spec.bounds[1][0] && spec.bounds[0][1] === spec.bounds[1][1]

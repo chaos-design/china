@@ -51,6 +51,8 @@ interface ChronicleMapPanelProps {
   /** 用户显式点选的战争（非年度自动上线）——只对它做 flyTo 聚焦。 */
   selectedWar: WarEvent | null;
   layers: LayerVisibility;
+  /** 自动播放时把新上线的战役战场框进取景（手动选战不打断）。 */
+  playing: boolean;
   onWarElementClick: (warId: string) => void;
   onPolityHover: (info: PolityHoverInfo | null) => void;
   onWarOpHover: (info: WarOpHoverInfo | null) => void;
@@ -64,6 +66,7 @@ export function ChronicleMapPanel({
   pastWars,
   selectedWar,
   layers,
+  playing,
   onWarElementClick,
   onPolityHover,
   onWarOpHover,
@@ -73,6 +76,7 @@ export function ChronicleMapPanel({
   // 场景实例入 state：同步 effect 依赖 scene，创建完成即触发首次 setPeriod。
   const [scene, setScene] = useState<TerritoryScene | null>(null);
   const [inset, setInset] = useState<BattleInsetScene | null>(null);
+  const [phaseIndex, setPhaseIndex] = useState(0);
   // 记录「用户收起小窗」对应的战役；换战役后自动重新展开，无需额外 effect。
   const [closedBriefingFor, setClosedBriefingFor] = useState<string | null>(null);
   const clickRef = useRef(onWarElementClick);
@@ -113,6 +117,18 @@ export function ChronicleMapPanel({
     inset?.setWar(activeWar);
   }, [inset, activeWar]);
 
+  // 小窗里的战役阶段轮播：让「战斗态势」在播放中可见，而不是静态箭头。
+  useEffect(() => {
+    const phaseCount = activeWar?.phases?.length ?? 0;
+    if (phaseCount === 0) return;
+    setPhaseIndex(0);
+    const timer = window.setInterval(
+      () => setPhaseIndex((current) => (current + 1) % phaseCount),
+      2600,
+    );
+    return () => window.clearInterval(timer);
+  }, [activeWar?.phases]);
+
   // 控制图签名：月份推进但归属没变时不重建覆盖层（避免播放时每帧重绘）。
   const signature = useMemo(() => controlSignature(resolved), [resolved]);
   const firstPeriodRef = useRef(true);
@@ -140,6 +156,15 @@ export function ChronicleMapPanel({
     lastWarSignatureRef.current = warSignature;
     scene.setWarState(activeWar, pastWars, month);
   }, [scene, activeWar, pastWars, month, warSignature]);
+
+  // 自动播放时战役上线：把战场与部署大致框选进可见区域，避免只留下小箭头。
+  const lastAutoFitRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!scene || !playing || !activeWar) return;
+    if (lastAutoFitRef.current === activeWar.id) return;
+    lastAutoFitRef.current = activeWar.id;
+    if (!prefersReducedMotion()) scene.fitWarArea(activeWar);
+  }, [scene, activeWar, playing]);
 
   // 显式选中的战争才飞行聚焦（年度自动上线不打断浏览视角）。
   const lastFlownRef = useRef<string | null>(null);
@@ -193,14 +218,21 @@ export function ChronicleMapPanel({
           <strong>{activeWar ? `⚔ ${activeWar.name}` : "战场放大"}</strong>
           <span>{activeWar?.year ?? "暂无战役"}</span>
         </header>
+        {activeWar?.phases?.length ? (
+          <div className="tch-inset-phase" aria-live="off">
+            <i aria-hidden="true" />
+            态势：{activeWar.phases[phaseIndex % activeWar.phases.length].year} ·{" "}
+            {activeWar.phases[phaseIndex % activeWar.phases.length].text}
+          </div>
+        ) : null}
         <div ref={insetRef} className="tch-battle-inset-map" />
         <footer>
           {activeWar ? (
             <>
               <i className="is-side1" />
-              甲方 {activeWar.sideA}
+              进攻 {activeWar.sideA}
               <i className="is-side2" />
-              乙方 {activeWar.sideB}
+              防守 {activeWar.sideB}
             </>
           ) : (
             "推进时间轴至战役年份即自动放大"

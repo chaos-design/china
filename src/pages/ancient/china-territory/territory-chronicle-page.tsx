@@ -15,6 +15,7 @@ import {
   pastWarsAtOrBeforeMonth,
   periodEndMonth,
   periodStartMonth,
+  toMonthIndex,
   warStartMonth,
 } from "./chronicle-time";
 import { ChronicleTimeline, type PlaySpeed } from "./chronicle-timeline";
@@ -24,6 +25,28 @@ import "./territory-chronicle.css";
 
 /** 播放定时器步长（毫秒）；1× 下每步推进 3 个月 = 1 年/秒。 */
 const PLAY_TICK_MS = 250;
+
+/**
+ * 链接参数：?month=<月序号>（优先）或 ?year=<年>&m=<月>。
+ * 读进来做初始月份，播放/拖动时用 replaceState 同步回 URL，便于分享某一时刻。
+ */
+function readInitialMonth(min: number, max: number): number {
+  if (typeof window === "undefined") return min;
+  const params = new URLSearchParams(window.location.search);
+  const clamp = (value: number) => Math.max(min, Math.min(max, Math.round(value)));
+  const monthParam = params.get("month");
+  if (monthParam != null && monthParam !== "") {
+    const value = Number(monthParam);
+    if (Number.isFinite(value)) return clamp(value);
+  }
+  const yearParam = params.get("year");
+  if (yearParam != null && yearParam !== "") {
+    const year = Number(yearParam);
+    const m = Number(params.get("m") ?? "1");
+    if (Number.isFinite(year) && Number.isFinite(m)) return clamp(toMonthIndex(year, m));
+  }
+  return min;
+}
 
 /**
  * 历代疆域编年 · 卫星战争沙盘：左上悬浮编年目录、全幅卫星地图、右侧当朝
@@ -38,7 +61,7 @@ export function TerritoryChroniclePage() {
     [],
   );
   const events = useMemo(() => buildChronicleEvents(CHRONICLE_PERIODS), []);
-  const [month, setMonth] = useState(minMonth);
+  const [month, setMonth] = useState(() => readInitialMonth(minMonth, maxMonth));
   const [selectedWarId, setSelectedWarId] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState<PlaySpeed>(12);
@@ -75,6 +98,15 @@ export function TerritoryChroniclePage() {
     (value: number) => Math.max(minMonth, Math.min(maxMonth, value)),
     [minMonth, maxMonth],
   );
+
+  // 当前月份写回 URL，分享链接即可定位到同一编年时刻。
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("month") === String(month)) return;
+    url.searchParams.set("month", String(month));
+    window.history.replaceState(window.history.state, "", url);
+  }, [month]);
 
   // 标签标题跟随当前年月读数。
   useEffect(() => {
@@ -237,13 +269,13 @@ export function TerritoryChroniclePage() {
           <span>
             <i className="tch-legend-star">★</i>都城
           </span>
-          <span title="淡墨 = 甲方（sideA）">
+          <span title="淡墨 = 进攻方（sideA）">
             <i className="tch-legend-arrow is-side1" />
-            甲方
+            进攻
           </span>
-          <span title="水青 = 乙方（sideB）">
+          <span title="水青 = 防守方（sideB）">
             <i className="tch-legend-arrow is-side2" />
-            乙方
+            防守
           </span>
           <span>
             <i className="tch-legend-cross">⚔</i>战场
@@ -269,6 +301,7 @@ export function TerritoryChroniclePage() {
           pastWars={pastWars}
           selectedWar={selectedWar}
           layers={layers}
+          playing={playing}
           onWarElementClick={(warId) => selectWar(warId)}
           onPolityHover={(info) => setHover(info ? { kind: "polity", info } : null)}
           onWarOpHover={(info) => setHover(info ? { kind: "war", info } : null)}

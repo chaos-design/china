@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
   setLayerVisible: vi.fn(),
   setModernLabels: vi.fn(),
   flyToWar: vi.fn(),
+  fitWarArea: vi.fn(),
   resetView: vi.fn(),
   destroy: vi.fn(),
 }));
@@ -38,6 +39,7 @@ function makeSceneStub() {
     setLayerVisible: mocks.setLayerVisible,
     setModernLabels: mocks.setModernLabels,
     flyToWar: mocks.flyToWar,
+    fitWarArea: mocks.fitWarArea,
     resetView: mocks.resetView,
     destroy: mocks.destroy,
   };
@@ -56,6 +58,7 @@ const lastMonth = toMonthIndex(CHRONICLE_PERIODS[CHRONICLE_PERIODS.length - 1].e
 
 beforeEach(() => {
   vi.clearAllMocks();
+  window.history.replaceState({}, "", "/");
   // 目录默认收起；多数交互测试显式恢复展开状态
   window.localStorage.setItem("territory-chronicle-menu-open", "1");
   mocks.create.mockImplementation(() => makeSceneStub());
@@ -67,6 +70,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  window.history.replaceState({}, "", "/");
 });
 
 describe("TerritoryChroniclePage", () => {
@@ -226,6 +230,23 @@ describe("TerritoryChroniclePage", () => {
     }
   });
 
+  it("frames the battle area when a campaign appears during playback", async () => {
+    vi.useFakeTimers();
+    window.history.replaceState({}, "", `/?month=${toMonthIndex(-260, 1)}`);
+    try {
+      renderPage();
+      await vi.waitFor(() => expect(mocks.setPeriod).toHaveBeenCalled());
+      fireEvent.click(screen.getByRole("button", { name: "播放" }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(250);
+      });
+      expect(mocks.fitWarArea).toHaveBeenCalledWith(expect.objectContaining({ id: "changping" }));
+    } finally {
+      vi.useRealTimers();
+      window.history.replaceState({}, "", "/");
+    }
+  });
+
   it("speed select changes playback rate value", async () => {
     renderPage();
     await waitFor(() => expect(mocks.create).toHaveBeenCalled());
@@ -313,12 +334,26 @@ describe("TerritoryChroniclePage", () => {
     fireEvent.click(screen.getByRole("button", { name: /跳到秦（/ }));
     const detail = screen.getByRole("complementary", { name: "当朝详情" });
     const figures = within(detail).getByRole("group", { name: "人物志" });
-    fireEvent.click(figures.querySelector("summary")!);
     expect(figures).toHaveTextContent("生：前259年01月");
     expect(figures).toHaveTextContent("卒：前210年07月");
     // 增补人物也进入人物志（王室 / 朝堂 / 意难平）
     expect(figures).toHaveTextContent("胡亥");
     expect(figures).toHaveTextContent("王翦");
+  });
+
+  it("restores the timeline month from the link and writes it back", async () => {
+    const target = toMonthIndex(-356, 1);
+    window.history.replaceState({}, "", `/?month=${target}`);
+    try {
+      renderPage();
+      await waitFor(() => expect(mocks.setPeriod).toHaveBeenCalled());
+      const slider = screen.getByRole("slider", { name: /推进时间轴/ });
+      expect(Number((slider as HTMLInputElement).value)).toBe(target);
+      fireEvent.change(slider, { target: { value: String(target + 5) } });
+      expect(new URLSearchParams(window.location.search).get("month")).toBe(String(target + 5));
+    } finally {
+      window.history.replaceState({}, "", "/");
+    }
   });
 
   it("keeps the chronicle menu collapsed by default", async () => {
@@ -345,20 +380,20 @@ describe("TerritoryChroniclePage", () => {
     expect(era).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("shows the pinned dynasty header, live annals and folded figures in the detail pane", async () => {
+  it("shows the pinned dynasty header, live annals and all expanded detail blocks", async () => {
     renderPage();
     await waitFor(() => expect(mocks.setPeriod).toHaveBeenCalled());
     const header = screen.getByRole("complementary", { name: "当朝详情" }).querySelector("header");
     expect(header).not.toBeNull();
     expect(header).toHaveClass("tch-detail-head");
     expect(screen.getByRole("region", { name: "编年速报" })).toBeInTheDocument();
-    // 人物志默认折叠（在 details 内、展开前不可见）
+    // 右侧 details 全部默认展开，重点无需二次点击
+    const groups = screen.getAllByRole("group");
+    expect(groups.length).toBeGreaterThan(3);
+    for (const group of groups) {
+      if (group instanceof HTMLDetailsElement) expect(group).toHaveAttribute("open");
+    }
     const figures = screen.getByRole("group", { name: "人物志" });
-    expect(figures).not.toHaveAttribute("open");
-    const summary = figures.querySelector("summary");
-    expect(summary?.textContent).toContain("人物志");
-    // 生僻字补拼音（关龙逄 → 逄(páng)）
-    fireEvent.click(summary!);
     expect(figures).toHaveTextContent("逄(páng)");
   });
 });

@@ -1092,8 +1092,8 @@
 }
 .tch-speed select {
   height: 26px;
-  min-width: 68px;
-  padding: 0 2px;
+  min-width: 44px;
+  padding: 0 1px;
   font-size: 10px;
   color: #c9d1d9;
   background: #21262d;
@@ -1396,8 +1396,10 @@
   max-width: 260px;
   padding: 6px 10px;
 }
-.tch-root .leaflet-tooltip.tch-tip::before {
-  border-top-color: #3d4a5c;
+/* 气泡不显示指向箭头，避免小窗里遮挡地名与战场 */
+.tch-root .leaflet-tooltip.tch-tip::before,
+.tch-root .leaflet-tooltip.tch-tip::after {
+  display: none;
 }
 .tch-tip-name {
   color: var(--tch-accent-2);
@@ -1557,6 +1559,34 @@
   color: #fff;
   pointer-events: none;
 }
+.tch-battle.is-pulsing .tch-battle-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  animation: tch-battle-wave 1.6s ease-out infinite;
+  pointer-events: none;
+}
+.tch-battle.is-pulsing.is-side1 .tch-battle-ring {
+  color: #dedbd0;
+}
+.tch-battle.is-pulsing.is-side2 .tch-battle-ring {
+  color: #5fc6d8;
+}
+@keyframes tch-battle-wave {
+  0% {
+    opacity: 0.9;
+    transform: translate(-50%, -50%) scale(0.6);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(2.6);
+  }
+}
 .tch-battle.is-side1 {
   background: #e0533f;
 }
@@ -1690,10 +1720,34 @@
 .tch-battle-inset > footer i.is-side2 {
   background: #5fc6d8;
 }
+.tch-inset-phase {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  font-size: 9.5px;
+  line-height: 1.4;
+  color: #c9a05a;
+  background: rgba(255, 92, 71, 0.08);
+  border-top: 1px solid var(--tch-border);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tch-inset-phase i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--tch-accent);
+  box-shadow: 0 0 5px var(--tch-accent);
+  animation: tch-pulse 1.2s ease-in-out infinite;
+  flex-shrink: 0;
+}
 .tch-battle-inset-map {
-  flex: 1 1 140px;
-  height: 140px;
-  min-height: 140px;
+  flex: 1 1 120px;
+  height: 120px;
+  min-height: 120px;
   background: #0a0a0a;
 }
 /* 小地图不套主图压暗滤镜，保证放大后卫星影像清楚 */

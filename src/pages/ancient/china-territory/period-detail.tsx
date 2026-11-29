@@ -174,7 +174,7 @@ export function PeriodDetail({
             <p className="tch-court-empty">此月无明确在位君主记载。</p>
           )}
           {period.context?.monarchs && period.context.monarchs.length > 0 ? (
-            <details className="tch-fold tch-court-fold">
+            <details open className="tch-fold tch-court-fold">
               <summary>
                 本期君王谱 <em>{period.context.monarchs.length}</em>
               </summary>
@@ -254,7 +254,7 @@ export function PeriodDetail({
             <p className="tch-court-empty">当前月份没有正在处置的暴乱记录。</p>
           )}
           {period.context?.uprisings && period.context.uprisings.length > uprisings.length ? (
-            <details className="tch-fold tch-court-fold">
+            <details open className="tch-fold tch-court-fold">
               <summary>
                 本期全部暴乱 <em>{period.context.uprisings.length}</em>
               </summary>
@@ -304,7 +304,7 @@ export function PeriodDetail({
             <p className="tch-court-empty">本期在此前月份尚无已记载的重大发明。</p>
           )}
           {period.context?.inventions && period.context.inventions.length > 3 ? (
-            <details className="tch-fold tch-court-fold">
+            <details open className="tch-fold tch-court-fold">
               <summary>
                 本期全部发明 <em>{period.context.inventions.length}</em>
               </summary>
@@ -404,7 +404,7 @@ export function PeriodDetail({
           </p>
         </section>
 
-        <details className="tch-fold" aria-label="都城">
+        <details open className="tch-fold" aria-label="都城">
           <summary>
             都城 <em>{resolved.cities.filter((city) => city.kind === "capital").length}</em>
           </summary>
@@ -430,7 +430,7 @@ export function PeriodDetail({
         </details>
 
         {period.coreRegions.length > 0 ? (
-          <details className="tch-fold" aria-label="核心地区">
+          <details open className="tch-fold" aria-label="核心地区">
             <summary>
               核心地区 <em>{period.coreRegions.length}</em>
             </summary>
@@ -446,7 +446,7 @@ export function PeriodDetail({
           </details>
         ) : null}
 
-        <details className="tch-fold" aria-label="行政区划">
+        <details open className="tch-fold" aria-label="行政区划">
           <summary>
             行政区划（采样） <em>{period.divisions.length}</em>
           </summary>
@@ -471,7 +471,7 @@ export function PeriodDetail({
         </details>
 
         {period.defenses.length > 0 ? (
-          <details className="tch-fold" aria-label="边防">
+          <details open className="tch-fold" aria-label="边防">
             <summary>
               边防与工程 <em>{period.defenses.length}</em>
             </summary>
@@ -536,7 +536,7 @@ export function PeriodDetail({
         </section>
 
         {figures.length > 0 ? (
-          <details className="tch-fold tch-figures" aria-label="人物志">
+          <details open className="tch-fold tch-figures" aria-label="人物志">
             <summary>
               人物志 <em>{figures.length}</em>
             </summary>
@@ -585,7 +585,7 @@ export function PeriodDetail({
           </details>
         ) : null}
 
-        <details className="tch-fold" aria-label="资料出处">
+        <details open className="tch-fold" aria-label="资料出处">
           <summary>资料出处</summary>
           <ul className="tch-source-list">
             {period.sources.map((source) => (
@@ -636,7 +636,7 @@ function HoverCard({ hover }: { hover: ChronicleHover }) {
       <h3>
         {info.name}
         <span className="tch-hover-kind">
-          {kindLabel} · {info.side === 1 ? "甲方" : "乙方"}
+          {kindLabel} · {info.side === 1 ? "进攻" : "防守"}
         </span>
       </h3>
       <p>{info.note ?? "该要素属于当前战役的部署图；点击地图或右栏战役条目可聚焦战场。"}</p>
