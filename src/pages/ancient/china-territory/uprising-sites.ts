@@ -26,5 +26,6 @@ export const UPRISING_SITES: Record<string, Record<string, LngLat>> = {
     白莲教起义: [110.0, 32.0],
     太平天国: [118.8, 32.06],
     义和团运动: [116.4, 39.9],
+    辛亥革命: [114.3, 30.6],
   },
 };

@@ -101,4 +101,16 @@ export const WAR_STATS: Record<string, WarStat> = {
   },
   yakesa: { scale: "清军约数千，沙俄守军数百", losses: "俄军撤离雅克萨，双方伤亡有限" },
   "ping-zhungaer": { scale: "清军数万，准部数万", losses: "准噶尔汗国瓦解，大小和卓败亡" },
+  "opium-war": {
+    scale: "英军舰船四十余艘、陆军约万余；清军沿海数万",
+    losses: "清军战死千余，割香港岛、赔银二千一百万两",
+  },
+  "jiawu-war": {
+    scale: "清军陆海军数万，日军约十余万",
+    losses: "北洋水师覆没，割台湾澎湖、赔银二亿两",
+  },
+  xinhai: {
+    scale: "武昌新军数千起事，各省独立；北洋军数万",
+    losses: "战事有限，清廷统治瓦解，宣统退位",
+  },
 };

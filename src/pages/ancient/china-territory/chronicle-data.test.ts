@@ -106,9 +106,10 @@ describe("chronicle data invariants", () => {
     for (let i = 1; i < starts.length; i += 1) {
       expect(starts[i]).toBeGreaterThan(starts[i - 1]);
     }
-    // 起点为夏（约前2070），终点为清（至1840）
+    // 起点为夏（约 BC 2070），终点为清（至 1912 宣统退位）
     expect(CHRONICLE_PERIODS[0].id).toBe("xia");
     expect(CHRONICLE_PERIODS[19].id).toBe("qing");
+    expect(CHRONICLE_PERIODS[19].endYear).toBe(1912);
   });
 
   it("period ids are unique and era grouping is consistent", () => {

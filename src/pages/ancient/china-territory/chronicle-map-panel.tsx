@@ -347,7 +347,15 @@ function WarBriefing({
           onClick={onClose}
           aria-label="收起战役推进"
         >
-          ×
+          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+            <path
+              d="M3.5 3.5l9 9M12.5 3.5l-9 9"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              fill="none"
+            />
+          </svg>
         </button>
       </header>
       <p className="tch-briefing-sides">

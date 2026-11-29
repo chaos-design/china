@@ -296,6 +296,10 @@ export function createTerritoryScene(
   ).addTo(map);
 
   // 旧疆残影层：扩张 / 收缩 / 割让 / 改朝换代时淡出，与新区缓慢交接。
+  // 图层顺序：疆域(overlayPane) → 行政辖区 → 军事部署 → 都城/标记。
+  map.createPane("tchDivisionPane");
+  const divisionPane = map.getPane("tchDivisionPane");
+  if (divisionPane) divisionPane.style.zIndex = "430";
   const ghostGroup = L.layerGroup().addTo(map);
   let previousRings: Array<{
     ring: Array<[number, number]>;
@@ -748,6 +752,7 @@ export function createTerritoryScene(
     // 州府大致辖区（示意环），先画在点位下方，随区划图层统一显隐。
     for (const region of buildDivisionRegions(period)) {
       L.polygon(region.ring, {
+        pane: "tchDivisionPane",
         color: "#ffd27a",
         weight: 1,
         opacity: 0.4,
@@ -785,6 +790,7 @@ export function createTerritoryScene(
       const shift = crowded ? (index % 4) + 1 : 0;
       const marker = L.marker(division.latlng, {
         icon: divisionIcon(division.name, division.kind, shift),
+        pane: "tchDivisionPane",
       });
       marker.bindTooltip(
         tooltipHtml(

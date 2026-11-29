@@ -1556,6 +1556,15 @@ export const PERIOD_CONTEXTS: Record<string, ChronicleContext> = {
         outcome: "清廷权威崩溃，新政与革命并行。",
         source: "《清史稿·德宗纪》",
       },
+      {
+        name: "辛亥革命",
+        startYear: 1911,
+        endYear: 1912,
+        brief: "武昌新军起义，各省宣布独立，南北议和。",
+        suppression: "北洋军攻汉口汉阳，后南北议和，清帝退位。",
+        outcome: "清朝灭亡，中华民国建立，封建帝制终结。",
+        source: "《清史稿·宣统纪》",
+      },
     ],
     inventions: [
       {
@@ -1585,6 +1594,13 @@ export const PERIOD_CONTEXTS: Record<string, ChronicleContext> = {
         brief: "洋务派修唐胥铁路、设电报局。",
         impact: "近代交通通信体系起步。",
         source: "《清史稿·交通志》",
+      },
+      {
+        name: "共和政体与《临时约法》",
+        year: 1912,
+        brief: "中华民国成立，颁布临时约法，确立三权分立。",
+        impact: "亚洲第一个共和国，帝制从此不再具有合法性。",
+        source: "《中华民国临时约法》",
       },
     ],
     sources: ["《清史稿》", "《清实录》", "《中国近代史》"],

@@ -149,6 +149,14 @@ export const PERIOD_ANNALS: Record<string, readonly ChronicleAnnal[]> = {
     { year: 1757, kind: "territory", text: "平定准噶尔与大小和卓，新疆底定。" },
     { year: 1793, kind: "politics", text: "马戛尔尼使团来华，礼仪之争。" },
     { year: 1840, kind: "war", text: "鸦片战争爆发。" },
+    { year: 1842, kind: "politics", text: "《南京条约》签订，割香港岛、开五口。" },
+    { year: 1851, kind: "war", text: "洪秀全金田起义，太平天国建立。" },
+    { year: 1861, kind: "politics", text: "安庆内军械所设，洋务运动起步。" },
+    { year: 1894, kind: "war", text: "甲午战争爆发，北洋水师败于黄海。" },
+    { year: 1898, kind: "politics", text: "戊戌变法百日而败，六君子遇害。" },
+    { year: 1900, kind: "war", text: "八国联军入京，义和团运动失败。" },
+    { year: 1911, kind: "war", text: "武昌起义，各省相继独立。" },
+    { year: 1912, month: 2, kind: "politics", text: "宣统帝退位，清朝灭亡，封建帝制终结。" },
   ],
 };
 
