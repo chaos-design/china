@@ -214,7 +214,7 @@ export function ChronicleMenu({ periodIndex, onSelect }: ChronicleMenuProps) {
                                 {capital ? `都：${capital}` : "都城无考"} · {period.polities.length}{" "}
                                 政权 · {period.wars.length} 战
                               </p>
-                              <h4>参考文献 · 可点击跳转</h4>
+                              <h4>参考文献 · 直达原文</h4>
                               <ul>
                                 {referencesFor(period.id).map((ref) => (
                                   <li key={ref.title}>

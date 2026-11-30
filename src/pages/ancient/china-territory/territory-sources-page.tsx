@@ -44,9 +44,8 @@ export function TerritorySourcesPage() {
           </section>
         ))}
         <p className="tch-sources-note">
-          共 {CHRONICLE_PERIODS.length} 期。每条均含
-          Wikipedia（需相应网络环境）与国内可访问的古籍全文 / 博物馆 /
-          图书馆入口；链接均为真实站点，不含编造的深链。
+          共 {CHRONICLE_PERIODS.length}{" "}
+          期。每条均直达对应篇章或卷次的原文页，来源为中国哲学书电子化计划与维基文库；不含书首页、机构首页或检索页。
         </p>
       </div>
     </article>

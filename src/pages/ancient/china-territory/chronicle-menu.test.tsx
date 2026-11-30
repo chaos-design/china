@@ -22,10 +22,19 @@ describe("ChronicleMenu", () => {
     render(<ChronicleMenu periodIndex={0} onSelect={() => undefined} />);
     const info = screen.getByRole("button", { name: "夏 展开详情与文献" });
     fireEvent.click(info);
-    const detail = screen.getByText("参考文献 · 可点击跳转").parentElement!;
+    const detail = screen.getByText("参考文献 · 直达原文").parentElement!;
     const links = Array.from(detail.querySelectorAll<HTMLAnchorElement>("a"));
     expect(links.length).toBeGreaterThan(0);
-    expect(links.every((link) => link.href.startsWith("https://"))).toBe(true);
+    expect(
+      links.every((link) => {
+        const url = new URL(link.href);
+        return (
+          url.protocol === "https:" &&
+          ["ctext.org", "zh.wikisource.org"].includes(url.hostname) &&
+          !["/", "/zh", "/zhs"].includes(url.pathname)
+        );
+      }),
+    ).toBe(true);
     expect(links.some((link) => link.textContent?.includes("史记"))).toBe(true);
   });
 
