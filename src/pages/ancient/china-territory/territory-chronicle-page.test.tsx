@@ -298,13 +298,19 @@ describe("TerritoryChroniclePage", () => {
       await act(async () => {
         await vi.advanceTimersByTimeAsync(250);
       });
-      // 战役推演只是速度切换：主时间轴按当前档位继续推进，并显示「推演中」。
-      expect(Number((slider as HTMLInputElement).value)).toBe(before + 12);
+      // 长平之年（BC 260）按 2 月/步推演，并显示「推演中」。
+      expect(Number((slider as HTMLInputElement).value)).toBe(before + 2);
       expect(screen.getByText("推演中")).toBeInTheDocument();
+      // 推进出战争年份后恢复用户原速度（12 月/步）。
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(8400);
+        await vi.advanceTimersByTimeAsync(1500);
       });
-      expect(Number((slider as HTMLInputElement).value)).toBeGreaterThan(before + 12);
+      const afterWar = Number((slider as HTMLInputElement).value);
+      expect(afterWar).toBeGreaterThan(before + 2);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(250);
+      });
+      expect(Number((slider as HTMLInputElement).value) - afterWar).toBe(12);
     } finally {
       vi.useRealTimers();
       window.history.replaceState({}, "", "/");
@@ -470,7 +476,7 @@ describe("TerritoryChroniclePage", () => {
   it("collapses and restores the chronicle menu with persisted state", async () => {
     renderPage();
     await waitFor(() => expect(mocks.create).toHaveBeenCalled());
-    fireEvent.click(screen.getByRole("button", { name: "收起朝代编年" }));
+    fireEvent.click(screen.getByRole("button", { name: "关闭朝代编年" }));
     expect(screen.queryByRole("navigation", { name: "历代编年" })).not.toBeInTheDocument();
     expect(window.localStorage.getItem("territory-chronicle-menu-open")).toBe("0");
     fireEvent.click(screen.getByRole("button", { name: /朝代编年/ }));

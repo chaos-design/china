@@ -76,10 +76,6 @@ function overlap(a: Box, b: Box): number {
   return w > 0 && h > 0 ? w * h : 0;
 }
 
-function insideViewport(box: Box, width: number, height: number): boolean {
-  return box.left >= 0 && box.top >= 0 && box.right <= width && box.bottom <= height;
-}
-
 /**
  * 对所有标签做贪心放置。返回顺序与输入一致（调用方按 id 查询）。
  * 低优先级（priority ≥ 4）在最小重叠仍超过自身面积 35% 时隐藏。
@@ -103,18 +99,21 @@ export function placeMapLabels(
   const results: LabelPlacement[] = new Array(items.length);
 
   for (const { item, index } of order) {
-    let best: { dx: number; dy: number; box: Box; area: number } | null = null;
+    // 动态候选：按「重叠面积 + 出界惩罚 + 远离锚点代价」排序，
+    // 标签会自动选上下左右中最空的一面，而不是固定顺序硬套。
+    let best: { dx: number; dy: number; box: Box; area: number; cost: number } | null = null;
     for (const [dx, dy] of OFFSETS) {
       const box = boxAt(item, dx, dy);
       const area = placed.reduce((sum, other) => sum + overlap(box, other), 0);
-      const fits = area === 0 && insideViewport(box, viewportWidth, viewportHeight);
-      if (fits) {
-        best = { dx, dy, box, area: 0 };
-        break;
-      }
-      if (!best || area < best.area) best = { dx, dy, box, area };
+      let outside = 0;
+      if (box.left < 0) outside += -box.left;
+      if (box.top < 0) outside += -box.top;
+      if (box.right > viewportWidth) outside += box.right - viewportWidth;
+      if (box.bottom > viewportHeight) outside += box.bottom - viewportHeight;
+      const cost = area * 8 + outside * 30 + Math.hypot(dx, dy) * 0.4;
+      if (!best || cost < best.cost) best = { dx, dy, box, area, cost };
     }
-    const chosen = best ?? { dx: 0, dy: 0, box: boxAt(item, 0, 0), area: 0 };
+    const chosen = best ?? { dx: 0, dy: 0, box: boxAt(item, 0, 0), area: 0, cost: 0 };
     const visible =
       chosen.area === 0 || item.priority < 4 || chosen.area < item.width * item.height * 0.35;
     if (visible) placed.push(chosen.box);

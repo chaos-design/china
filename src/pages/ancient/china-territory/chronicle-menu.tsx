@@ -115,10 +115,18 @@ export function ChronicleMenu({ periodIndex, onSelect }: ChronicleMenuProps) {
           type="button"
           className="tch-menu-collapse"
           aria-expanded={true}
-          aria-label="收起朝代编年"
+          aria-label="关闭朝代编年"
           onClick={() => setOpen(false)}
         >
-          −
+          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+            <path
+              d="M3.5 3.5l9 9M12.5 3.5l-9 9"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              fill="none"
+            />
+          </svg>
         </button>
       </header>
 
@@ -193,10 +201,10 @@ export function ChronicleMenu({ periodIndex, onSelect }: ChronicleMenuProps) {
                               type="button"
                               className="tch-menu-info"
                               aria-expanded={expanded}
-                              aria-label={`${period.display ?? period.name} 详情与文献`}
+                              aria-label={`${period.display ?? period.name} 展开详情与文献`}
                               onClick={() => setExpandedPeriod(expanded ? null : period.id)}
                             >
-                              ⓘ
+                              {expanded ? "▴" : "▾"}
                             </button>
                           </div>
                           {expanded ? (

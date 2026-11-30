@@ -23,6 +23,7 @@ import {
 import { ChronicleTimeline, type PlaySpeed } from "./chronicle-timeline";
 import { type ChronicleHover, PeriodDetail } from "./period-detail";
 import { CHRONICLE_PERIODS } from "./registry";
+import { parseWarYearRange } from "./territory-overlays";
 import "./territory-chronicle.css";
 
 /** 播放定时器步长（毫秒）；每步推进 speed 个月（1=1 月/步，12=12 月/步）。 */
@@ -130,15 +131,21 @@ export function TerritoryChroniclePage() {
     document.title = `${formatYearMonth(date)} ${focus} · 历代疆域编年 · 中国古代全览`;
   }, [period, activeWar, date]);
 
-  // 自动播放：按月推进（1× = 1 年/秒），播到最后一月自动停。
+  // 自动播放：平时按用户设定速度；遇到战争切成 2 月/步的细粒度推演，
+  // 战争结束（activeWar 为空）自动回到原速度，外部时间轴与小地图同步。
+  const warInProgress = useMemo(() => {
+    if (!activeWar) return false;
+    const [start, end] = parseWarYearRange(activeWar.year);
+    return date.year >= start && date.year <= end;
+  }, [activeWar, date.year]);
+  const effectiveSpeed = warInProgress ? (2 as PlaySpeed) : speed;
   useEffect(() => {
     if (!playing) return;
-    // 速度档就是「每步推进几个月」：1 = 1 月，3 = 1 季，6 = 半年，12 = 1 年。
     const timer = window.setInterval(() => {
-      setMonth((current) => Math.min(maxMonth, current + speed));
+      setMonth((current) => Math.min(maxMonth, current + effectiveSpeed));
     }, PLAY_TICK_MS);
     return () => window.clearInterval(timer);
-  }, [playing, speed, maxMonth]);
+  }, [playing, effectiveSpeed, maxMonth]);
 
   // 自动播放遇到新战役：先让小地图把战役过程演完，再继续推进时间轴。
   const playingWarId = activeWar?.id ?? null;

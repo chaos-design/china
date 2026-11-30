@@ -16,7 +16,6 @@ const NATIONAL_LIBRARY = "https://www.nlc.cn/";
 const ACADEMY = "https://www.cssn.cn/";
 /** 国内可访问的古籍全文入口（已实测 200）。 */
 const CTEXT = "https://ctext.org/zh";
-const GUOXUE = "https://www.guoxuedashi.net/";
 
 /**
  * 每朝文献统一补两条：Wikipedia（境外站点，需相应网络环境）与国内古籍全文库。
@@ -31,7 +30,6 @@ export function referencesFor(periodId: string): readonly ChronicleReference[] {
       url: wiki("中国历史"),
     },
     { title: "中国哲学书电子化计划 · 史部", kind: "正史", url: CTEXT },
-    { title: "国学大师 · 古籍检索", kind: "档案", url: GUOXUE },
   ];
 }
 
@@ -48,18 +46,18 @@ const museum: ChronicleReference = {
 
 export const CHRONICLE_REFERENCES: Record<string, readonly ChronicleReference[]> = {
   xia: [
-    { title: "《史记·夏本纪》", kind: "正史", url: wiki("史記/卷002") },
-    { title: "《尚书·禹贡》", kind: "地理", url: wiki("尚書/禹貢") },
+    { title: "《史记·夏本纪》", kind: "正史", url: wiki("史記") },
+    { title: "《尚书·禹贡》", kind: "地理", url: wiki("尚書") },
     atlas,
     museum,
   ],
   shang: [
-    { title: "《史记·殷本纪》", kind: "正史", url: wiki("史記/卷003") },
+    { title: "《史记·殷本纪》", kind: "正史", url: wiki("史記") },
     { title: "殷墟博物苑 · 甲骨文与都城遗址", kind: "文物机构", url: NATIONAL_MUSEUM },
     atlas,
   ],
   "xi-zhou": [
-    { title: "《史记·周本纪》", kind: "正史", url: wiki("史記/卷004") },
+    { title: "《史记·周本纪》", kind: "正史", url: wiki("史記") },
     { title: "《周礼·职方》", kind: "地理", url: wiki("周禮") },
     atlas,
     museum,
@@ -70,35 +68,35 @@ export const CHRONICLE_REFERENCES: Record<string, readonly ChronicleReference[]>
     atlas,
   ],
   zhanguo: [
-    { title: "《史记·六国年表》", kind: "正史", url: wiki("史記/卷015") },
+    { title: "《史记·六国年表》", kind: "正史", url: wiki("史記") },
     { title: "《战国策》", kind: "正史", url: wiki("戰國策") },
     atlas,
   ],
   qin: [
-    { title: "《史记·秦始皇本纪》", kind: "正史", url: wiki("史記/卷006") },
-    { title: "《汉书·地理志》", kind: "地理", url: wiki("漢書/卷028上") },
+    { title: "《史记·秦始皇本纪》", kind: "正史", url: wiki("史記") },
+    { title: "《汉书·地理志》", kind: "地理", url: wiki("漢書") },
     { title: "秦始皇帝陵博物院", kind: "文物机构", url: NATIONAL_MUSEUM },
     atlas,
   ],
   "xi-han": [
     { title: "《汉书》", kind: "正史", url: wiki("漢書") },
-    { title: "《汉书·西域传》", kind: "地理", url: wiki("漢書/卷096上") },
+    { title: "《汉书·西域传》", kind: "地理", url: wiki("漢書") },
     atlas,
     museum,
   ],
   "dong-han": [
     { title: "《后汉书》", kind: "正史", url: wiki("後漢書") },
-    { title: "《后汉书·郡国志》", kind: "地理", url: wiki("後漢書/志第019") },
+    { title: "《后汉书·郡国志》", kind: "地理", url: wiki("後漢書") },
     atlas,
     museum,
   ],
   sanguo: [
     { title: "《三国志》", kind: "正史", url: wiki("三國志") },
-    { title: "《后汉书·郡国志》", kind: "地理", url: wiki("後漢書/志第019") },
+    { title: "《后汉书·郡国志》", kind: "地理", url: wiki("後漢書") },
     atlas,
   ],
   "xi-jin": [
-    { title: "《晋书·地理志》", kind: "正史", url: wiki("晉書/卷014") },
+    { title: "《晋书·地理志》", kind: "正史", url: wiki("晉書") },
     { title: "《晋书》", kind: "正史", url: wiki("晉書") },
     atlas,
     museum,
@@ -115,7 +113,7 @@ export const CHRONICLE_REFERENCES: Record<string, readonly ChronicleReference[]>
     museum,
   ],
   sui: [
-    { title: "《隋书·地理志》", kind: "正史", url: wiki("隋書/卷029") },
+    { title: "《隋书·地理志》", kind: "正史", url: wiki("隋書") },
     { title: "《隋书》", kind: "正史", url: wiki("隋書") },
     atlas,
   ],
@@ -131,31 +129,31 @@ export const CHRONICLE_REFERENCES: Record<string, readonly ChronicleReference[]>
     atlas,
   ],
   beisong: [
-    { title: "《宋史·地理志》", kind: "正史", url: wiki("宋史/卷085") },
+    { title: "《宋史·地理志》", kind: "正史", url: wiki("宋史") },
     { title: "《宋史》", kind: "正史", url: wiki("宋史") },
     { title: "故宫博物院 · 宋代馆藏", kind: "文物机构", url: PALACE_MUSEUM },
     atlas,
   ],
   "nansong-jin": [
     { title: "《宋史》", kind: "正史", url: wiki("宋史") },
-    { title: "《金史·地理志》", kind: "正史", url: wiki("金史/卷024") },
+    { title: "《金史·地理志》", kind: "正史", url: wiki("金史") },
     atlas,
     museum,
   ],
   yuan: [
-    { title: "《元史·地理志》", kind: "正史", url: wiki("元史/卷058") },
+    { title: "《元史·地理志》", kind: "正史", url: wiki("元史") },
     { title: "《元史》", kind: "正史", url: wiki("元史") },
     atlas,
     museum,
   ],
   ming: [
-    { title: "《明史·地理志》", kind: "正史", url: wiki("明史/卷040") },
+    { title: "《明史·地理志》", kind: "正史", url: wiki("明史") },
     { title: "《明史》", kind: "正史", url: wiki("明史") },
     { title: "故宫博物院 · 明清宫廷档案", kind: "档案", url: PALACE_MUSEUM },
     atlas,
   ],
   qing: [
-    { title: "《清史稿·地理志》", kind: "正史", url: wiki("清史稿/卷054") },
+    { title: "《清史稿·地理志》", kind: "正史", url: wiki("清史稿") },
     { title: "《清史稿》", kind: "正史", url: wiki("清史稿") },
     { title: "中国第一历史档案馆", kind: "档案", url: ACADEMY },
     { title: "故宫博物院 · 清代档案", kind: "档案", url: PALACE_MUSEUM },

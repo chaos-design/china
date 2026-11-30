@@ -20,7 +20,7 @@ describe("ChronicleMenu", () => {
   it("expands a period with its references linking out to sources", () => {
     window.localStorage.setItem("territory-chronicle-menu-open", "1");
     render(<ChronicleMenu periodIndex={0} onSelect={() => undefined} />);
-    const info = screen.getByRole("button", { name: "夏 详情与文献" });
+    const info = screen.getByRole("button", { name: "夏 展开详情与文献" });
     fireEvent.click(info);
     const detail = screen.getByText("参考文献 · 可点击跳转").parentElement!;
     const links = Array.from(detail.querySelectorAll<HTMLAnchorElement>("a"));
@@ -32,7 +32,7 @@ describe("ChronicleMenu", () => {
   it("keeps all 20 periods in the chronicle tab", () => {
     window.localStorage.setItem("territory-chronicle-menu-open", "1");
     render(<ChronicleMenu periodIndex={0} onSelect={() => undefined} />);
-    expect(screen.getAllByRole("button", { name: /详情与文献/ })).toHaveLength(
+    expect(screen.getAllByRole("button", { name: /展开详情与文献/ })).toHaveLength(
       CHRONICLE_PERIODS.length,
     );
   });
