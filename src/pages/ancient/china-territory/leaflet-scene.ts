@@ -102,8 +102,8 @@ const ESRI_ATTRIBUTION = "© Esri, Maxar, Earthstar Geographics";
 const AMAP_ATTRIBUTION = "© AutoNavi (高德地图)";
 /** 地图是页面的核心内容：取景只留极窄边距，让朝代疆域尽量填满视口。 */
 const FIT_PADDING_TOP_LEFT: [number, number] = [16, 16];
-/** 小地图是悬浮面板，不为它预留大片空白；只在右下角留一点视觉边距。 */
-const FIT_PADDING_BOTTOM_RIGHT: [number, number] = [36, 32];
+/** 右侧浮层占 320px：取景只偏移疆域中心，地图瓦片仍铺满整幅（无黑块）。 */
+const FIT_PADDING_BOTTOM_RIGHT: [number, number] = [340, 40];
 const FIT_MAX_ZOOM = 6.5;
 
 /** 王朝最后 15% 的时间里把疆域色渐混向灰，表达旧朝褪色、让位给交错期。 */

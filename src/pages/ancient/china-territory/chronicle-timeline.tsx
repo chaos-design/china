@@ -114,8 +114,9 @@ export function ChronicleTimeline({
   const [hover, setHover] = useState<HoverInfo | null>(null);
   // 朝代名与色带联动：hover 名字即高亮它在轨道上的完整起止范围。
   const [hoveredPeriod, setHoveredPeriod] = useState<string | null>(null);
-  // 同一时间段的事件会挤在一起：保留优先级最高的一个圆点，其余计入提示，
-  // 避免命中区互相覆盖、点不到（用户要求「需要区分」）。
+  // 战役全部单独标出（有记载的都要可见），只有其他事件做同类去重。
+  const warEvents = useMemo(() => events.filter((event) => event.kind === "war"), [events]);
+  // 同一时间段的非战役事件会挤在一起：保留优先级最高的一个圆点，其余计入提示。
   const { visibleEvents, tickCounts } = useMemo(() => {
     const priority: Record<ChronicleEvent["kind"], number> = {
       period: 0,
@@ -128,6 +129,7 @@ export function ChronicleTimeline({
     const kept: ChronicleEvent[] = [];
     const counts = new WeakMap<ChronicleEvent, number>();
     for (const event of events) {
+      if (event.kind === "war") continue;
       const at = monthRatio(event.month, minMonth, maxMonth);
       const conflict = kept.find(
         (item) => Math.abs(monthRatio(item.month, minMonth, maxMonth) - at) < 0.006,
@@ -242,6 +244,28 @@ export function ChronicleTimeline({
         aria-label="编年进度轨道"
         onMouseLeave={() => setHover(null)}
       >
+        {/* 时代范围括线：每段一条横线 + 两端下折，明确涵盖的起止 */}
+        <svg
+          className="tch-era-brackets"
+          viewBox="0 0 1000 10"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          {eraBands.map((band) => {
+            const start = monthRatio(band.startMonth, minMonth, maxMonth) * 1000;
+            const end = monthRatio(band.endMonth, minMonth, maxMonth) * 1000;
+            return (
+              <path
+                key={`bracket-${band.era}`}
+                d={`M ${start + 1} 9 L ${start + 1} 2 L ${Math.max(end - 1, start + 1)} 2 L ${Math.max(end - 1, start + 1)} 9`}
+                fill="none"
+                stroke={ERA_COLORS[band.era]}
+                strokeWidth={1}
+                opacity={0.8}
+              />
+            );
+          })}
+        </svg>
         <div className="tch-era-labels">
           {eraBands.map((band) => {
             const left = monthRatio(band.startMonth, minMonth, maxMonth) * 100;
@@ -284,7 +308,7 @@ export function ChronicleTimeline({
         {/* 朝代名回到各时段的中心，随游标推进呈现滚动对齐；引导线回指色带 */}
         <svg
           className="tch-period-leaders"
-          viewBox="0 0 1000 48"
+          viewBox="0 0 1000 60"
           preserveAspectRatio="none"
           aria-hidden="true"
         >
@@ -299,9 +323,10 @@ export function ChronicleTimeline({
               <line
                 key={`leader-${band.period.id}`}
                 x1={center}
-                y1={13 + row * 13}
+                /* 从名字框下缘起线，避免竖线穿过文字 */
+                y1={37 + row * 13}
                 x2={center}
-                y2={39}
+                y2={51}
                 stroke={ERA_COLORS[band.era]}
                 strokeWidth={1.2}
                 opacity={hoveredPeriod === band.period.id ? 1 : 0.6}
@@ -428,6 +453,28 @@ export function ChronicleTimeline({
                 }
                 onBlur={() => setHover(null)}
               ></button>
+            );
+          })}
+        </div>
+
+        {/* 战役独立一层：每一场有记载的战役都标出，不参与上面的去重 */}
+        <div className="tch-war-ticks">
+          {warEvents.map((event, index) => {
+            const at = monthRatio(event.month, minMonth, maxMonth);
+            return (
+              <button
+                key={`war-all-${event.warId ?? index}`}
+                type="button"
+                tabIndex={-1}
+                className={cn("tch-war-tick", event.month === month && "is-current")}
+                style={{ left: `${at * 100}%` }}
+                title={`${event.label} · ${event.detail}（点击跳转）`}
+                aria-label={`战役 ${event.label} · ${event.detail}`}
+                onClick={() => onSeek(event.month)}
+                onMouseEnter={() => showHover({ label: event.label, detail: event.detail }, at)}
+                onFocus={() => showHover({ label: event.label, detail: event.detail }, at)}
+                onBlur={() => setHover(null)}
+              />
             );
           })}
         </div>

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 
 import { cn } from "../../../lib/utils";
 import { activeUprisings, inventionsAtOrBefore, monarchAt } from "./chronicle-context";
@@ -82,9 +81,9 @@ export function TerritoryChroniclePage() {
     divisions: true,
     defenses: true,
     wars: true,
-    // 高德注记层是位图文字，无法与古地名做 DOM 避让；默认关闭，
-    // 需要对照今地时再打开（chip 上有叠字提示）。
-    modernLabels: false,
+    // 默认开启现代地名，便于对照今地；高德位图注记不参与 DOM 避让，
+    // chip 上有叠字提示，可按需关闭。
+    modernLabels: true,
   });
 
   const periodIndex = getPeriodIndexForMonth(CHRONICLE_PERIODS, month);
@@ -252,9 +251,6 @@ export function TerritoryChroniclePage() {
           <h1>中国历代疆域编年</h1>
           <p>边界为示意范围（据谭其骧《中国历史地图集》概化），非实测</p>
         </div>
-        <Link className="tch-ref-link" to="/china/territory-reference">
-          朝代总览
-        </Link>
         <fieldset className="tch-layer-chips">
           <legend className="sr-only">图层开关</legend>
           {(
@@ -310,22 +306,9 @@ export function TerritoryChroniclePage() {
             <i className="tch-legend-vassal" />
             藩属
           </span>
-          <details className="tch-legend-era">
-            <summary title="点击展开：图示含义与 BC / AD 纪年注释">图例说明 ▾</summary>
-            <div className="tch-era-note">
-              <p>
-                <b>★</b> 都城 / 陪都 · <b>⚔</b> 战场 · <b>▲</b> 起义军 · <b>◆</b> 关隘 · <b>◎</b>{" "}
-                都护府 · <b>■</b> 寨堡
-              </p>
-              <p>
-                淡墨箭头＝进攻方、水青＝防守方；朱色菱形＝交错期；朱/紫虚线环＝起义军或割据地盘；灰虚线＝旧疆；紫虚线＝藩属羁縻。
-              </p>
-              <p>
-                <b>BC</b>＝公元前（数字越大越早），<b>AD</b>＝公元后；无公元 0 年，BC
-                1（西汉哀帝元寿二年）之后即 AD 1（汉平帝元始元年）。
-              </p>
-            </div>
-          </details>
+          <span className="tch-legend-hint" title="详细图例与文献来源在左侧编年目录中切换查看">
+            图例 ⓘ
+          </span>
         </div>
       </header>
 

@@ -104,7 +104,7 @@ describe("TerritoryChroniclePage", () => {
     expect(screen.getAllByText("明清").length).toBeGreaterThan(0);
     // 当前为第一期（夏）；目录查询限定在导航内（时间轴色带也有朝代名）
     const nav = screen.getByRole("navigation", { name: "历代编年" });
-    expect(within(nav).getByRole("button", { name: /^夏/ })).toHaveAttribute(
+    expect(within(nav).getByRole("button", { name: /^夏 约/ })).toHaveAttribute(
       "aria-current",
       "true",
     );
@@ -123,8 +123,8 @@ describe("TerritoryChroniclePage", () => {
       false,
     );
     expect(mocks.setLayerVisible).toHaveBeenCalledWith("territory", true);
-    // 现代地名位图注记默认关闭（避免与古地名叠字）。
-    expect(mocks.setModernLabels).toHaveBeenCalledWith(false);
+    // 现代地名默认开启，可按需关闭。
+    expect(mocks.setModernLabels).toHaveBeenCalledWith(true);
     // 年度战争层初始为空（夏期第一月无战役上线）
     expect(mocks.setWarState).toHaveBeenLastCalledWith(null, [], firstMonth);
   });
@@ -214,7 +214,7 @@ describe("TerritoryChroniclePage", () => {
     expect(mocks.setPeriod.mock.calls[mocks.setPeriod.mock.calls.length - 1][0].id).toBe("zhanguo");
     // 轨道下方的小圆点（事件刻度）也可点击进入对应月份
     const before = Number((slider as HTMLInputElement).value);
-    fireEvent.click(screen.getByRole("button", { name: /^长平之战 ·/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^战役 长平之战 ·/ }));
     expect(Number((slider as HTMLInputElement).value)).not.toBe(before);
   });
 
@@ -224,11 +224,11 @@ describe("TerritoryChroniclePage", () => {
     mocks.setLayerVisible.mockClear();
     fireEvent.click(screen.getByRole("button", { name: "边防" }));
     expect(mocks.setLayerVisible).toHaveBeenCalledWith("defenses", false);
-    // 默认关闭：第一次点击打开，第二次关闭。
-    fireEvent.click(screen.getByRole("button", { name: "现代地名" }));
-    expect(mocks.setModernLabels).toHaveBeenLastCalledWith(true);
+    // 默认开启：第一次点击关闭，第二次打开。
     fireEvent.click(screen.getByRole("button", { name: "现代地名" }));
     expect(mocks.setModernLabels).toHaveBeenLastCalledWith(false);
+    fireEvent.click(screen.getByRole("button", { name: "现代地名" }));
+    expect(mocks.setModernLabels).toHaveBeenLastCalledWith(true);
   });
 
   it("keyboard arrows step a single month and space toggles playback", async () => {
@@ -354,8 +354,9 @@ describe("TerritoryChroniclePage", () => {
     expect(screen.getAllByText(/示意范围/).length).toBeGreaterThan(0);
     expect(screen.getByRole("group", { name: "图层开关" })).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "历代编年" })).toBeInTheDocument();
-    expect(screen.getByTitle(/点击展开：图示含义/)).toHaveTextContent("图例说明");
-    expect(screen.getByTitle(/点击展开：图示含义/).parentElement?.textContent).toContain("公元前");
+    expect(screen.getByText("图例 ⓘ")).toBeInTheDocument();
+    // 图例说明已并入编年目录，header 只保留指向提示。
+    expect(screen.getByText("图例 ⓘ")).toBeInTheDocument();
   });
 
   it("wars with phase progressions open the right-side map briefing window", async () => {
