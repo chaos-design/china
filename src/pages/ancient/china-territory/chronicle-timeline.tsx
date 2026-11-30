@@ -221,11 +221,40 @@ export function ChronicleTimeline({
           })}
         </div>
 
-        {/* 朝代名常驻行：20 期全部标名，并用引导线下指对应色带的完整起止范围 */}
+        {/*
+         * 朝代名按「序号均匀分布」，不按史实时长等比——后期 15 朝若等比排布会
+         * 挤在半条轨道上互相覆盖。名字用斜引导线连回等比色带的中心，既看得清
+         * 名字，又能从线的落点看出该朝代在时间轴上的真实起止范围。
+         */}
+        <svg
+          className="tch-period-leaders"
+          viewBox="0 0 1000 40"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          {periodBands.map((band) => {
+            const labelX = ((band.periodIndex + 0.5) / periodBands.length) * 1000;
+            const bandStart = monthRatio(band.startMonth, minMonth, maxMonth) * 1000;
+            const bandEnd = monthRatio(band.endMonth, minMonth, maxMonth) * 1000;
+            return (
+              <line
+                key={`leader-${band.period.id}`}
+                x1={labelX}
+                y1={24}
+                x2={(bandStart + bandEnd) / 2}
+                y2={29}
+                stroke={ERA_COLORS[band.era]}
+                strokeWidth={1.6}
+                opacity={hoveredPeriod === band.period.id ? 1 : 0.75}
+              />
+            );
+          })}
+        </svg>
         <div className="tch-period-labels" aria-hidden="true">
           {periodBands.map((band) => {
-            const left = monthRatio(band.startMonth, minMonth, maxMonth) * 100;
-            const width = monthRatio(band.endMonth, minMonth, maxMonth) * 100 - left;
+            const width =
+              monthRatio(band.endMonth, minMonth, maxMonth) * 100 -
+              monthRatio(band.startMonth, minMonth, maxMonth) * 100;
             const fullName = band.period.display ?? band.period.name;
             return (
               <button
@@ -234,13 +263,11 @@ export function ChronicleTimeline({
                 tabIndex={-1}
                 className={cn(
                   "tch-period-name",
-                  band.periodIndex % 2 === 1 && "is-row-2",
                   band.periodIndex === periodIndex && "is-current",
                   hoveredPeriod === band.period.id && "is-hovered",
                 )}
                 style={{
-                  left: `${left}%`,
-                  width: `${Math.max(width, 0)}%`,
+                  left: `${((band.periodIndex + 0.5) / periodBands.length) * 100}%`,
                   color: ERA_COLORS[band.era],
                 }}
                 title={`${fullName} · ${band.period.yearLabel}（起 ${formatYearMonth(
@@ -250,7 +277,6 @@ export function ChronicleTimeline({
                 onMouseEnter={() => setHoveredPeriod(band.period.id)}
                 onMouseLeave={() => setHoveredPeriod(null)}
               >
-                <i className="tch-period-leader" />
                 {shortPeriodName(fullName, width < 1.8)}
               </button>
             );

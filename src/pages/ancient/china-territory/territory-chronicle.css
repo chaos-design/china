@@ -1265,7 +1265,16 @@
   pointer-events: auto;
   cursor: default;
 }
-/* 朝代短名：20 期全部常驻，奇偶错行避免相邻标签相撞 */
+/* 朝代名均匀分布（每期占 1/20 轨道），斜引导线连回等比色带中心 */
+.tch-period-leaders {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 40px;
+  pointer-events: none;
+  overflow: visible;
+}
 .tch-period-labels {
   position: absolute;
   top: 11px;
@@ -1277,23 +1286,23 @@
 .tch-period-name {
   position: absolute;
   top: 0;
-  height: 7px;
+  width: 5%;
+  transform: translateX(-50%);
+  height: 13px;
   padding: 0;
   background: none;
   border: 0;
   font-family: inherit;
   font-size: 9px;
-  line-height: 7px;
+  line-height: 13px;
   letter-spacing: 0.5px;
   text-align: center;
   white-space: nowrap;
-  overflow: visible;
-  opacity: 0.72;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0.78;
   pointer-events: auto;
   cursor: pointer;
-}
-.tch-period-name.is-row-2 {
-  top: 7px;
 }
 .tch-period-name.is-current {
   opacity: 1;
@@ -1303,20 +1312,6 @@
 .tch-period-name.is-hovered {
   opacity: 1;
   font-weight: 800;
-}
-/* 引导线：从名字垂直下指到色带起点，明确「这个名字对应轨道上哪一段」 */
-.tch-period-leader {
-  position: absolute;
-  left: 0;
-  top: 100%;
-  width: 1px;
-  height: 8px;
-  background: currentColor;
-  opacity: 0.55;
-  pointer-events: none;
-}
-.tch-period-name.is-row-2 .tch-period-leader {
-  height: 1px;
 }
 /* 朝代色带：每期一条，起止由 left/width 表达；点击跳到该期 */
 .tch-period-bands {
