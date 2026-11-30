@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { periodStartMonth, toMonthIndex } from "./chronicle-time";
 import { CHRONICLE_PERIODS, getChroniclePeriod } from "./registry";
 import {
   buildArrowPolygon,
@@ -36,7 +37,16 @@ describe("territory-overlays", () => {
   it("builds polity specs with closed rings and label anchors for every period", () => {
     for (const period of CHRONICLE_PERIODS) {
       const specs = buildPolitySpecs(period);
-      expect(specs).toHaveLength(period.polities.length);
+      // 区域时间线尚未登场的政权（吴、越、西夏、蒙古）在期初不绘制。
+      const visible = period.polities.filter((polity) => {
+        const regions = polity.territoryRegions ?? [];
+        if (regions.length === 0) return true;
+        return regions.some(
+          (region) =>
+            toMonthIndex(region.sinceYear, region.sinceMonth ?? 1) <= periodStartMonth(period),
+        );
+      });
+      expect(specs).toHaveLength(visible.length);
       for (const spec of specs) {
         expect(spec.ring.length).toBeGreaterThanOrEqual(3);
         expect(spec.ring[0]).toEqual(spec.ring[spec.ring.length - 1]);
@@ -58,7 +68,7 @@ describe("territory-overlays", () => {
     }
   });
 
-  it("战国 produces seven polity rings; 明 three; 北宋 four", () => {
+  it("战国 produces seven polity rings; 明 three; 北宋 starts with three (西夏 later)", () => {
     expect(buildPolitySpecs(getChroniclePeriod("zhanguo")).map((s) => s.name)).toEqual([
       "秦国",
       "赵国",
@@ -69,7 +79,9 @@ describe("territory-overlays", () => {
       "楚国",
     ]);
     expect(buildPolitySpecs(getChroniclePeriod("ming"))).toHaveLength(3);
-    expect(buildPolitySpecs(getChroniclePeriod("beisong"))).toHaveLength(4);
+    // 西夏 1036 年才取河西、1038 年称帝，960 年图面只有宋、辽、大理。
+    expect(buildPolitySpecs(getChroniclePeriod("beisong"))).toHaveLength(3);
+    expect(buildPolitySpecs(getChroniclePeriod("beisong"), toMonthIndex(1040, 1))).toHaveLength(4);
   });
 
   it("羁縻范围（loose ring）随政权带出", () => {
@@ -182,9 +194,10 @@ describe("territory-overlays", () => {
     const sites = buildUprisingSpecs(tang);
     expect(sites.length).toBeGreaterThan(0);
     expect(sites.some((site) => site.name === "安史之乱")).toBe(true);
-    const specs = buildPolitySpecs(tang);
+    const specs = buildPolitySpecs(tang, toMonthIndex(700, 1));
     expect(specs.length).toBeGreaterThan(1);
-    expect(specs.some((spec) => spec.regional)).toBe(true);
+    // 并立政权各有独立颜色，不再按面积互标「割据」。
+    expect(new Set(specs.map((spec) => spec.color)).size).toBe(specs.length);
   });
 
   it("war spec derives arrow polygons with tips, battles, encircles and a padded bounds box", () => {

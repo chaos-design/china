@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { cn } from "../../../lib/utils";
-import { activeUprisings, inventionsAtOrBefore, monarchAt } from "./chronicle-context";
+import { activeUprisings, inventionsAtOrBefore } from "./chronicle-context";
 import { resolvePeriodAt } from "./chronicle-control";
 import { ChronicleMapPanel, type LayerVisibility } from "./chronicle-map-panel";
 import { ChronicleMenu } from "./chronicle-menu";
+import { monarchsAt } from "./chronicle-stages";
 import {
   annalsAtOrBefore,
   buildChronicleEvents,
@@ -91,7 +92,15 @@ export function TerritoryChroniclePage() {
   const periodIndex = getPeriodIndexForMonth(CHRONICLE_PERIODS, month);
   const period = CHRONICLE_PERIODS[periodIndex];
   const resolved = useMemo(() => resolvePeriodAt(period, month), [period, month]);
-  const autoWar = useMemo(() => latestWarAtOrBeforeMonth(period, month), [period, month]);
+  const date = fromMonthIndex(month);
+  // 只在战争年份内挂载部署层：仗打完后箭头撤去，只留战地标记，
+  // 不再让几百年前的进攻箭头一直压在当前疆域上。
+  const autoWar = useMemo(() => {
+    const latest = latestWarAtOrBeforeMonth(period, month);
+    if (!latest) return null;
+    const [start, end] = parseWarYearRange(latest.year);
+    return date.year >= start && date.year <= end ? latest : null;
+  }, [period, month, date.year]);
   const selectedWar = selectedWarId
     ? (period.wars.find((war) => war.id === selectedWarId) ?? null)
     : null;
@@ -101,10 +110,17 @@ export function TerritoryChroniclePage() {
     [period, month, activeWar],
   );
   const annals = useMemo(() => annalsAtOrBefore(period, month), [period, month]);
-  const monarch = useMemo(() => monarchAt(period.context, month), [period, month]);
+  // 分裂期可能同时有多位君主 / 大汗，标题与读数按「名 · 号」全部列出。
+  const monarchs = useMemo(() => monarchsAt(period.context, month), [period, month]);
+  const monarchLabel = useMemo(
+    () =>
+      monarchs.length > 0
+        ? monarchs.map((entry) => `${entry.name} · ${entry.title}`).join("；")
+        : undefined,
+    [monarchs],
+  );
   const uprisings = useMemo(() => activeUprisings(period.context, month), [period, month]);
   const inventions = useMemo(() => inventionsAtOrBefore(period.context, month), [period, month]);
-  const date = fromMonthIndex(month);
 
   const clampMonth = useCallback(
     (value: number) => Math.max(minMonth, Math.min(maxMonth, value)),
@@ -322,15 +338,17 @@ export function TerritoryChroniclePage() {
       </header>
 
       <div className="tch-body">
-        <ChronicleMenu periodIndex={periodIndex} onSelect={selectPeriod} />
+        <ChronicleMenu
+          periodIndex={periodIndex}
+          polities={period.polities}
+          onSelect={selectPeriod}
+        />
         <ChronicleMapPanel
           period={period}
           month={month}
           resolved={resolved}
           activeWar={activeWar}
           pastWars={pastWars}
-          monarchLabel={monarch ? `${monarch.name} · ${monarch.title}` : undefined}
-          monarchs={period.context?.monarchs ?? []}
           layers={layers}
           simulatingWarId={simulatingWarId}
           onSimulationComplete={finishSimulation}
@@ -343,7 +361,6 @@ export function TerritoryChroniclePage() {
           month={month}
           resolved={resolved}
           annals={annals}
-          monarch={monarch}
           uprisings={uprisings}
           inventions={inventions}
           hover={hover}
@@ -360,7 +377,7 @@ export function TerritoryChroniclePage() {
         month={month}
         playing={playing}
         speed={speed}
-        monarchLabel={monarch ? `${monarch.name} · ${monarch.title}` : undefined}
+        monarchLabel={monarchLabel}
         onSeek={seekMonth}
         onStep={stepMonth}
         onTogglePlay={() => setPlaying((current) => !current)}

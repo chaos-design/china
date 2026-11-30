@@ -1,4 +1,5 @@
 import { toMonthIndex } from "./chronicle-time";
+import { clipRingToRect } from "./territory-clip";
 import { interpolateRing } from "./territory-interpolation";
 import type {
   ChroniclePeriod,
@@ -7,6 +8,7 @@ import type {
   ControlChange,
   ControlZone,
   LngLat,
+  TerritoryRegion,
   TerritoryStage,
 } from "./types";
 
@@ -78,8 +80,10 @@ export interface ResolvedCity {
 
 export interface ResolvedZone {
   zone: ControlZone;
-  /** 当前月份的实际范围（ringStages 演进后的环）。 */
+  /** 当前月份的最大一块范围（标签与兼容用途）。 */
   ring: readonly LngLat[];
+  /** 当前月份的全部地块（区域时间线可能有多块）。 */
+  rings: readonly { ring: readonly LngLat[]; region: TerritoryRegion | null }[];
   polity: ChroniclePolity | null;
   /** 当前生效的最后一条变更。 */
   change?: {
@@ -179,6 +183,73 @@ function stagedRingAt<T extends { year: number; month?: number; ring: readonly L
   return found ? { ring: found.ring, entry: found } : { ring: base, entry: null };
 }
 
+/**
+ * 当前月仍保有的疆域区域：取得年 ≤ 当前月 ≤ 失去年，逐块与最大疆域求交。
+ * 返回 null 表示该政权没有区域时间线，交给阶段环逻辑处理。
+ */
+function activeRegionRings(
+  polity: ChroniclePolity,
+  month: number,
+): { region: TerritoryRegion; ring: LngLat[] }[] | null {
+  const regions = polity.territoryRegions;
+  if (!regions?.length) return null;
+  const active: { region: TerritoryRegion; ring: LngLat[] }[] = [];
+  for (const region of regions) {
+    if (toMonthIndex(region.sinceYear, region.sinceMonth ?? 1) > month) continue;
+    if (
+      region.untilYear != null &&
+      month > toMonthIndex(region.untilYear, region.untilMonth ?? 12)
+    ) {
+      continue;
+    }
+    const ring = clipRingToRect(polity.territory, region.clip);
+    if (ring) active.push({ region, ring });
+  }
+  return active;
+}
+
+/** 地盘的区域时间线：以起义军最大地盘为裁剪底图，只并集当前保有的地块。 */
+function activeZoneRings(
+  zone: ControlZone,
+  month: number,
+): { ring: LngLat[]; region: TerritoryRegion }[] | null {
+  if (!zone.regions?.length) return null;
+  // 裁剪底图取基础环与各阶段环的**并集包围盒**：起义军可能先在广西、
+  // 后跳到南京，单一最大环覆盖不到早期根据地。
+  const all = [zone.ring, ...(zone.ringStages?.map((stage) => stage.ring) ?? [])];
+  const xs = all.flatMap((ring) => ring.map((point) => point[0]));
+  const ys = all.flatMap((ring) => ring.map((point) => point[1]));
+  const [west, east] = [Math.min(...xs), Math.max(...xs)];
+  const [south, north] = [Math.min(...ys), Math.max(...ys)];
+  const extent: LngLat[] = [
+    [west, south],
+    [east, south],
+    [east, north],
+    [west, north],
+    [west, south],
+  ];
+  const active: { ring: LngLat[]; region: TerritoryRegion }[] = [];
+  for (const region of zone.regions) {
+    if (toMonthIndex(region.sinceYear, region.sinceMonth ?? 1) > month) continue;
+    if (
+      region.untilYear != null &&
+      month > toMonthIndex(region.untilYear, region.untilMonth ?? 12)
+    ) {
+      continue;
+    }
+    const ring = clipRingToRect(extent, region.clip);
+    if (ring) active.push({ ring, region });
+  }
+  return active.length > 0 ? active : [];
+}
+
+/** 粗算环面积（包围盒），仅用于挑最大地块做标签锚点。 */
+function ringAreaApprox(ring: readonly LngLat[]): number {
+  const xs = ring.map((point) => point[0]);
+  const ys = ring.map((point) => point[1]);
+  return (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys));
+}
+
 /** 解析某期在某月的控制状态。 */
 export function resolvePeriodAt(period: ChroniclePeriod, month: number): ResolvedPeriod {
   const byId = new Map(period.polities.map((polity) => [polity.id, polity]));
@@ -216,21 +287,37 @@ export function resolvePeriodAt(period: ChroniclePeriod, month: number): Resolve
         ? (byId.get(absorbed.by) ?? null)
         : null
       : undefined;
-    // 主疆域按阶段演变：当前月的环取代静态极盛环，形成扩张/收缩过程。
-    const stage = territoryStageAt(polity.territoryStages, month);
+    // 疆域优先取「区域时间线」：只并集当前月已取得、且尚未失去的区域；
+    // 没有区域数据时回落到阶段环 / 静态极盛环。
+    const regions = activeRegionRings(polity, month);
+    const stage = regions ? null : territoryStageAt(polity.territoryStages, month);
+    const ownRings = regions
+      ? regions.map(({ region, ring }) => ({
+          polity,
+          ring,
+          kind: "own" as const,
+          stageId: region.id,
+          ringKey: `${region.id}:${region.sinceYear}`,
+          note: region.note,
+          sinceYear: region.sinceYear,
+          warId: region.warId,
+        }))
+      : [
+          {
+            polity,
+            ring: stage?.ring ?? polity.territory,
+            kind: "own" as const,
+            stageId: stage?.stage.id,
+            ringKey: stage?.ringKey,
+            phase: stage?.stage.phase,
+            note: stage?.stage.note,
+            sinceYear: stage?.stage.sinceYear,
+          },
+        ];
     return {
       polity,
       rings: [
-        {
-          polity,
-          ring: stage?.ring ?? polity.territory,
-          kind: "own" as const,
-          stageId: stage?.stage.id,
-          ringKey: stage?.ringKey,
-          phase: stage?.stage.phase,
-          note: stage?.stage.note,
-          sinceYear: stage?.stage.sinceYear,
-        },
+        ...ownRings,
         ...(polity.islands ?? []).map((region) => ({
           polity,
           ring: region.ring,
@@ -380,17 +467,33 @@ export function resolvePeriodAt(period: ChroniclePeriod, month: number): Resolve
       const change = changes[changes.length - 1];
       const rawOwnerId = change ? change.by : zone.polityId;
       const ownerId = rawOwnerId ? (finalOwner(rawOwnerId) ?? rawOwnerId) : null;
-      const { ring, entry } = stagedRingAt(zone.ringStages, month, zone.ring);
+      const { ring: stagedRing, entry } = stagedRingAt(zone.ringStages, month, zone.ring);
+      const regionRings = activeZoneRings(zone, month);
+      const rings = regionRings ?? [{ ring: stagedRing, region: null }];
+      // 多块地盘时取面积最大的一块作为标签锚点。
+      const ring =
+        [...rings].sort((a, b) => ringAreaApprox(b.ring) - ringAreaApprox(a.ring))[0]?.ring ??
+        stagedRing;
       return {
         zone,
         ring,
+        rings,
         polity: ownerId ? (byId.get(ownerId) ?? null) : null,
         change,
-        stageNote: entry?.note,
+        stageNote: regionRings
+          ? regionRings
+              .map((item) => item.region?.name)
+              .filter(Boolean)
+              .join("、")
+          : entry?.note,
       };
     });
 
-  const activePolities = polities.filter((entry) => entry.active);
+  // 区域时间线尚未登场的政权（如春秋早期的吴、越）没有一块地在控，
+  // 不应出现在「在场政权」和标签层里；等首块区域取得后再自动上线。
+  const activePolities = polities.filter(
+    (entry) => entry.active && (entry.rings.length > 0 || !entry.polity.territoryRegions?.length),
+  );
   const controlHistory = changes.slice().reverse();
   const cityHistory = cityChanges.slice().reverse();
   const recentChanges = controlHistory.filter((change) => month - changeMonth(change) <= 12);

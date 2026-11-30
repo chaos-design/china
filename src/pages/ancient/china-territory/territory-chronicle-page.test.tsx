@@ -464,6 +464,78 @@ describe("TerritoryChroniclePage", () => {
     }
   });
 
+  it("shows staged uprising and dynastic-transition narratives on the timeline", async () => {
+    renderPage();
+    await waitFor(() => expect(mocks.setPeriod).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: /跳到秦（/ }));
+    const slider = screen.getByRole("slider", { name: /推进时间轴/ });
+    fireEvent.change(slider, { target: { value: String(toMonthIndex(-209, 7)) } });
+    const detail = screen.getByRole("complementary", { name: "当朝详情" });
+
+    // 朝代更替：起义 → 整军 → 建号 → 决战 → 代立
+    const transition = within(detail).getByRole("region", { name: "朝代更替" });
+    expect(transition).toHaveTextContent("秦 → 汉");
+    expect(transition).toHaveTextContent("大泽乡");
+    expect(transition).toHaveTextContent("整编为正规军");
+    expect(transition).toHaveTextContent("当前阶段");
+    // 起义条目带逐阶段进程（大泽乡起事 → 张楚建号 → 章邯反击）
+    const unrest = within(detail).getByRole("region", { name: "暴乱处置" });
+    expect(unrest).toHaveTextContent("张楚");
+    expect(unrest).toHaveTextContent("起事");
+    // 疆域阶段按时间列出，且当期阶段高亮
+    const territory = within(detail).getByRole("group", { name: "疆域演变" });
+    expect(territory).toHaveTextContent("南征百越");
+    expect(territory).toHaveTextContent("当前");
+  });
+
+  it("lists polity, event and figure colour legends with the current period", async () => {
+    renderPage();
+    await waitFor(() => expect(mocks.create).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("tab", { name: "图例" }));
+    const panel = screen.getByRole("tabpanel", { name: "图例说明" });
+    expect(panel).toHaveTextContent("本期政权色");
+    expect(panel).toHaveTextContent("夏");
+    expect(panel).toHaveTextContent("事件与阶段色");
+    expect(panel).toHaveTextContent("朝代更替");
+    expect(panel).toHaveTextContent("人物立场色");
+  });
+
+  it("lists every ruler alive in a month, including khans and tsenpos", async () => {
+    renderPage();
+    await waitFor(() => expect(mocks.setPeriod).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: /跳到唐 · 吐蕃/ }));
+    const slider = screen.getByRole("slider", { name: /推进时间轴/ });
+    fireEvent.change(slider, { target: { value: String(toMonthIndex(630, 1)) } });
+    const court = within(screen.getByRole("complementary", { name: "当朝详情" })).getByRole(
+      "region",
+      { name: "当朝统治" },
+    );
+    expect(court).toHaveTextContent("李世民");
+    expect(court).toHaveTextContent("松赞干布");
+    expect(court).toHaveTextContent("赞普");
+    expect(court).toHaveTextContent("可汗");
+    // 君主在位条与本期年表同时存在
+    expect(court).toHaveTextContent("本期君主 / 大汗年表");
+  });
+
+  it("removes the offensive deployment layer once the war is over", async () => {
+    renderPage();
+    await waitFor(() => expect(mocks.setPeriod).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: /跳到唐 · 吐蕃/ }));
+    const slider = screen.getByRole("slider", { name: /推进时间轴/ });
+    // 安史之乱 763 年平定；800 年不应再挂着叛军进攻箭头。
+    fireEvent.change(slider, { target: { value: String(toMonthIndex(800, 1)) } });
+    await waitFor(() => {
+      const last = mocks.setWarState.mock.calls[mocks.setWarState.mock.calls.length - 1];
+      expect(last[0]).toBeNull();
+    });
+    // 已结束的战役仍以战场点保留在历史层。
+    const past = mocks.setWarState.mock.calls[mocks.setWarState.mock.calls.length - 1][1] as {
+      id: string;
+    }[];
+    expect(past.some((war) => war.id === "anshi-zhiluan")).toBe(true);
+  });
+
   it("keeps the chronicle menu collapsed by default", async () => {
     window.localStorage.removeItem("territory-chronicle-menu-open");
     renderPage();

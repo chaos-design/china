@@ -2,9 +2,12 @@ import { PERIOD_CONTEXTS } from "./chronicle-context";
 import { CIVIL_PERIOD_FIGURES } from "./chronicle-figures-civil";
 import { EXTRA_PERIOD_FIGURES } from "./chronicle-figures-extra";
 import { MORE_PERIOD_FIGURES } from "./chronicle-figures-more";
+import { PERIOD_MONARCHS } from "./chronicle-monarchs";
 import { PERIOD_ANNALS, PERIOD_FIGURES } from "./chronicle-people";
 import { EXTRA_DEFENSES } from "./defense-extra";
+import { DEFENSE_SCHEDULE } from "./defense-schedule";
 import { EXTRA_DIVISIONS } from "./division-extra";
+import { DYNASTIC_TRANSITIONS } from "./dynastic-transitions";
 import { MING_QING_PERIODS } from "./era-ming-qing";
 import { PRE_QIN_PERIODS } from "./era-pre-qin";
 import { QIN_HAN_PERIODS } from "./era-qin-han";
@@ -12,11 +15,15 @@ import { SONG_YUAN_PERIODS } from "./era-song-yuan";
 import { SUI_TANG_PERIODS } from "./era-sui-tang";
 import { WEI_JIN_PERIODS } from "./era-wei-jin";
 import { ISLAND_SEAS } from "./island-seas";
+import { EXTRA_MONARCHS } from "./monarch-supplement";
 import { TERRITORY_EVOLUTION } from "./territory-evolution";
 import { TERRITORY_PATCHES } from "./territory-patches";
+import { TERRITORY_REGIONS } from "./territory-regions";
 import type { ChronicleEra, ChronicleFigure, ChroniclePeriod, TerritoryPatch } from "./types";
+import { UPRISING_PROFILES } from "./uprising-profiles";
 import { UPRISING_SITES } from "./uprising-sites";
 import { WAR_STATS } from "./war-stats";
+import { ZONE_REGIONS } from "./zone-regions";
 
 /**
  * 历代疆域编年总注册表：20 期按编年排序（startYear 升序）。
@@ -54,6 +61,9 @@ export const CHRONICLE_PERIODS: readonly ChroniclePeriod[] = BASE_PERIODS.map((p
       return {
         ...polity,
         territoryStages: polity.territoryStages ?? evolution.stages?.[polity.id],
+        territoryRegions: [
+          ...(polity.territoryRegions ?? TERRITORY_REGIONS[period.id]?.[polity.id] ?? []),
+        ].sort((a, b) => a.sinceYear - b.sinceYear || (a.sinceMonth ?? 1) - (b.sinceMonth ?? 1)),
         islands: [
           ...(polity.islands ?? []),
           ...(ISLAND_SEAS[period.id]?.[polity.id] ?? []).filter(
@@ -62,20 +72,47 @@ export const CHRONICLE_PERIODS: readonly ChroniclePeriod[] = BASE_PERIODS.map((p
         ],
       };
     }),
-    controlZones: [...(period.controlZones ?? []), ...(evolution.zones ?? [])],
+    controlZones: [...(period.controlZones ?? []), ...(evolution.zones ?? [])].map((zone) => {
+      const regions = zone.regions ?? ZONE_REGIONS[period.id]?.[zone.id] ?? [];
+      return {
+        ...zone,
+        regions: [...regions].sort(
+          (a, b) => a.sinceYear - b.sinceYear || (a.sinceMonth ?? 1) - (b.sinceMonth ?? 1),
+        ),
+      };
+    }),
     territoryPatches: patches,
     context: (() => {
       const context = period.context ?? PERIOD_CONTEXTS[period.id] ?? {};
       const sites = UPRISING_SITES[period.id] ?? {};
-      if (!context.uprisings || Object.keys(sites).length === 0) return context;
+      const profiles = UPRISING_PROFILES[period.id] ?? {};
+      const baseMonarchs = PERIOD_MONARCHS[period.id] ?? context.monarchs ?? [];
+      const seenMonarchs = new Set<string>();
+      const monarchs = [...baseMonarchs, ...(EXTRA_MONARCHS[period.id] ?? [])].filter((entry) => {
+        const key = `${entry.name}-${entry.startYear}`;
+        if (seenMonarchs.has(key)) return false;
+        seenMonarchs.add(key);
+        return true;
+      });
+      const uprisings = context.uprisings?.map((uprising) => {
+        const profile = profiles[uprising.name];
+        return {
+          ...uprising,
+          ...(profile ?? {}),
+          ll: uprising.ll ?? sites[uprising.name],
+        };
+      });
       return {
         ...context,
-        uprisings: context.uprisings.map((uprising) => ({
-          ...uprising,
-          ll: uprising.ll ?? sites[uprising.name],
-        })),
+        monarchs,
+        uprisings,
+        primaryPolityId: context.primaryPolityId ?? period.polities[0]?.id,
       };
     })(),
+    // 更替过程跨期存在（如新莽介于两汉之间），旧朝期与新朝期都要能看到。
+    transitions: DYNASTIC_TRANSITIONS.filter(
+      (transition) => transition.fromPeriodId === period.id || transition.toPeriodId === period.id,
+    ),
     divisions: (() => {
       const names = new Set(period.divisions.map((division) => division.name));
       return [
@@ -88,7 +125,10 @@ export const CHRONICLE_PERIODS: readonly ChroniclePeriod[] = BASE_PERIODS.map((p
       return [
         ...period.defenses,
         ...(EXTRA_DEFENSES[period.id] ?? []).filter((defense) => !ids.has(defense.id)),
-      ];
+      ].map((defense) => ({
+        ...defense,
+        ...(DEFENSE_SCHEDULE[period.id]?.[defense.id] ?? {}),
+      }));
     })(),
     // 主档案 + 朝堂 / 王室 / 意难平 + 将领文官第二批；同期内同名以先出现者为准。
     figures: (() => {

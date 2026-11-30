@@ -125,6 +125,8 @@ export function ChronicleTimeline({
       city: 3,
       zone: 4,
       interregnum: 1,
+      transition: 2,
+      territory: 3,
     };
     const kept: ChronicleEvent[] = [];
     const counts = new WeakMap<ChronicleEvent, number>();

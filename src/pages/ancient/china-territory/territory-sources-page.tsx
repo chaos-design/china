@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 
+import { DATA_CAVEATS, ERA_BIBLIOGRAPHY, GENERAL_BIBLIOGRAPHY } from "./chronicle-bibliography";
 import { type ChronicleReference, referencesFor } from "./chronicle-references";
 import { MUSEUM_REFERENCES } from "./museum-references";
 import { CHRONICLE_ERAS, CHRONICLE_PERIODS, periodsOfEra } from "./registry";
@@ -34,8 +35,10 @@ export function TerritorySourcesPage() {
                     {referencesFor(period.id).map((ref: ChronicleReference) => (
                       <li key={ref.title}>
                         <a href={ref.url} target="_blank" rel="noreferrer">
-                          <em>{ref.kind}</em> {ref.title}
+                          <em>{ref.kind}</em> {ref.author}
+                          {ref.title}
                         </a>
+                        <span className="tch-sources-locator">{ref.locator} · 直达原文</span>
                       </li>
                     ))}
                   </ul>
@@ -44,6 +47,70 @@ export function TerritorySourcesPage() {
             </div>
           </section>
         ))}
+        <section className="tch-sources-era" aria-label="参考书目">
+          <h2>参考书目 · 近人研究与工具书</h2>
+          <p className="tch-sources-museum-intro">
+            书名、作者、出版者与出版年据通行版本著录；卷册 /
+            图幅定位可复核，未能核对原书页码者标「待核」，不虚构页码。
+          </p>
+          <div className="tch-sources-grid tch-biblio-grid">
+            {CHRONICLE_ERAS.map((era) => (
+              <article key={`biblio-${era}`} className="tch-biblio-card">
+                <h3>
+                  {ERA_LABELS[era]}
+                  <small>专门研究</small>
+                </h3>
+                <ul>
+                  {ERA_BIBLIOGRAPHY[era].map((entry) => (
+                    <li key={`${entry.author}-${entry.title}`}>
+                      <strong>
+                        {entry.author}《{entry.title}》
+                      </strong>
+                      <span>
+                        {entry.publisher}，{entry.year} · {entry.locator}
+                        {entry.status === "pending" ? "（版次待核）" : ""}
+                      </span>
+                      <em>{entry.usage}</em>
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            ))}
+            <article className="tch-biblio-card">
+              <h3>
+                通用工具书
+                <small>全站</small>
+              </h3>
+              <ul>
+                {GENERAL_BIBLIOGRAPHY.map((entry) => (
+                  <li key={`${entry.author}-${entry.title}`}>
+                    <strong>
+                      {entry.author}《{entry.title}》
+                    </strong>
+                    <span>
+                      {entry.publisher}，{entry.year} · {entry.locator}
+                      {entry.status === "pending" ? "（版次待核）" : ""}
+                    </span>
+                    <em>{entry.usage}</em>
+                  </li>
+                ))}
+              </ul>
+            </article>
+          </div>
+        </section>
+
+        <section className="tch-sources-era" aria-label="待考与缺失说明">
+          <h2>待考与缺失说明</h2>
+          <ul className="tch-sources-caveats">
+            {DATA_CAVEATS.map((caveat) => (
+              <li key={caveat.topic}>
+                <strong>{caveat.topic}</strong>
+                <span>{caveat.note}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
         <section className="tch-sources-era" aria-label="博物馆与数字馆藏">
           <h2>博物馆与数字馆藏</h2>
           <p className="tch-sources-museum-intro">
@@ -71,7 +138,9 @@ export function TerritorySourcesPage() {
         <p className="tch-sources-note">
           共 {CHRONICLE_PERIODS.length}{" "}
           期。每条文献均直达对应篇章或卷次的原文页（中国哲学书电子化计划 / 维基文库）；另附{" "}
-          {MUSEUM_REFERENCES.length} 条博物馆与数字馆藏参考。
+          {MUSEUM_REFERENCES.length} 条博物馆与数字馆藏参考，
+          {GENERAL_BIBLIOGRAPHY.length + Object.values(ERA_BIBLIOGRAPHY).flat().length}{" "}
+          条近人论著与工具书（书目信息可复核，页码未核者标「待核」）。
         </p>
       </div>
     </article>

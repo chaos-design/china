@@ -101,7 +101,9 @@ const MAP_VIEW = { center: [35.5, 105] as [number, number], zoom: 4.4 };
 const ESRI_ATTRIBUTION = "© Esri, Maxar, Earthstar Geographics";
 const AMAP_ATTRIBUTION = "© AutoNavi (高德地图)";
 /** 地图是页面的核心内容：取景只留极窄边距，让朝代疆域尽量填满视口。 */
-const FIT_PADDING_TOP_LEFT: [number, number] = [16, 16];
+// 左侧编年目录 / 君主控制条约占 210px：取景时留出同等空白，西侧疆域
+// （如唐之安西、清之新疆）不会被浮层盖住。
+const FIT_PADDING_TOP_LEFT: [number, number] = [210, 16];
 /** 右侧浮层占 320px：取景只偏移疆域中心，地图瓦片仍铺满整幅（无黑块）。 */
 const FIT_PADDING_BOTTOM_RIGHT: [number, number] = [340, 40];
 const FIT_MAX_ZOOM = 6.5;
@@ -673,8 +675,8 @@ export function createTerritoryScene(
         const target = map.containerPointToLatLng([from.x + placement.dx, from.y + placement.dy]);
         L.polyline([entry.latlng, [target.lat, target.lng]], {
           color: entry.leaderColor,
-          weight: 1,
-          opacity: 0.5,
+          weight: 1.4,
+          opacity: 0.8,
           interactive: false,
         }).addTo(entry.group);
       }
@@ -694,6 +696,9 @@ export function createTerritoryScene(
         return area(b.ring) - area(a.ring);
       });
     for (const polity of politySpecs) {
+      // 区域时间线会把一个政权拆成多块相邻区域：描边压细、压淡，
+      // 避免内部接缝看起来像国界线。
+      const multiRegion = polity.rings.filter((ring) => ring.kind === "own").length > 1;
       for (const ring of polity.rings) {
         const absorbed = ring.kind === "absorbed";
         const gain = ring.kind === "gain";
@@ -709,10 +714,12 @@ export function createTerritoryScene(
             : late
               ? fadeTowardLate(polity.color, lateFade * 0.65)
               : polity.color;
+        const merged = multiRegion && ring.kind === "own";
         const polygon = L.polygon(ring.ring, {
           color: ringColor,
-          weight: faded ? 0.8 : gain || island ? 1.5 : 1.2,
-          opacity: faded ? 0.55 : late ? 0.95 - lateFade * 0.25 : 0.95,
+          // 多块相邻区域不描内部边，统一由 polity.outline 画外轮廓。
+          weight: merged ? 0 : faded ? 0.8 : gain || island ? 1.5 : 1.6,
+          opacity: merged ? 0 : faded ? 0.55 : late ? 0.95 - lateFade * 0.25 : 0.95,
           fillColor: ringColor,
           fillOpacity:
             (faded ? 0.1 : gain || island ? 0.34 : 0.26) * (late ? 1 - lateFade * 0.5 : 1),
@@ -787,6 +794,18 @@ export function createTerritoryScene(
           );
         }
       }
+      // 合并轮廓：一条连续外边界，比逐块描边更清楚，也不会出现内部接缝。
+      if (polity.outline?.length) {
+        for (const segment of polity.outline) {
+          L.polyline([segment.from, segment.to], {
+            color: polity.color,
+            weight: 1.9,
+            opacity: 0.95,
+            interactive: false,
+            className: "tch-territory-outline",
+          }).addTo(baseGroup);
+        }
+      }
       if (polity.looseRing) {
         // 羁縻 / 附属藩国用专属紫色虚线，和实控疆域一眼分开。
         const loose = L.polygon(polity.looseRing, {
@@ -832,17 +851,33 @@ export function createTerritoryScene(
     // 在主图上与王朝疆域并列展示，表达「国与国、起义军、藩王割据」的军事冲突。
     for (const zone of buildZoneSpecs(period, month)) {
       const color = zone.kind === "uprising" ? "#e0533f" : "#b58cff";
-      L.polygon(zone.ring, {
-        pane: "tchWarPane",
-        color,
-        weight: 1.4,
-        opacity: 0.85,
-        fillColor: color,
-        fillOpacity: 0.13,
-        dashArray: "5 4",
-        interactive: false,
-        className: "tch-territory is-uprising-zone",
-      }).addTo(baseGroup);
+      // 起义地盘可能同时保有多块区域：相邻的合并成一条外轮廓，
+      // 飞地仍各自闭合；内部不再画虚线接缝。
+      const merged = Boolean(zone.outline?.length);
+      for (const shape of zone.rings.length > 0 ? zone.rings : [{ ring: zone.ring }]) {
+        L.polygon(shape.ring, {
+          pane: "tchWarPane",
+          color,
+          weight: merged ? 0 : 1.4,
+          opacity: merged ? 0 : 0.85,
+          fillColor: color,
+          fillOpacity: 0.13,
+          dashArray: merged ? undefined : "5 4",
+          interactive: false,
+          className: "tch-territory is-uprising-zone",
+        }).addTo(baseGroup);
+      }
+      for (const segment of zone.outline ?? []) {
+        L.polyline([segment.from, segment.to], {
+          pane: "tchWarPane",
+          color,
+          weight: 1.8,
+          opacity: 0.9,
+          dashArray: "5 4",
+          interactive: false,
+          className: "tch-territory-outline",
+        }).addTo(baseGroup);
+      }
       const zoneText = zone.kind === "uprising" ? `▲ ${zone.name}` : `割据 · ${zone.name}`;
       addLabel(
         baseGroup,
@@ -905,7 +940,7 @@ export function createTerritoryScene(
       baseGroup.addLayer(marker);
     }
 
-    for (const defense of buildDefenseSpecs(period)) {
+    for (const defense of buildDefenseSpecs(period, month)) {
       if (defense.line) {
         const line = L.polyline(defense.line, {
           color: "#ffb347",
@@ -1247,9 +1282,9 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
       ]);
       L.polyline([entry.latlng, [target.lat, target.lng]], {
         color: entry.leaderColor,
-        weight: 1,
-        opacity: 0.55,
-        dashArray: "2 3",
+        weight: 1.3,
+        opacity: 0.85,
+        dashArray: "3 2",
         interactive: false,
       }).addTo(leaderGroup);
     }
@@ -1266,29 +1301,52 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
       return;
     }
     for (const polity of buildPolitySpecs(currentPeriod, currentMonth)) {
+      const multiRegion = polity.rings.filter((ring) => ring.kind === "own").length > 1;
       for (const ring of polity.rings) {
         const faded = ring.kind === "absorbed" || ring.kind === "loss" || ring.kind === "sea";
+        const merged = multiRegion && ring.kind === "own";
         L.polygon(ring.ring, {
           color: ring.kind === "loss" ? "#8b949e" : polity.color,
-          weight: 1,
-          opacity: faded ? 0.45 : 0.8,
+          weight: merged ? 0 : faded ? 1 : 1.2,
+          opacity: merged ? 0 : faded ? 0.45 : 0.85,
           fillColor: ring.kind === "loss" ? "#8b949e" : polity.color,
           fillOpacity: 0.12,
           dashArray: faded ? "3 4" : undefined,
           interactive: false,
         }).addTo(contextGroup);
       }
+      for (const segment of polity.outline ?? []) {
+        L.polyline([segment.from, segment.to], {
+          color: polity.color,
+          weight: 1.2,
+          opacity: 0.85,
+          interactive: false,
+        }).addTo(contextGroup);
+      }
     }
     for (const zone of buildZoneSpecs(currentPeriod, currentMonth)) {
-      L.polygon(zone.ring, {
-        color: zone.kind === "uprising" ? "#e0533f" : zone.color,
-        weight: 1.4,
-        opacity: 0.85,
-        fillColor: zone.kind === "uprising" ? "#e0533f" : zone.color,
-        fillOpacity: 0.16,
-        dashArray: "4 4",
-        interactive: false,
-      }).addTo(contextGroup);
+      const color = zone.kind === "uprising" ? "#e0533f" : zone.color;
+      const merged = Boolean(zone.outline?.length);
+      for (const shape of zone.rings.length > 0 ? zone.rings : [{ ring: zone.ring }]) {
+        L.polygon(shape.ring, {
+          color,
+          weight: merged ? 0 : 1.4,
+          opacity: merged ? 0 : 0.85,
+          fillColor: color,
+          fillOpacity: 0.16,
+          dashArray: merged ? undefined : "4 4",
+          interactive: false,
+        }).addTo(contextGroup);
+      }
+      for (const segment of zone.outline ?? []) {
+        L.polyline([segment.from, segment.to], {
+          color,
+          weight: 1.2,
+          opacity: 0.9,
+          dashArray: "4 4",
+          interactive: false,
+        }).addTo(contextGroup);
+      }
     }
     for (const capital of buildCapitalSpecs(currentPeriod, currentMonth)) {
       // 国都回退视图已经用金色圆圈 +「国都 · X」标出同一地点，
@@ -1307,7 +1365,7 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
         (dx, dy) => capitalIcon(capital.color, capital.kind, capital.name, capital.changed, dx, dy),
       );
     }
-    for (const defense of buildDefenseSpecs(currentPeriod)) {
+    for (const defense of buildDefenseSpecs(currentPeriod, currentMonth)) {
       if (defense.line) {
         L.polyline(defense.line, {
           color: "#ffb347",

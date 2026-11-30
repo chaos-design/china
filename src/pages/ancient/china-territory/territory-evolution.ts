@@ -81,6 +81,9 @@ export const TERRITORY_EVOLUTION: Record<string, TerritoryEvolution> = {
         stage("qin-chuyi", -221, rect(102, 25, 122, 41), "初并六国，疆域东至东海、西至陇西", {
           phase: "peak",
         }),
+        stage("qin-henan", -215, rect(101, 21, 123, 42), "蒙恬北击匈奴取河套，筑长城连属", {
+          phase: "peak",
+        }),
         stage(
           "qin-lingnan",
           -214,
@@ -91,9 +94,6 @@ export const TERRITORY_EVOLUTION: Record<string, TerritoryEvolution> = {
             phase: "peak",
           },
         ),
-        stage("qin-henan", -215, rect(101, 21, 123, 42), "蒙恬北击匈奴取河套，筑长城连属", {
-          phase: "peak",
-        }),
       ],
     },
   },

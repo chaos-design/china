@@ -191,35 +191,39 @@ describe("chronicle control resolution", () => {
     // 叛军地盘随战事扩大：从河北到两京之间。
     expect(zone(early)?.ring).toBeDefined();
     expect(zone(peak)?.ring).toBeDefined();
-    expect(zone(peak)?.stageNote).toMatch(/两京/);
+    expect(zone(peak)?.stageNote).toMatch(/河北|河南/);
+    // 区域时间线：叛军同时保有多块地盘，而不是一整块大环。
+    expect(zone(peak)?.rings.length).toBeGreaterThan(1);
     // 平叛后地盘退出图面。
     expect(zone(after)).toBeUndefined();
     // 朝代主疆域本身也随阶段演变（西汉河西 → 西域都护）。
     const han = CHRONICLE_PERIODS.find((period) => period.id === "xi-han")!;
-    const ownRing = (month: number) =>
+    const ownRings = (month: number) =>
       resolvePeriodAt(han, month)
         .polities.find((entry) => entry.polity.id === "han-empire")!
-        .rings.find((ring) => ring.kind === "own")!;
-    expect(ownRing(toMonthIndex(-110, 1)).stageId).toBe("han-hexi");
-    expect(ownRing(toMonthIndex(-50, 1)).stageId).toBe("han-xiyu");
-    expect(ownRing(toMonthIndex(-110, 1)).ring).not.toEqual(ownRing(toMonthIndex(-50, 1)).ring);
+        .rings.filter((ring) => ring.kind === "own");
+    // 河西、西域是先后「并入」的区域：后一年在控区域集合更大。
+    expect(ownRings(toMonthIndex(-110, 1)).some((ring) => ring.stageId === "wh-hexi")).toBe(true);
+    expect(ownRings(toMonthIndex(-50, 1)).some((ring) => ring.stageId === "wh-xiyu")).toBe(true);
+    expect(ownRings(toMonthIndex(-50, 1)).length).toBeGreaterThan(
+      ownRings(toMonthIndex(-110, 1)).length,
+    );
   });
 
-  it("interpolates stages month by month instead of hard-switching the ring", () => {
+  it("adds and removes territory regions by month instead of resizing one block", () => {
     const han = CHRONICLE_PERIODS.find((period) => period.id === "xi-han")!;
     const own = (year: number, month: number) =>
       resolvePeriodAt(han, toMonthIndex(year, month))
         .polities.find((entry) => entry.polity.id === "han-empire")!
-        .rings.find((ring) => ring.kind === "own")!;
-    // 河西阶段（-121）生效后的 12 个月里，ringKey 逐月变化 → 触发地图重绘。
-    const first = own(-121, 1);
-    const later = own(-121, 6);
-    expect(first.ringKey).toMatch(/^han-hexi:/);
-    expect(later.ringKey).toMatch(/^han-hexi:/);
-    expect(first.ringKey).not.toBe(later.ringKey);
-    expect(first.ring).not.toEqual(later.ring);
-    // 过渡窗口结束后稳定在该阶段的静态环。
-    expect(own(-119, 1).ringKey).toBe("han-hexi");
+        .rings.filter((ring) => ring.kind === "own");
+    // 前 121 年取河西之前没有河西；之后有；前 60 年再并西域。
+    expect(own(-130, 1).some((ring) => ring.stageId === "wh-hexi")).toBe(false);
+    expect(own(-120, 1).some((ring) => ring.stageId === "wh-hexi")).toBe(true);
+    expect(own(-50, 1).some((ring) => ring.stageId === "wh-xiyu")).toBe(true);
+    // 区域 ID 进入签名，新增地块会触发重绘。
+    expect(own(-120, 1).map((ring) => ring.stageId)).not.toEqual(
+      own(-50, 1).map((ring) => ring.stageId),
+    );
   });
 
   it("advances staged war patches (ceded territory grows then stops)", () => {

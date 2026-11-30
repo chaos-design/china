@@ -7,7 +7,58 @@
 export interface ChronicleReference {
   title: string;
   kind: "正史" | "别史" | "地理" | "方志";
+  /** 撰者 / 编者（据通行题署；旧题作者加「旧题」）。 */
+  author: string;
+  /** 卷次 / 篇目定位（从书名中拆出，便于按卷复核）。 */
+  locator: string;
   url: string;
+}
+
+/** 书名 → 撰者。只列本文件实际用到的典籍，题署有争议者标「旧题」。 */
+const BOOK_AUTHORS: Record<string, string> = {
+  史记: "司马迁",
+  汉书: "班固",
+  后汉书: "范晔",
+  三国志: "陈寿",
+  晋书: "房玄龄等",
+  宋书: "沈约",
+  南齐书: "萧子显",
+  魏书: "魏收",
+  隋书: "魏征等",
+  旧唐书: "刘昫等",
+  新唐书: "欧阳修、宋祁",
+  旧五代史: "薛居正等",
+  新五代史: "欧阳修",
+  宋史: "脱脱等",
+  金史: "脱脱等",
+  元史: "宋濂等",
+  明史: "张廷玉等",
+  清史稿: "赵尔巽等",
+  春秋左传: "旧题左丘明",
+  国语: "旧题左丘明",
+  战国策: "刘向编",
+  周礼: "旧题周公旦",
+  尚书: "旧题孔子编",
+  水经注: "郦道元",
+  元和郡县图志: "李吉甫",
+  太平寰宇记: "乐史",
+  十六国春秋: "崔鸿",
+};
+
+/** 从《书名·篇目》拆出书名与篇目；无篇目时 locator 记为「全书」。 */
+function splitTitle(title: string): { book: string; locator: string } {
+  const inner = title.replace(/^《/, "").replace(/》.*$/, "");
+  const [book, ...rest] = inner.split("·");
+  return { book, locator: rest.length > 0 ? rest.join("·") : "全书" };
+}
+
+function enrich(reference: Omit<ChronicleReference, "author" | "locator">): ChronicleReference {
+  const { book, locator } = splitTitle(reference.title);
+  return {
+    ...reference,
+    author: BOOK_AUTHORS[book] ?? "撰者待考",
+    locator,
+  };
 }
 
 /** ctext 的简体全文页；路径须是具体篇章，不用 `zh` / `zhs` 这类站点入口。 */
@@ -21,7 +72,10 @@ export function referencesFor(periodId: string): readonly ChronicleReference[] {
   return CHRONICLE_REFERENCES[periodId] ?? [];
 }
 
-export const CHRONICLE_REFERENCES: Record<string, readonly ChronicleReference[]> = {
+const PRIMARY_REFERENCES: Record<
+  string,
+  readonly Omit<ChronicleReference, "author" | "locator">[]
+> = {
   xia: [
     { title: "《史记·夏本纪》", kind: "正史", url: ctext("shiji/xia-ben-ji/zhs") },
     { title: "《尚书·禹贡》", kind: "地理", url: ctext("shang-shu/tribute-of-yu/zhs") },
@@ -105,3 +159,12 @@ export const CHRONICLE_REFERENCES: Record<string, readonly ChronicleReference[]>
     },
   ],
 };
+
+/**
+ * 对外导出：为每条文献补上撰者与卷次定位（保持每期数组引用稳定，
+ * 供 pages / menu 直接复用，不重复计算）。
+ */
+export const CHRONICLE_REFERENCES: Record<string, readonly ChronicleReference[]> =
+  Object.fromEntries(
+    Object.entries(PRIMARY_REFERENCES).map(([periodId, list]) => [periodId, list.map(enrich)]),
+  );

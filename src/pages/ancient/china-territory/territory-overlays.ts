@@ -1,5 +1,6 @@
 import { resolvePeriodAt } from "./chronicle-control";
 import { periodStartMonth, toMonthIndex } from "./chronicle-time";
+import { unionBoundarySegments } from "./territory-clip";
 import type { AdminDivision, ChroniclePeriod, LngLat, WarEvent, WarOp } from "./types";
 
 /**
@@ -102,6 +103,11 @@ export interface PolityRingSpec {
   phase?: "rise" | "peak" | "decline";
 }
 
+export interface BoundarySpec {
+  from: [number, number];
+  to: [number, number];
+}
+
 export interface PolitySpec {
   id: string;
   name: string;
@@ -115,6 +121,8 @@ export interface PolitySpec {
   looseRing?: Array<[number, number]>;
   /** 政权名标注锚点 [lat, lng]（own 环包围盒中心）。 */
   labelAt: [number, number];
+  /** 多块相邻区域的合并外轮廓。 */
+  outline?: BoundarySpec[];
   /** 已并入的政权名（按并入时间）。 */
   absorbedNames: string[];
   /** 分裂期非主体政权（割据势力），用于地图标签与右栏区分。 */
@@ -189,7 +197,12 @@ export function buildUprisingSpecs(period: ChroniclePeriod): UprisingSpec[] {
 export interface ZoneSpec {
   id: string;
   name: string;
+  /** 最大一块（标签 / 兼容）。 */
   ring: Array<[number, number]>;
+  /** 当前保有的全部地块（区域时间线可能多块）。 */
+  rings: Array<{ ring: Array<[number, number]>; regionName?: string }>;
+  /** 合并后的外轮廓（多块相邻时只留外边界，不画内部接缝）。 */
+  outline?: BoundarySpec[];
   /** 当前归属方颜色；无人控制时用警示色。 */
   color: string;
   polityName: string | null;
@@ -202,18 +215,38 @@ export interface ZoneSpec {
 /** 把 controlZones 折叠到当前月份：范围随阶段演变，归属随变更迁移。 */
 export function buildZoneSpecs(period: ChroniclePeriod, month?: number): ZoneSpec[] {
   const resolved = resolvePeriodAt(period, month ?? periodStartMonth(period));
-  return resolved.zones.map((zone) => ({
-    id: zone.zone.id,
-    name: zone.zone.name,
-    ring: insetRing(
-      smoothRing(zone.ring, { seed: `${period.id}/${zone.zone.id}`, wobble: 0.02 }),
-    ).map(toLatLng),
-    color: zone.polity?.color ?? "#e0533f",
-    polityName: zone.polity?.name ?? null,
-    kind: zone.zone.kind ?? "fringe",
-    note: zone.zone.note,
-    stageNote: zone.stageNote,
-  }));
+  return resolved.zones.map((zone) => {
+    const multi = zone.rings.length > 1;
+    return {
+      id: zone.zone.id,
+      name: zone.zone.name,
+      ring: insetRing(
+        smoothRing(zone.ring, { seed: `${period.id}/${zone.zone.id}`, wobble: 0.02 }),
+      ).map(toLatLng),
+      rings: zone.rings.map((item, index) => ({
+        ring: multi
+          ? item.ring.map(toLatLng)
+          : insetRing(
+              smoothRing(item.ring, {
+                seed: `${period.id}/${zone.zone.id}/${item.region?.id ?? index}`,
+                wobble: 0.02,
+              }),
+            ).map(toLatLng),
+        regionName: item.region?.name,
+      })),
+      outline: multi
+        ? unionBoundarySegments(zone.rings.map((item) => item.ring)).map((segment) => ({
+            from: toLatLng(segment.from),
+            to: toLatLng(segment.to),
+          }))
+        : undefined,
+      color: zone.polity?.color ?? "#e0533f",
+      polityName: zone.polity?.name ?? null,
+      kind: zone.zone.kind ?? "fringe",
+      note: zone.zone.note,
+      stageNote: zone.stageNote,
+    };
+  });
 }
 
 export interface DefenseSpec {
@@ -313,46 +346,72 @@ export function insetRing(
   return ring.map(([lng, lat]) => [cx + (lng - cx) * factor, cy + (lat - cy) * factor]);
 }
 
-function ringArea(ring: readonly (readonly [number, number])[]): number {
-  let sum = 0;
-  for (let i = 1; i < ring.length; i += 1) {
-    sum += ring[i - 1][0] * ring[i][1] - ring[i][0] * ring[i - 1][1];
-  }
-  return Math.abs(sum / 2);
-}
-
 /** 一期的全部政权图层规格（当前月份的控制图：主疆域 + 已并入 + 羁縻 + 名称标注）。 */
 export function buildPolitySpecs(period: ChroniclePeriod, month?: number): PolitySpec[] {
   const resolved = resolvePeriodAt(period, month ?? periodStartMonth(period));
   // 「极盛大环」只用于分裂期辨识主体，实际绘制取当前月的阶段环。
-  const areaOf = (rings: readonly { ring: readonly (readonly [number, number])[] }[]): number =>
-    Math.max(0, ...rings.map((ring) => ringArea(ring.ring)));
-  const largestId =
-    resolved.activePolities.length > 1
-      ? [...resolved.activePolities].sort((a, b) => areaOf(b.rings) - areaOf(a.rings))[0].polity.id
-      : null;
+  // 区域时间线会把政权拆成多块：面积取所有 own 环之和，避免「唐」因单块
+  // 比吐蕃小而被误判为割据。
+  // 「割据」只标真正的割据势力（controlZones kind = regional / fringe），
+  // 不再按面积把辽、西夏、吐蕃这类并立政权误标成割据。
+  const regionalIds = new Set(
+    (period.controlZones ?? [])
+      .filter((zone) => zone.kind === "regional" || zone.kind === "fringe")
+      .map((zone) => zone.polityId),
+  );
   return resolved.activePolities.map((entry, index) => {
     const polity = entry.polity;
     const color = distinctColor(polity.color, index, resolved.activePolities.length);
-    const currentRing = entry.rings.find((ring) => ring.kind === "own")?.ring ?? polity.territory;
-    const ownRing = insetRing(
-      smoothRing(currentRing, {
-        seed: `${period.id}/${polity.id}`,
-        wobble: 0.012,
-      }),
-    );
+    // 区域时间线下一个政权会有多块「own」环：标签取面积最大的一块，
+    // 避免把「唐」标在关中一隅、偏离主体。
+    const ownRings = entry.rings.filter((ring) => ring.kind === "own");
+    const multiRegion = ownRings.length > 1;
+    // 标签锚定在「包含都城的区域」，避免唐标在江南、清标在满洲。
+    const capital = polity.capitals[0]?.ll;
+    const holdsCapital = (ring: readonly (readonly [number, number])[]) => {
+      if (!capital) return false;
+      const xs = ring.map((point) => point[0]);
+      const ys = ring.map((point) => point[1]);
+      return (
+        capital[0] >= Math.min(...xs) &&
+        capital[0] <= Math.max(...xs) &&
+        capital[1] >= Math.min(...ys) &&
+        capital[1] <= Math.max(...ys)
+      );
+    };
+    const currentRing =
+      ownRings.find((ring) => holdsCapital(ring.ring))?.ring ??
+      ownRings[0]?.ring ??
+      polity.territory;
+    const smoothedOwn = smoothRing(currentRing, {
+      seed: `${period.id}/${polity.id}`,
+      wobble: 0.012,
+    });
+    // 多块相邻区域不能再逐块内缩，否则接缝会变成肉眼可见的白色裂缝。
+    const ownRing = multiRegion ? smoothedOwn : insetRing(smoothedOwn);
+    const outline = multiRegion
+      ? unionBoundarySegments(ownRings.map((ring) => ring.ring)).map((segment) => ({
+          from: toLatLng(segment.from),
+          to: toLatLng(segment.to),
+        }))
+      : undefined;
     return {
       id: polity.id,
       name: polity.name,
       color,
       note: polity.note,
       rings: entry.rings.map((ring) => ({
-        ring: insetRing(
-          smoothRing(ring.ring, {
-            seed: `${period.id}/${ring.fromPolity?.id ?? polity.id}`,
-            wobble: 0.018,
-          }),
-        ).map(toLatLng),
+        // 多块相邻区域用原始环填充，才能与合并轮廓严丝合缝；
+        // 单块疆域仍做平滑 + 内缩，保持手绘质感。
+        ring:
+          ring.kind === "own" && multiRegion
+            ? ring.ring.map(toLatLng)
+            : insetRing(
+                smoothRing(ring.ring, {
+                  seed: `${period.id}/${ring.fromPolity?.id ?? polity.id}`,
+                  wobble: 0.018,
+                }),
+              ).map(toLatLng),
         kind: ring.kind,
         fromName: ring.fromName ?? ring.fromPolity?.name,
         sinceYear: ring.sinceYear,
@@ -370,8 +429,9 @@ export function buildPolitySpecs(period: ChroniclePeriod, month?: number): Polit
           }).map(toLatLng)
         : undefined,
       labelAt: bboxCenter(currentRing),
+      outline,
       absorbedNames: entry.absorbedNames,
-      regional: largestId != null && entry.polity.id !== largestId,
+      regional: regionalIds.has(polity.id),
     };
   });
 }
@@ -491,8 +551,26 @@ export function buildCitySpecs(period: ChroniclePeriod, month?: number): CitySpe
 }
 
 /** 一期的边防要素：线状（长城/运河/边墙，轻度曲线化）与点状（边镇/要塞）。 */
-export function buildDefenseSpecs(period: ChroniclePeriod): DefenseSpec[] {
-  return period.defenses.map((defense) => ({
+export function buildDefenseSpecs(period: ChroniclePeriod, month?: number): DefenseSpec[] {
+  // 给了月份就按「修筑 / 废弃」年份过滤：长城、边墙、军镇随经营推进逐步出现，
+  // 不给月份（测试、图例）则返回全期条目。
+  const visible = period.defenses.filter((defense) => {
+    if (month == null) return true;
+    if (
+      defense.sinceYear != null &&
+      month < toMonthIndex(defense.sinceYear, defense.sinceMonth ?? 1)
+    ) {
+      return false;
+    }
+    if (
+      defense.untilYear != null &&
+      month > toMonthIndex(defense.untilYear, defense.untilMonth ?? 12)
+    ) {
+      return false;
+    }
+    return true;
+  });
+  return visible.map((defense) => ({
     id: defense.id,
     name: defense.name,
     kind: defense.kind,

@@ -2,8 +2,15 @@ import { useEffect, useState } from "react";
 
 import { cn } from "../../../lib/utils";
 import { referencesFor } from "./chronicle-references";
+import { EVENT_COLORS, FIGURE_COLORS } from "./chronicle-stages";
 import { CHRONICLE_ERAS, CHRONICLE_PERIODS, periodsOfEra } from "./registry";
-import { type ChronicleEra, ERA_COLORS, ERA_LABELS } from "./types";
+import {
+  type ChronicleEra,
+  type ChroniclePolity,
+  ERA_COLORS,
+  ERA_LABELS,
+  FIGURE_STANCE_LABELS,
+} from "./types";
 
 /**
  * 左侧朝代编年：按时代分组的 20 期列表，当前期朱色高亮。
@@ -19,6 +26,8 @@ type MenuTab = "chronicle" | "legend";
 
 interface ChronicleMenuProps {
   periodIndex: number;
+  /** 本期政权（图例中按政权色排列，与地图 / 君主条同色）；缺省则只显示通用图例。 */
+  polities?: readonly ChroniclePolity[];
   onSelect: (index: number) => void;
 }
 
@@ -27,9 +36,18 @@ function globalIndex(id: string): number {
   return CHRONICLE_PERIODS.findIndex((period) => period.id === id);
 }
 
+/** 图例深链：?legend=1 直接打开图例页，便于分享「颜色怎么读」。 */
+function readInitialTab(): MenuTab {
+  if (typeof window === "undefined") return "chronicle";
+  return new URLSearchParams(window.location.search).get("legend") === "1" ? "legend" : "chronicle";
+}
+
 /** 默认收起：只有用户显式展开过（存 "1"）才恢复展开状态。 */
 function readStoredOpen(): boolean {
   if (typeof window === "undefined") return false;
+  // 图例 / 目录深链需要展开才看得见，直接以展开状态进入。
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("legend") === "1" || params.get("menu") === "1") return true;
   try {
     return window.localStorage.getItem(STORAGE_KEY) === "1";
   } catch {
@@ -50,9 +68,9 @@ const LEGEND_ITEMS = [
   { glyph: "┄", text: "紫虚线＝藩属羁縻（非实控）" },
 ];
 
-export function ChronicleMenu({ periodIndex, onSelect }: ChronicleMenuProps) {
+export function ChronicleMenu({ periodIndex, polities = [], onSelect }: ChronicleMenuProps) {
   const [open, setOpen] = useState(readStoredOpen);
-  const [tab, setTab] = useState<MenuTab>("chronicle");
+  const [tab, setTab] = useState<MenuTab>(readInitialTab);
   const [collapsedEras, setCollapsedEras] = useState<ReadonlySet<ChronicleEra>>(() => new Set());
   const [expandedPeriod, setExpandedPeriod] = useState<string | null>(null);
 
@@ -132,6 +150,44 @@ export function ChronicleMenu({ periodIndex, onSelect }: ChronicleMenuProps) {
 
       {tab === "legend" ? (
         <div className="tch-menu-legend" role="tabpanel" aria-label="图例说明">
+          <h3 className="tch-legend-title">本期政权色</h3>
+          <ul className="tch-legend-swatches">
+            {polities.map((polity) => (
+              <li key={polity.id}>
+                <i aria-hidden="true" style={{ background: polity.color }} />
+                <span>{polity.name}</span>
+              </li>
+            ))}
+          </ul>
+          <h3 className="tch-legend-title">事件与阶段色</h3>
+          <ul className="tch-legend-swatches">
+            <li>
+              <i aria-hidden="true" style={{ background: EVENT_COLORS.uprising }} />
+              <span>起义 / 民变（进程由起事到败亡或改朝）</span>
+            </li>
+            <li>
+              <i aria-hidden="true" style={{ background: EVENT_COLORS.war }} />
+              <span>战争推进（战役阶段）</span>
+            </li>
+            <li>
+              <i aria-hidden="true" style={{ background: EVENT_COLORS.transition }} />
+              <span>朝代更替（起事 → 成军 → 立政 → 代立）</span>
+            </li>
+            <li>
+              <i aria-hidden="true" style={{ background: EVENT_COLORS.territory }} />
+              <span>疆域阶段（扩张 / 鼎盛 / 收缩）</span>
+            </li>
+          </ul>
+          <h3 className="tch-legend-title">人物立场色</h3>
+          <ul className="tch-legend-swatches">
+            {(["loyal", "treacherous", "notable"] as const).map((stance) => (
+              <li key={stance}>
+                <i aria-hidden="true" style={{ background: FIGURE_COLORS[stance] }} />
+                <span>{FIGURE_STANCE_LABELS[stance]}</span>
+              </li>
+            ))}
+          </ul>
+          <h3 className="tch-legend-title">地图符号</h3>
           <ul>
             {LEGEND_ITEMS.map((item) => (
               <li key={item.glyph}>

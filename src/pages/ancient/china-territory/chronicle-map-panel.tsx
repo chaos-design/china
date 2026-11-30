@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { cn } from "../../../lib/utils";
 import { controlSignature, type ResolvedPeriod } from "./chronicle-control";
+import { monarchGroups } from "./chronicle-stages";
 import { formatYearMonth, fromMonthIndex, warStartMonth } from "./chronicle-time";
 import {
   type BattleInsetScene,
@@ -52,14 +53,6 @@ interface ChronicleMapPanelProps {
   /** 当前月在位君主（左上角可展开信息条）。 */
   monarchLabel?: string;
   /** 本期全部君主谱（展开后列出，含大汗）。 */
-  monarchs: readonly {
-    name: string;
-    title: string;
-    startYear: number;
-    endYear: number;
-    startMonth?: number;
-    endMonth?: number;
-  }[];
   layers: LayerVisibility;
   /** 正在小地图里逐阶段模拟的战役；结束后回调页面继续推进时间轴。 */
   simulatingWarId: string | null;
@@ -75,8 +68,6 @@ export function ChronicleMapPanel({
   resolved,
   activeWar,
   pastWars,
-  monarchLabel,
-  monarchs,
   layers,
   simulatingWarId,
   onSimulationComplete,
@@ -213,7 +204,13 @@ export function ChronicleMapPanel({
   }, [scene, layers]);
 
   const date = fromMonthIndex(month);
-  const briefingOpen = closedBriefingFor !== (activeWar?.id ?? null);
+  // ?briefing=0 直接以「收起战役推进」进入，便于分享一张不带浮窗的疆域图。
+  const forceBriefingClosed =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("briefing") === "0";
+  const briefingOpen = !forceBriefingClosed && closedBriefingFor !== (activeWar?.id ?? null);
+  // 左侧只显示「此刻在位」的君主，按政权分组、主朝在前；完整世系在右栏。
+  const reigningGroups = monarchGroups(period, month).filter((group) => group.reigning.length > 0);
   return (
     <section className="tch-map-panel" aria-label="疆域沙盘地图">
       <div ref={containerRef} className="tch-map-container" />
@@ -232,7 +229,7 @@ export function ChronicleMapPanel({
         </svg>
         <span>N</span>
       </div>
-      <details className="tch-control-strip" open>
+      <details className="tch-control-strip">
         <summary>
           <span className="tch-control-date">{formatYearMonth(date)}</span>
           {resolved.activePolities.map((entry) => (
@@ -248,24 +245,28 @@ export function ChronicleMapPanel({
           </span>
         </summary>
         <div className="tch-control-body">
-          {monarchLabel ? <p className="tch-control-current">在位：{monarchLabel}</p> : null}
           <h4>当朝君主 / 大汗</h4>
-          <ul className="tch-control-monarchs">
-            {monarchs.length ? (
-              monarchs.map((monarch) => (
-                <li key={`${monarch.name}-${monarch.startYear}`}>
-                  <strong>{monarch.name}</strong>
-                  <em>{monarch.title}</em>
-                  <span>
-                    {formatYearMonth({ year: monarch.startYear, month: monarch.startMonth ?? 1 })} —{" "}
-                    {formatYearMonth({ year: monarch.endYear, month: monarch.endMonth ?? 12 })}
-                  </span>
-                </li>
-              ))
-            ) : (
-              <li className="is-empty">本期无明确在位君主记载</li>
-            )}
-          </ul>
+          {reigningGroups.length > 0 ? (
+            <ul className="tch-control-reigning" aria-label="本月在位君主">
+              {reigningGroups.map((group, index) =>
+                group.reigning.map((monarch) => (
+                  <li key={`now-${group.polityId ?? "other"}-${monarch.name}-${monarch.startYear}`}>
+                    <i style={{ background: group.color }} aria-hidden="true" />
+                    <b>
+                      {group.polityName}
+                      {index === 0 ? <em className="tch-primary-tag">主朝</em> : null}
+                    </b>
+                    <span>
+                      {monarch.name} · {monarch.title}
+                    </span>
+                  </li>
+                )),
+              )}
+            </ul>
+          ) : (
+            <p className="is-empty">此月无明确在位君主记载</p>
+          )}
+          <p className="tch-control-note">仅列本月在位者；主朝在前，并立政权随后。</p>
           {activeWar ? (
             <p className="tch-control-war">
               当前战役：{activeWar.name} · 小地图时间{" "}

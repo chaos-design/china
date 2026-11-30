@@ -125,6 +125,30 @@ export interface TerritoryStage {
 }
 
 /**
+ * 疆域区域：把政权本期最大示意疆域切成若干历史区域，按取得 / 失去年份
+ * 逐块并集或移除。这样时间轴早段只画当时真正保有的区域，而不是一上来
+ * 就摊开极盛版图；`clip` 是对 `polity.territory` 的矩形裁剪窗。
+ */
+export interface TerritoryRegion {
+  id: string;
+  /** 区域名（关中 / 河西 / 岭南…）。 */
+  name: string;
+  /** 裁剪窗 [西, 南, 东, 北]，与本政权最大示意疆域求交。 */
+  clip: readonly [number, number, number, number];
+  sinceYear: number;
+  sinceMonth?: number;
+  /** 失去年份（含）；缺省 = 保持到期末。 */
+  untilYear?: number;
+  untilMonth?: number;
+  /** 取得该区域的由来（一句话，带出处口径）。 */
+  note: string;
+  /** 失去该区域的由来（缺省沿用 note）。 */
+  untilNote?: string;
+  /** 关联战争 id。 */
+  warId?: string;
+}
+
+/**
  * 战争造成的局部疆域增减（按月份生效，与政权级吞并互补）。
  *
  * stages 存在时，patch 不再是「单月一次性贴一个疤」：按月份依次选用
@@ -177,6 +201,8 @@ export interface ControlZone {
     ring: readonly LngLat[];
     note?: string;
   }[];
+  /** 逐区域夺取 / 丢失（优先于 ringStages）：把最大地盘切块，按年月并集。 */
+  regions?: readonly TerritoryRegion[];
   /** 初始控制方。 */
   polityId: string;
   /** 控制权变更（按时间顺序）。 */
@@ -198,11 +224,24 @@ export interface ControlZone {
   note: string;
 }
 
+/**
+ * 君主称号类别：统一王朝多称皇帝，草原政权称可汗 / 大汗，
+ * 吐蕃称赞普，割据政权称王，另有摄政、首领等。仅用于标签与图例，
+ * 不作政治定性。缺省按「皇帝」显示。
+ */
+export type MonarchKind = "emperor" | "khan" | "khagan" | "king" | "tsenpo" | "regent" | "leader";
+
 /** 当期在位的君主（月粒度以 startYear/endYear 归属，月份缺省按全年）。 */
 export interface PeriodMonarch {
   name: string;
   /** 庙号 / 谥号 / 身份（如「唐太宗」「后主」「摄政王」）。 */
   title: string;
+  /** 所属政权 id（分裂期用于按政权色标记；统一王朝可省略）。 */
+  polityId?: string;
+  /** 称号类别（大汗 / 可汗 / 赞普 / 国王 / 摄政…）。 */
+  kind?: MonarchKind;
+  /** 年号（有明确记载时填写，无则留空，不补造）。 */
+  reignTitle?: string;
   startYear: number;
   endYear: number;
   startMonth?: number;
@@ -212,7 +251,63 @@ export interface PeriodMonarch {
   source?: string;
 }
 
-/** 当期暴乱 / 叛乱 / 民变：记录起讫、处置与结果。 */
+/** 起义 / 叛乱的进程阶段（读图与排序的语义标签，不是价值判断）。 */
+export type UprisingPhase =
+  | "outbreak"
+  | "spread"
+  | "army"
+  | "regime"
+  | "turning"
+  | "decisive"
+  | "suppressed"
+  | "victory";
+
+export const UPRISING_PHASE_LABELS: Record<UprisingPhase, string> = {
+  outbreak: "起事",
+  spread: "扩散",
+  army: "整军",
+  regime: "建号",
+  turning: "转折",
+  decisive: "决战",
+  suppressed: "败亡",
+  victory: "改朝",
+};
+
+/** 起义进程的一个阶段：某年某月，谁做了什么，结果如何。 */
+export interface UprisingStage {
+  year: number;
+  month?: number;
+  phase: UprisingPhase;
+  /** 行为主体（如「陈胜、吴广」「刘邦部」「章邯军」）。 */
+  actor: string;
+  /** 该阶段发生了什么（一句话，含结果）。 */
+  note: string;
+  /** 史载兵力 / 规模（无确数则省略，不估算）。 */
+  strength?: string;
+  source?: string;
+}
+
+/** 起义性质。 */
+export type UprisingKind =
+  | "peasant"
+  | "military"
+  | "clan"
+  | "religious"
+  | "separatist"
+  | "foreign"
+  | "revolution";
+
+export const UPRISING_KIND_LABELS: Record<UprisingKind, string> = {
+  peasant: "民变",
+  military: "兵变",
+  clan: "宗室",
+  religious: "教门",
+  separatist: "割据",
+  foreign: "外患",
+  revolution: "革命",
+};
+
+/** 当期暴乱 / 叛乱 / 民变：记录起讫、处置与结果，可按阶段展开进程。 */
 export interface PeriodUprising {
   name: string;
   startYear: number;
@@ -227,6 +322,80 @@ export interface PeriodUprising {
   suppression: string;
   outcome: string;
   source?: string;
+  /** 性质（读图着色与图例）。 */
+  kind?: UprisingKind;
+  /** 所属政权 id（按政权色标记；起义军本身可省略）。 */
+  polityId?: string;
+  /** 进程阶段（起事 → 扩散 → 整军 → 建号 → 转折 → 败亡 / 改朝）。 */
+  stages?: readonly UprisingStage[];
+  /** 结局类型（仅用于着色与图标）。 */
+  result?: "suppressed" | "compromise" | "dynasty-change" | "partition" | "ongoing";
+  /** 若最终改朝换代，新政权名（如「汉」「明」）。 */
+  becameName?: string;
+}
+
+/** 朝代更替进程的阶段。 */
+export type TransitionPhase =
+  | "uprising"
+  | "spread"
+  | "army"
+  | "regime"
+  | "turning"
+  | "decisive"
+  | "accession";
+
+export const TRANSITION_PHASE_LABELS: Record<TransitionPhase, string> = {
+  uprising: "起事",
+  spread: "蔓延",
+  army: "成军",
+  regime: "立政",
+  turning: "转折",
+  decisive: "决战",
+  accession: "代立",
+};
+
+/** 朝代更替的一个阶段。 */
+export interface TransitionStage {
+  year: number;
+  month?: number;
+  phase: TransitionPhase;
+  /** 主导者（起义军、军阀、新朝君主等）。 */
+  actor: string;
+  note: string;
+  /** 关联政权 id（旧朝 / 新朝 / 起义政权）。 */
+  polityId?: string;
+  source?: string;
+}
+
+/**
+ * 朝代更替：把「某年某朝灭亡」展开为从民变到建国的连续过程。
+ * 阶段按时间升序；末期 accession 才是新朝确立，之前可能长期并存。
+ */
+export interface DynasticTransition {
+  id: string;
+  /** 旧朝名（如「秦」）。 */
+  fromName: string;
+  /** 新朝名（如「汉」）。 */
+  toName: string;
+  /** 旧朝在本编年中的期 id。 */
+  fromPeriodId: string;
+  /** 新朝在本编年中的期 id（同期内更替可相同）。 */
+  toPeriodId: string;
+  /** 起因（一句话）。 */
+  cause: string;
+  startYear: number;
+  endYear: number;
+  /** 进程阶段（按时间升序）。 */
+  stages: readonly TransitionStage[];
+  /** 结局 / 历史意义。 */
+  outcome: string;
+  /** 对应起义名（可与 PeriodUprising 互查；无对应则省略）。 */
+  uprisingName?: string;
+  /** 关联战争 id。 */
+  warId?: string;
+  /** 史实确定性：documented 有明确记载；debated 年代或细节有争议。 */
+  certainty?: "documented" | "debated";
+  sources: readonly string[];
 }
 
 /** 改变历史进程的发明 / 制度（按年上线，月无考者只写年份）。 */
@@ -243,6 +412,8 @@ export interface PeriodInvention {
 /** 一期的统治与文明背景（与疆域几何分离，由 registry 按期并入）。 */
 export interface ChronicleContext {
   monarchs?: readonly PeriodMonarch[];
+  /** 本期主朝政权 id：同月并列多位君主时，读数优先取主朝（如唐而非突厥）。 */
+  primaryPolityId?: string;
   uprisings?: readonly PeriodUprising[];
   inventions?: readonly PeriodInvention[];
   /** 本期背景材料的总体出处。 */
@@ -259,6 +430,12 @@ export interface ChronicleAnnal {
   /** 关联政权 id（用于按控制方着色）。 */
   polityId?: string;
 }
+
+export const FIGURE_STANCE_LABELS: Record<"loyal" | "treacherous" | "notable", string> = {
+  loyal: "忠臣 · 名将（绿）",
+  treacherous: "权奸 · 乱政（朱）",
+  notable: "重要人物（蓝）",
+};
 
 /** 人物志：忠臣 / 奸臣 / 重要人物，附生平与结局。 */
 export interface ChronicleFigure {
@@ -294,6 +471,8 @@ export interface ChroniclePolity {
   territory: readonly LngLat[];
   /** 疆域的阶段演变（按月份选当前环，表达扩张 / 鼎盛 / 收缩）。 */
   territoryStages?: readonly TerritoryStage[];
+  /** 逐区域取得 / 失去的疆域时间线；存在时优先于 territoryStages。 */
+  territoryRegions?: readonly TerritoryRegion[];
   /** 羁縻 / 势力范围（虚线绘制，可缺省）。 */
   looseTerritory?: readonly LngLat[];
   capitals: readonly PolityCapital[];
@@ -343,6 +522,12 @@ export interface DefenseFeature {
   id: string;
   name: string;
   kind: string;
+  /** 设置 / 修筑年份（缺省 = 全期存在）。 */
+  sinceYear?: number;
+  sinceMonth?: number;
+  /** 废弃 / 内迁年份（缺省 = 保持到期终）。 */
+  untilYear?: number;
+  untilMonth?: number;
   /** 线状要素途经点（≥2）。 */
   points?: readonly LngLat[];
   /** 点状要素位置。 */
@@ -417,6 +602,8 @@ export interface ChroniclePeriod {
   annals?: readonly ChronicleAnnal[];
   /** 当期统治（君王 / 暴乱 / 发明），按月实时解析。 */
   context?: ChronicleContext;
+  /** 朝代更替过程（起义 → 成军 → 立政 → 改朝），按时间轴解析。 */
+  transitions?: readonly DynasticTransition[];
   /** 人物志（右侧底部，默认折叠）。 */
   figures?: readonly ChronicleFigure[];
   /** 本期总体出处（政区与疆域口径）。 */

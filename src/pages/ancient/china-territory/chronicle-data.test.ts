@@ -417,6 +417,42 @@ describe("chronicle data invariants", () => {
     }
   });
 
+  it("territory stages and zone ranges are chronological within their period", () => {
+    const offenders: string[] = [];
+    for (const period of CHRONICLE_PERIODS) {
+      for (const polity of period.polities) {
+        const stages = polity.territoryStages ?? [];
+        for (let i = 1; i < stages.length; i += 1) {
+          const prev = toMonthIndex(stages[i - 1].sinceYear, stages[i - 1].sinceMonth ?? 1);
+          const next = toMonthIndex(stages[i].sinceYear, stages[i].sinceMonth ?? 1);
+          if (next < prev)
+            offenders.push(`${period.id}/${polity.id}: 阶段 ${stages[i].id} 早于前一阶段`);
+        }
+        for (const stage of stages) {
+          if (stage.sinceYear < period.startYear || stage.sinceYear > period.endYear) {
+            offenders.push(`${period.id}/${polity.id}: 阶段 ${stage.id} 越出本期`);
+          }
+          // 阶段结束年若填写，必须晚于起年
+          if (stage.untilYear != null && stage.untilYear < stage.sinceYear) {
+            offenders.push(`${period.id}/${polity.id}: 阶段 ${stage.id} 止年早于起年`);
+          }
+        }
+      }
+      for (const zone of period.controlZones ?? []) {
+        const stages = zone.ringStages ?? [];
+        for (let i = 1; i < stages.length; i += 1) {
+          if (
+            toMonthIndex(stages[i].year, stages[i].month ?? 1) <
+            toMonthIndex(stages[i - 1].year, stages[i - 1].month ?? 1)
+          ) {
+            offenders.push(`${period.id}/${zone.id}: 地盘阶段未按时间升序`);
+          }
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
   it("every period carries annals and figures with sourced, ordered records", () => {
     for (const period of CHRONICLE_PERIODS) {
       const annals = period.annals ?? [];

@@ -1,3 +1,4 @@
+import { DYNASTIC_TRANSITIONS } from "./dynastic-transitions";
 import { INTERREGNUMS } from "./interregnums";
 import type { ChronicleAnnal, ChronicleEra, ChroniclePeriod, WarEvent } from "./types";
 
@@ -133,7 +134,15 @@ export function getPeriodForMonth(
 }
 
 /** 编年时间轴事件类型。 */
-export type ChronicleEventKind = "period" | "war" | "control" | "city" | "zone" | "interregnum";
+export type ChronicleEventKind =
+  | "period"
+  | "war"
+  | "control"
+  | "city"
+  | "zone"
+  | "interregnum"
+  | "transition"
+  | "territory";
 
 export interface ChronicleEvent {
   month: number;
@@ -220,6 +229,33 @@ export function buildChronicleEvents(periods: readonly ChroniclePeriod[]): Chron
       label: period.display ?? period.name,
       detail: `${period.yearLabel} · ${period.polities.length} 政权`,
     });
+    // 疆域区域：取得 / 失去各成一个刻度，时间轴上能直接看到「哪年多了哪块」。
+    for (const polity of period.polities) {
+      for (const region of polity.territoryRegions ?? []) {
+        const gained = toMonthIndex(region.sinceYear, region.sinceMonth ?? 1);
+        if (gained >= start) {
+          events.push({
+            month: gained,
+            kind: "territory",
+            periodIndex,
+            label: `${polity.name} 取 ${region.name}`,
+            detail: `${formatYear(region.sinceYear)} · ${region.note}`,
+            polityId: polity.id,
+          });
+        }
+        if (region.untilYear != null) {
+          const lost = toMonthIndex(region.untilYear, region.untilMonth ?? 12);
+          events.push({
+            month: lost,
+            kind: "territory",
+            periodIndex,
+            label: `${polity.name} 失 ${region.name}`,
+            detail: `${formatYear(region.untilYear)} · ${region.untilNote ?? region.note}`,
+            polityId: polity.id,
+          });
+        }
+      }
+    }
     for (const war of period.wars) {
       events.push({
         month: warStartMonth(war),
@@ -251,6 +287,28 @@ export function buildChronicleEvents(periods: readonly ChroniclePeriod[]): Chron
       });
     }
     for (const zone of period.controlZones ?? []) {
+      // 起义地盘逐块夺取 / 丢失：时间轴上标出「哪年打下哪块」。
+      for (const region of zone.regions ?? []) {
+        const gained = toMonthIndex(region.sinceYear, region.sinceMonth ?? 1);
+        if (gained >= start) {
+          events.push({
+            month: gained,
+            kind: "zone",
+            periodIndex,
+            label: `${zone.name} 取 ${region.name}`,
+            detail: `${formatYear(region.sinceYear)} · ${region.note}`,
+          });
+        }
+        if (region.untilYear != null) {
+          events.push({
+            month: toMonthIndex(region.untilYear, region.untilMonth ?? 12),
+            kind: "zone",
+            periodIndex,
+            label: `${zone.name} 失 ${region.name}`,
+            detail: `${formatYear(region.untilYear)} · ${region.untilNote ?? region.note}`,
+          });
+        }
+      }
       for (const change of zone.changes ?? []) {
         events.push({
           month: toMonthIndex(change.year, change.month ?? 1),
@@ -263,6 +321,19 @@ export function buildChronicleEvents(periods: readonly ChroniclePeriod[]): Chron
       }
     }
   });
+  // 朝代更替：只标「旧朝灭亡 / 新朝代立」那一步，避免与各阶段重复。
+  for (const transition of DYNASTIC_TRANSITIONS) {
+    const accession = [...transition.stages].reverse().find((stage) => stage.phase === "accession");
+    if (!accession) continue;
+    const at = toMonthIndex(accession.year, accession.month ?? 1);
+    events.push({
+      month: at,
+      kind: "transition",
+      periodIndex: getPeriodIndexForMonth(periods, at),
+      label: `${transition.fromName} → ${transition.toName}`,
+      detail: `${formatYear(transition.startYear)}—${formatYear(transition.endYear)} · ${transition.cause}`,
+    });
+  }
   // 交错期：起义 / 篡位起，到新朝真正站稳，显式标在两朝之间。
   for (const inter of INTERREGNUMS) {
     events.push({
@@ -336,6 +407,81 @@ export function annalsAtOrBefore(period: ChroniclePeriod, month: number): AnnalV
       text: `${inter.label}：${inter.detail}`,
       polityId: undefined,
     });
+  }
+  // 更替进程：速报只收「代立」这一决定性节点，完整阶段在右栏「朝代更替」里读，
+  // 避免六七个阶段把当期速报占满、挤掉其他事件。
+  for (const transition of DYNASTIC_TRANSITIONS) {
+    if (transition.fromPeriodId !== period.id && transition.toPeriodId !== period.id) continue;
+    const accession = [...transition.stages].reverse().find((stage) => stage.phase === "accession");
+    if (!accession) continue;
+    const at = toMonthIndex(accession.year, accession.month ?? 1);
+    if (at < periodStartMonth(period) || at > periodEndMonth(period) || at > month) continue;
+    entries.push({
+      year: accession.year,
+      month: at,
+      monthKnown: accession.month != null,
+      kind: "politics",
+      text: `${transition.fromName}→${transition.toName}：${accession.note}`,
+      polityId: undefined,
+    });
+  }
+  // 疆域得失：与速报同权，按月份先后进入编年。
+  for (const polity of period.polities) {
+    for (const region of polity.territoryRegions ?? []) {
+      const gained = toMonthIndex(region.sinceYear, region.sinceMonth ?? 1);
+      if (gained >= periodStartMonth(period) && gained <= month) {
+        entries.push({
+          year: region.sinceYear,
+          month: gained,
+          monthKnown: region.sinceMonth != null,
+          kind: "territory",
+          text: `${polity.name}取${region.name}：${region.note}`,
+          polityId: polity.id,
+        });
+      }
+      if (region.untilYear != null) {
+        const lost = toMonthIndex(region.untilYear, region.untilMonth ?? 12);
+        if (lost >= periodStartMonth(period) && lost <= month) {
+          entries.push({
+            year: region.untilYear,
+            month: lost,
+            monthKnown: region.untilMonth != null,
+            kind: "territory",
+            text: `${polity.name}失${region.name}：${region.untilNote ?? region.note}`,
+            polityId: polity.id,
+          });
+        }
+      }
+    }
+  }
+  // 起义地盘：逐块取得 / 丢失并入速报（与疆域得失同权）。
+  for (const zone of period.controlZones ?? []) {
+    for (const region of zone.regions ?? []) {
+      const gained = toMonthIndex(region.sinceYear, region.sinceMonth ?? 1);
+      if (gained >= periodStartMonth(period) && gained <= month) {
+        entries.push({
+          year: region.sinceYear,
+          month: gained,
+          monthKnown: region.sinceMonth != null,
+          kind: "politics",
+          text: `${zone.name}取${region.name}：${region.note}`,
+          polityId: zone.polityId,
+        });
+      }
+      if (region.untilYear != null) {
+        const lost = toMonthIndex(region.untilYear, region.untilMonth ?? 12);
+        if (lost >= periodStartMonth(period) && lost <= month) {
+          entries.push({
+            year: region.untilYear,
+            month: lost,
+            monthKnown: region.untilMonth != null,
+            kind: "politics",
+            text: `${zone.name}失${region.name}：${region.untilNote ?? region.note}`,
+            polityId: zone.polityId,
+          });
+        }
+      }
+    }
   }
   for (const change of period.control ?? []) {
     const at = toMonthIndex(change.year, change.month ?? 1);

@@ -2,47 +2,15 @@ import { toMonthIndex } from "./chronicle-time";
 import type { ChronicleContext, PeriodInvention, PeriodMonarch, PeriodUprising } from "./types";
 
 /**
- * 当朝统治背景：君王 / 暴乱处置 / 改变历史进程的发明。
+ * 当朝统治背景：暴乱处置 / 改变历史进程的发明。
+ * **君主年表已移入 `chronicle-monarchs.ts`**（完整帝系、大汗、赞普、摄政），
+ * 由 registry 并入 context；这里只保留暴乱与发明，避免同一批君主维护两份。
  * 与疆域几何分离，由 registry 按期并入；时间轴按月解析「此刻在位的君王」
  * 与「本期正在处理的暴乱」，发明按上线年份逐条浮现。
  * 年月只写通行说法；无考者不补造月份。
  */
 export const PERIOD_CONTEXTS: Record<string, ChronicleContext> = {
   xia: {
-    monarchs: [
-      {
-        name: "禹",
-        title: "夏禹",
-        startYear: -2070,
-        endYear: -2027,
-        note: "平水土、会诸侯，划九州，为世袭王朝奠基。",
-        source: "《史记·夏本纪》",
-      },
-      {
-        name: "启",
-        title: "夏启",
-        startYear: -2026,
-        endYear: -2000,
-        note: "继禹即位，甘之战伐有扈，世袭制确立。",
-        source: "《史记·夏本纪》",
-      },
-      {
-        name: "太康",
-        title: "夏太康",
-        startYear: -1999,
-        endYear: -1979,
-        note: "田猎忘国，被后羿逐于洛水，夏政中衰。",
-        source: "《史记·夏本纪》",
-      },
-      {
-        name: "少康",
-        title: "夏少康",
-        startYear: -1905,
-        endYear: -1885,
-        note: "收夏众、灭寒浞，史称少康中兴。",
-        source: "《史记·夏本纪》",
-      },
-    ],
     uprisings: [
       {
         name: "太康失国 · 后羿代夏",
@@ -66,40 +34,6 @@ export const PERIOD_CONTEXTS: Record<string, ChronicleContext> = {
     sources: ["《史记·夏本纪》", "《左传》", "二里头遗址考古报告"],
   },
   shang: {
-    monarchs: [
-      {
-        name: "商汤",
-        title: "太宗",
-        startYear: -1600,
-        endYear: -1588,
-        note: "以亳为基，任伊尹，伐夏建商。",
-        source: "《史记·殷本纪》",
-      },
-      {
-        name: "太甲",
-        title: "太宗（太甲）",
-        startYear: -1579,
-        endYear: -1557,
-        note: "伊尹放之于桐宫，悔过复位，商政复明。",
-        source: "《史记·殷本纪》",
-      },
-      {
-        name: "武丁",
-        title: "高宗",
-        startYear: -1250,
-        endYear: -1192,
-        note: "举傅说、任妇好，商朝极盛。",
-        source: "《史记·殷本纪》",
-      },
-      {
-        name: "帝辛",
-        title: "商纣王",
-        startYear: -1075,
-        endYear: -1046,
-        note: "东夷战争耗尽国力，牧野败亡。",
-        source: "《史记·殷本纪》",
-      },
-    ],
     uprisings: [
       {
         name: "伊尹放太甲",
@@ -146,40 +80,6 @@ export const PERIOD_CONTEXTS: Record<string, ChronicleContext> = {
     sources: ["《史记·殷本纪》", "《史记·周本纪》", "殷墟甲骨文"],
   },
   "xi-zhou": {
-    monarchs: [
-      {
-        name: "姬发",
-        title: "周武王",
-        startYear: -1046,
-        endYear: -1043,
-        note: "克商、分封、定都镐京。",
-        source: "《史记·周本纪》",
-      },
-      {
-        name: "周公旦",
-        title: "摄政",
-        startYear: -1043,
-        endYear: -1036,
-        note: "平三监、营东都、制礼作乐。",
-        source: "《史记·鲁周公世家》",
-      },
-      {
-        name: "姬胡",
-        title: "周厉王",
-        startYear: -877,
-        endYear: -841,
-        note: "专利垄断、弭谤，国人暴动流亡彘地。",
-        source: "《史记·周本纪》",
-      },
-      {
-        name: "姬宫湦",
-        title: "周幽王",
-        startYear: -781,
-        endYear: -771,
-        note: "废申后、宠褒姒，犬戎破镐京。",
-        source: "《史记·周本纪》",
-      },
-    ],
     uprisings: [
       {
         name: "三监之乱",
@@ -219,40 +119,6 @@ export const PERIOD_CONTEXTS: Record<string, ChronicleContext> = {
     sources: ["《史记·周本纪》", "《礼记》", "《殷周金文集成》"],
   },
   chunqiu: {
-    monarchs: [
-      {
-        name: "姬宜臼",
-        title: "周平王",
-        startYear: -770,
-        endYear: -720,
-        note: "东迁洛邑，东周开始，王室衰微。",
-        source: "《史记·周本纪》",
-      },
-      {
-        name: "齐桓公",
-        title: "春秋首霸",
-        startYear: -685,
-        endYear: -643,
-        note: "任管仲，尊王攘夷，九合诸侯。",
-        source: "《史记·齐太公世家》",
-      },
-      {
-        name: "晋文公",
-        title: "春秋霸主",
-        startYear: -636,
-        endYear: -628,
-        note: "城濮败楚，践土会盟。",
-        source: "《史记·晋世家》",
-      },
-      {
-        name: "楚庄王",
-        title: "春秋霸主",
-        startYear: -613,
-        endYear: -591,
-        note: "问鼎中原，邲之战败晋。",
-        source: "《史记·楚世家》",
-      },
-    ],
     uprisings: [
       {
         name: "王子带之乱",
@@ -299,32 +165,6 @@ export const PERIOD_CONTEXTS: Record<string, ChronicleContext> = {
     sources: ["《史记》", "《左传》", "《中国科学技术史》"],
   },
   zhanguo: {
-    monarchs: [
-      {
-        name: "秦孝公",
-        title: "秦孝公",
-        startYear: -361,
-        endYear: -338,
-        note: "任商鞅变法，秦由弱转强。",
-        source: "《史记·秦本纪》",
-      },
-      {
-        name: "赵武灵王",
-        title: "赵武灵王",
-        startYear: -325,
-        endYear: -299,
-        note: "胡服骑射，赵国军力大增。",
-        source: "《史记·赵世家》",
-      },
-      {
-        name: "秦昭襄王",
-        title: "秦昭襄王",
-        startYear: -306,
-        endYear: -251,
-        note: "任白起、范雎，长平破赵，统一在望。",
-        source: "《史记·秦本纪》",
-      },
-    ],
     uprisings: [
       {
         name: "沙丘之变",
@@ -371,32 +211,6 @@ export const PERIOD_CONTEXTS: Record<string, ChronicleContext> = {
     sources: ["《史记》", "《战国策》", "《中国科学技术史》"],
   },
   qin: {
-    monarchs: [
-      {
-        name: "嬴政",
-        title: "秦始皇",
-        startYear: -221,
-        endYear: -210,
-        note: "称皇帝、废封建、置郡县、统一文字度量衡。",
-        source: "《史记·秦始皇本纪》",
-      },
-      {
-        name: "胡亥",
-        title: "秦二世",
-        startYear: -209,
-        endYear: -207,
-        note: "赵高矫诏，赋役愈重。",
-        source: "《史记·秦始皇本纪》",
-      },
-      {
-        name: "子婴",
-        title: "秦王子婴",
-        startYear: -207,
-        endYear: -207,
-        note: "诛赵高，降刘邦，秦亡。",
-        source: "《史记·秦始皇本纪》",
-      },
-    ],
     uprisings: [
       {
         name: "陈胜吴广起义",
@@ -434,40 +248,6 @@ export const PERIOD_CONTEXTS: Record<string, ChronicleContext> = {
     sources: ["《史记·秦始皇本纪》", "《史记·陈涉世家》"],
   },
   "xi-han": {
-    monarchs: [
-      {
-        name: "刘邦",
-        title: "汉高祖",
-        startYear: -202,
-        endYear: -195,
-        note: "定都长安，郡国并行，休养生息。",
-        source: "《史记·高祖本纪》",
-      },
-      {
-        name: "刘恒",
-        title: "汉文帝",
-        startYear: -180,
-        endYear: -157,
-        note: "轻徭薄赋、废除肉刑，文景之治。",
-        source: "《史记·孝文本纪》",
-      },
-      {
-        name: "刘彻",
-        title: "汉武帝",
-        startYear: -141,
-        endYear: -87,
-        note: "独尊儒术、击匈奴、开西域，汉极盛。",
-        source: "《史记·孝武本纪》",
-      },
-      {
-        name: "王莽",
-        title: "新朝皇帝",
-        startYear: 8,
-        endYear: 8,
-        note: "篡汉建新，托古改制。",
-        source: "《汉书·王莽传》",
-      },
-    ],
     uprisings: [
       {
         name: "七国之乱",
@@ -521,40 +301,6 @@ export const PERIOD_CONTEXTS: Record<string, ChronicleContext> = {
     sources: ["《史记》", "《汉书》", "《中国科学技术史》"],
   },
   "dong-han": {
-    monarchs: [
-      {
-        name: "刘秀",
-        title: "汉光武帝",
-        startYear: 25,
-        endYear: 57,
-        note: "重建汉室，定都洛阳，光武中兴。",
-        source: "《后汉书·光武帝纪》",
-      },
-      {
-        name: "刘庄",
-        title: "汉明帝",
-        startYear: 57,
-        endYear: 75,
-        note: "遣班超通西域，佛教东传。",
-        source: "《后汉书·明帝纪》",
-      },
-      {
-        name: "刘宏",
-        title: "汉灵帝",
-        startYear: 168,
-        endYear: 189,
-        note: "宦官专权、党锢之祸，黄巾起义爆发。",
-        source: "《后汉书·灵帝纪》",
-      },
-      {
-        name: "刘协",
-        title: "汉献帝",
-        startYear: 190,
-        endYear: 220,
-        note: "董卓挟持，曹操奉天子，汉室名存实亡。",
-        source: "《后汉书·献帝纪》",
-      },
-    ],
     uprisings: [
       {
         name: "党锢之祸",
@@ -601,32 +347,6 @@ export const PERIOD_CONTEXTS: Record<string, ChronicleContext> = {
     sources: ["《后汉书》", "《中国科学技术史》"],
   },
   sanguo: {
-    monarchs: [
-      {
-        name: "曹丕",
-        title: "魏文帝",
-        startYear: 220,
-        endYear: 226,
-        note: "受禅称帝，定都洛阳，行九品中正。",
-        source: "《三国志·魏书·文帝纪》",
-      },
-      {
-        name: "刘备",
-        title: "蜀汉昭烈帝",
-        startYear: 221,
-        endYear: 223,
-        note: "称帝成都，以兴汉为号。",
-        source: "《三国志·蜀书·先主传》",
-      },
-      {
-        name: "孙权",
-        title: "吴大帝",
-        startYear: 229,
-        endYear: 252,
-        note: "称帝建业，开发江南，海船远至夷洲。",
-        source: "《三国志·吴书·吴主传》",
-      },
-    ],
     uprisings: [
       {
         name: "诸葛亮北伐",
@@ -673,32 +393,6 @@ export const PERIOD_CONTEXTS: Record<string, ChronicleContext> = {
     sources: ["《三国志》", "《中国科学技术史》"],
   },
   "xi-jin": {
-    monarchs: [
-      {
-        name: "司马炎",
-        title: "晋武帝",
-        startYear: 266,
-        endYear: 290,
-        note: "代魏建晋、灭吴统一，封宗王埋乱根。",
-        source: "《晋书·武帝纪》",
-      },
-      {
-        name: "司马衷",
-        title: "晋惠帝",
-        startYear: 290,
-        endYear: 306,
-        note: "八王之乱中屡被挟持。",
-        source: "《晋书·惠帝纪》",
-      },
-      {
-        name: "司马炽",
-        title: "晋怀帝",
-        startYear: 307,
-        endYear: 311,
-        note: "永嘉之乱，洛阳陷落被俘。",
-        source: "《晋书·怀帝纪》",
-      },
-    ],
     uprisings: [
       {
         name: "八王之乱",
@@ -738,32 +432,6 @@ export const PERIOD_CONTEXTS: Record<string, ChronicleContext> = {
     sources: ["《晋书》", "《中国科学技术史》"],
   },
   "dongjin-shiliuguo": {
-    monarchs: [
-      {
-        name: "司马睿",
-        title: "晋元帝",
-        startYear: 317,
-        endYear: 322,
-        note: "南渡建康，依王导立国。",
-        source: "《晋书·元帝纪》",
-      },
-      {
-        name: "司马曜",
-        title: "晋孝武帝",
-        startYear: 372,
-        endYear: 396,
-        note: "淝水之战以少胜多，东晋转危为安。",
-        source: "《晋书·孝武帝纪》",
-      },
-      {
-        name: "苻坚",
-        title: "前秦皇帝",
-        startYear: 357,
-        endYear: 385,
-        note: "统一北方，淝水败后前秦瓦解。",
-        source: "《晋书·苻坚载记》",
-      },
-    ],
     uprisings: [
       {
         name: "王敦之乱",
@@ -803,40 +471,6 @@ export const PERIOD_CONTEXTS: Record<string, ChronicleContext> = {
     sources: ["《晋书》", "《中国科学技术史》"],
   },
   nanbeichao: {
-    monarchs: [
-      {
-        name: "刘裕",
-        title: "宋武帝",
-        startYear: 420,
-        endYear: 422,
-        note: "代晋建宋，寒门武将上升。",
-        source: "《宋书·武帝纪》",
-      },
-      {
-        name: "拓跋焘",
-        title: "北魏太武帝",
-        startYear: 424,
-        endYear: 452,
-        note: "统一北方，击柔然，灭北凉。",
-        source: "《魏书·太武帝纪》",
-      },
-      {
-        name: "元宏",
-        title: "北魏孝文帝",
-        startYear: 471,
-        endYear: 499,
-        note: "迁都洛阳、汉化改革、行均田。",
-        source: "《魏书·孝文帝纪》",
-      },
-      {
-        name: "萧衍",
-        title: "梁武帝",
-        startYear: 502,
-        endYear: 549,
-        note: "在位四十八年，崇佛，晚年侯景之乱。",
-        source: "《梁书·武帝纪》",
-      },
-    ],
     uprisings: [
       {
         name: "六镇起义",
@@ -883,24 +517,6 @@ export const PERIOD_CONTEXTS: Record<string, ChronicleContext> = {
     sources: ["《魏书》", "《梁书》", "《中国科学技术史》"],
   },
   sui: {
-    monarchs: [
-      {
-        name: "杨坚",
-        title: "隋文帝",
-        startYear: 581,
-        endYear: 604,
-        note: "代周建隋、灭陈统一，创三省六部。",
-        source: "《隋书·文帝纪》",
-      },
-      {
-        name: "杨广",
-        title: "隋炀帝",
-        startYear: 604,
-        endYear: 618,
-        note: "营东都、开运河、三征高句丽。",
-        source: "《隋书·炀帝纪》",
-      },
-    ],
     uprisings: [
       {
         name: "隋末民变",
@@ -947,50 +563,6 @@ export const PERIOD_CONTEXTS: Record<string, ChronicleContext> = {
     sources: ["《隋书》", "《中国科学技术史》"],
   },
   tang: {
-    monarchs: [
-      {
-        name: "李渊",
-        title: "唐高祖",
-        startYear: 618,
-        endYear: 626,
-        endMonth: 8,
-        note: "晋阳起兵，定都长安。",
-        source: "《旧唐书·高祖纪》",
-      },
-      {
-        name: "李世民",
-        title: "唐太宗",
-        startYear: 626,
-        startMonth: 9,
-        endYear: 649,
-        note: "贞观之治，灭东突厥，四夷宾服。",
-        source: "《旧唐书·太宗纪》",
-      },
-      {
-        name: "李隆基",
-        title: "唐玄宗",
-        startYear: 712,
-        endYear: 756,
-        note: "开元盛世转安史之乱。",
-        source: "《旧唐书·玄宗纪》",
-      },
-      {
-        name: "李豫",
-        title: "唐代宗",
-        startYear: 762,
-        endYear: 779,
-        note: "平定安史之乱，藩镇割据形成。",
-        source: "《旧唐书·代宗纪》",
-      },
-      {
-        name: "李儇",
-        title: "唐僖宗",
-        startYear: 873,
-        endYear: 888,
-        note: "黄巢起义，逃蜀，唐室名存实亡。",
-        source: "《旧唐书·僖宗纪》",
-      },
-    ],
     uprisings: [
       {
         name: "玄武门之变",
@@ -1046,40 +618,6 @@ export const PERIOD_CONTEXTS: Record<string, ChronicleContext> = {
     sources: ["《旧唐书》", "《新唐书》", "《资治通鉴》"],
   },
   "wudai-shiguo": {
-    monarchs: [
-      {
-        name: "朱温",
-        title: "后梁太祖",
-        startYear: 907,
-        endYear: 912,
-        note: "篡唐建梁，都开封，与晋争雄。",
-        source: "《旧五代史·梁书》",
-      },
-      {
-        name: "李存勖",
-        title: "后唐庄宗",
-        startYear: 923,
-        endYear: 926,
-        note: "灭梁建唐，宠伶人而亡。",
-        source: "《旧五代史·唐书》",
-      },
-      {
-        name: "石敬瑭",
-        title: "后晋高祖",
-        startYear: 936,
-        endYear: 947,
-        note: "割幽云十六州、称儿皇帝借契丹兵。",
-        source: "《旧五代史·晋书》",
-      },
-      {
-        name: "柴荣",
-        title: "后周世宗",
-        startYear: 954,
-        endYear: 959,
-        note: "整军经武、南征北伐，为宋统一奠基。",
-        source: "《旧五代史·周书》",
-      },
-    ],
     uprisings: [
       {
         name: "契丹灭后晋",
@@ -1119,48 +657,6 @@ export const PERIOD_CONTEXTS: Record<string, ChronicleContext> = {
     sources: ["《旧五代史》", "《新五代史》", "《资治通鉴》"],
   },
   beisong: {
-    monarchs: [
-      {
-        name: "赵匡胤",
-        title: "宋太祖",
-        startYear: 960,
-        endYear: 976,
-        note: "杯酒释兵权，重文抑武，先南后北。",
-        source: "《宋史·太祖纪》",
-      },
-      {
-        name: "赵光义",
-        title: "宋太宗",
-        startYear: 976,
-        endYear: 997,
-        note: "灭北汉，两次北伐失利，转攻为守。",
-        source: "《宋史·太宗纪》",
-      },
-      {
-        name: "赵祯",
-        title: "宋仁宗",
-        startYear: 1022,
-        endYear: 1063,
-        note: "庆历新政，文治极盛而积贫积弱。",
-        source: "《宋史·仁宗纪》",
-      },
-      {
-        name: "赵顼",
-        title: "宋神宗",
-        startYear: 1067,
-        endYear: 1085,
-        note: "任王安石变法，图强而未竟。",
-        source: "《宋史·神宗纪》",
-      },
-      {
-        name: "赵佶",
-        title: "宋徽宗",
-        startYear: 1100,
-        endYear: 1125,
-        note: "书画大家而治国失当，靖康之变。",
-        source: "《宋史·徽宗纪》",
-      },
-    ],
     uprisings: [
       {
         name: "王小波李顺起义",
@@ -1214,48 +710,6 @@ export const PERIOD_CONTEXTS: Record<string, ChronicleContext> = {
     sources: ["《宋史》", "《梦溪笔谈》", "《武经总要》"],
   },
   "nansong-jin": {
-    monarchs: [
-      {
-        name: "赵构",
-        title: "宋高宗",
-        startYear: 1127,
-        endYear: 1162,
-        note: "南渡即位，定都临安，倚秦桧主和。",
-        source: "《宋史·高宗纪》",
-      },
-      {
-        name: "赵昚",
-        title: "宋孝宗",
-        startYear: 1162,
-        endYear: 1189,
-        note: "隆兴和议，锐意恢复而未成。",
-        source: "《宋史·孝宗纪》",
-      },
-      {
-        name: "赵扩",
-        title: "宋宁宗",
-        startYear: 1194,
-        endYear: 1224,
-        note: "权臣韩侂胄、史弥远相继专政。",
-        source: "《宋史·宁宗纪》",
-      },
-      {
-        name: "赵昺",
-        title: "宋帝昺",
-        startYear: 1278,
-        endYear: 1279,
-        note: "幼帝流亡海上，崖山投海。",
-        source: "《宋史·瀛国公纪》",
-      },
-      {
-        name: "完颜雍",
-        title: "金世宗",
-        startYear: 1161,
-        endYear: 1189,
-        note: "金朝极盛，世称「小尧舜」。",
-        source: "《金史·世宗纪》",
-      },
-    ],
     uprisings: [
       {
         name: "钟相杨幺起义",
@@ -1302,32 +756,6 @@ export const PERIOD_CONTEXTS: Record<string, ChronicleContext> = {
     sources: ["《宋史》", "《金史》", "《中国科学技术史》"],
   },
   yuan: {
-    monarchs: [
-      {
-        name: "铁木真",
-        title: "成吉思汗",
-        startYear: 1206,
-        endYear: 1227,
-        note: "统一蒙古，西征花剌子模。",
-        source: "《元史·太祖纪》",
-      },
-      {
-        name: "忽必烈",
-        title: "元世祖",
-        startYear: 1260,
-        endYear: 1294,
-        note: "建元灭宋，行汉法而存旧制。",
-        source: "《元史·世祖纪》",
-      },
-      {
-        name: "妥懽帖睦尔",
-        title: "元顺帝",
-        startYear: 1333,
-        endYear: 1368,
-        note: "后期政治腐败，红巾军起，北遁。",
-        source: "《元史·顺帝纪》",
-      },
-    ],
     uprisings: [
       {
         name: "海都之乱",
@@ -1374,48 +802,6 @@ export const PERIOD_CONTEXTS: Record<string, ChronicleContext> = {
     sources: ["《元史》", "《辍耕录》", "《中国科学技术史》"],
   },
   ming: {
-    monarchs: [
-      {
-        name: "朱元璋",
-        title: "明太祖",
-        startYear: 1368,
-        endYear: 1398,
-        note: "定都南京，废丞相、设三司，减轻赋役而严刑峻法。",
-        source: "《明史·太祖纪》",
-      },
-      {
-        name: "朱棣",
-        title: "明成祖",
-        startYear: 1403,
-        endYear: 1424,
-        note: "靖难夺位，迁都北京，郑和下西洋。",
-        source: "《明史·成祖纪》",
-      },
-      {
-        name: "朱厚熜",
-        title: "明世宗",
-        startYear: 1521,
-        endYear: 1567,
-        note: "嘉靖朝壬寅宫变、庚戌之变，修道怠政。",
-        source: "《明史·世宗纪》",
-      },
-      {
-        name: "朱翊钧",
-        title: "明神宗",
-        startYear: 1573,
-        endYear: 1620,
-        note: "张居正改革后长期不朝，辽东失机。",
-        source: "《明史·神宗纪》",
-      },
-      {
-        name: "朱由检",
-        title: "崇祯帝",
-        startYear: 1627,
-        endYear: 1644,
-        note: "铲魏忠贤而多疑，内外交困自缢。",
-        source: "《明史·庄烈帝纪》",
-      },
-    ],
     uprisings: [
       {
         name: "靖难之役",
@@ -1469,56 +855,6 @@ export const PERIOD_CONTEXTS: Record<string, ChronicleContext> = {
     sources: ["《明史》", "《明实录》", "《中国科学技术史》"],
   },
   qing: {
-    monarchs: [
-      {
-        name: "福临",
-        title: "顺治帝",
-        startYear: 1644,
-        endYear: 1661,
-        note: "清军入关，定都北京，摄政王多尔衮主政。",
-        source: "《清史稿·世祖纪》",
-      },
-      {
-        name: "玄烨",
-        title: "康熙帝",
-        startYear: 1661,
-        endYear: 1722,
-        note: "平三藩、收台湾、拒沙俄、定西藏。",
-        source: "《清史稿·圣祖纪》",
-      },
-      {
-        name: "胤禛",
-        title: "雍正帝",
-        startYear: 1722,
-        endYear: 1735,
-        note: "设军机处、摊丁入亩、改土归流。",
-        source: "《清史稿·世宗纪》",
-      },
-      {
-        name: "弘历",
-        title: "乾隆帝",
-        startYear: 1735,
-        endYear: 1799,
-        note: "平准噶尔、定回疆，六下江南。",
-        source: "《清史稿·高宗纪》",
-      },
-      {
-        name: "奕詝",
-        title: "咸丰帝",
-        startYear: 1850,
-        endYear: 1861,
-        note: "太平天国与英法联军，热河病逝。",
-        source: "《清史稿·文宗纪》",
-      },
-      {
-        name: "载湉",
-        title: "光绪帝",
-        startYear: 1875,
-        endYear: 1908,
-        note: "戊戌变法百日而败，被幽瀛台。",
-        source: "《清史稿·德宗纪》",
-      },
-    ],
     uprisings: [
       {
         name: "三藩之乱",
@@ -1622,11 +958,17 @@ export function monarchAt(
   month: number,
 ): PeriodMonarch | null {
   const matches = (context?.monarchs ?? []).filter((monarch) => containsMonth(monarch, month));
+  // 分裂期同月可能有多位君主（如唐与吐蕃、突厥）：优先取本期主朝君主，
+  // 主朝内取最先即位者；全部在位者由 chronicle-stages 的 monarchsAt 列出。
+  const primary = context?.primaryPolityId;
+  const rank = (monarch: PeriodMonarch) =>
+    monarch.polityId == null || monarch.polityId === primary ? 0 : 1;
   return (
     matches.sort(
       (a, b) =>
+        rank(a) - rank(b) ||
         toMonthIndex(a.startYear, a.startMonth ?? 1) - toMonthIndex(b.startYear, b.startMonth ?? 1),
-    )[matches.length - 1] ?? null
+    )[0] ?? null
   );
 }
 
