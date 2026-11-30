@@ -1,6 +1,139 @@
 /* 历代疆域编年 · 深色军事沙盘视觉（用户选定风格）。
    所有类名收在 tch- 前缀下，不污染站内水墨主题；Leaflet 深色覆写也在本文件。 */
 
+/* ---------- 朝代总览参考页 ---------- */
+.tch-ref-root {
+  /* 与沙盘页共用同一套深色变量（不能依赖 .tch-root 的局部定义） */
+  --tch-bg: #0d1117;
+  --tch-panel: #11161f;
+  --tch-panel-2: #161b22;
+  --tch-border: #2a313b;
+  --tch-text: #e6edf3;
+  --tch-muted: #8b949e;
+  --tch-accent: #ff5c47;
+  --tch-accent-2: #f39c12;
+  --tch-blue: #58a6ff;
+  min-height: 100%;
+  background: var(--tch-bg);
+  color: var(--tch-text);
+  font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+  padding-bottom: 32px;
+}
+.tch-ref-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 24px;
+  background: linear-gradient(135deg, #141b26, #101722);
+  border-bottom: 2px solid var(--tch-accent);
+}
+.tch-ref-header h1 {
+  font-size: 20px;
+  letter-spacing: 2px;
+  color: var(--tch-accent);
+}
+.tch-ref-header p {
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--tch-muted);
+}
+.tch-ref-back {
+  flex-shrink: 0;
+  padding: 6px 12px;
+  font-size: 11px;
+  color: var(--tch-text);
+  background: #21262d;
+  border: 1px solid var(--tch-border);
+  border-radius: 6px;
+  text-decoration: none;
+}
+.tch-ref-back:hover {
+  border-color: var(--tch-blue);
+}
+.tch-ref-body {
+  padding: 18px 24px 0;
+}
+.tch-ref-era {
+  margin-bottom: 22px;
+}
+.tch-ref-era > h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 15px;
+  letter-spacing: 2px;
+}
+.tch-ref-era > h2 small {
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--tch-muted);
+  letter-spacing: 0;
+}
+.tch-ref-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 10px;
+}
+.tch-ref-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  background: var(--tch-panel);
+  border: 1px solid var(--tch-border);
+  border-left: 3px solid var(--tch-accent);
+  border-radius: 6px;
+  color: inherit;
+  text-decoration: none;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.tch-ref-card:hover {
+  background: var(--tch-panel-2);
+  border-color: var(--tch-blue);
+}
+.tch-ref-card-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tch-ref-card-top strong {
+  font-size: 14px;
+}
+.tch-ref-card-top em {
+  font-family: Consolas, Monaco, monospace;
+  font-size: 10px;
+  font-style: normal;
+  color: var(--tch-accent-2);
+}
+.tch-ref-card-meta {
+  font-size: 10px;
+  color: #9fb0c3;
+}
+.tch-ref-card p {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.6;
+  color: #c9d1d9;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.tch-ref-card-more {
+  margin-top: auto;
+  font-size: 10px;
+  color: var(--tch-blue);
+}
+.tch-ref-note {
+  font-size: 10px;
+  color: var(--tch-muted);
+}
+
 .tch-root {
   --tch-bg: #0d1117;
   --tch-panel: #11161f;
@@ -54,6 +187,19 @@
   margin-top: 2px;
   font-size: 11px;
   color: var(--tch-muted);
+}
+.tch-ref-link {
+  flex-shrink: 0;
+  padding: 5px 12px;
+  font-size: 11px;
+  color: var(--tch-text);
+  background: #21262d;
+  border: 1px solid var(--tch-border);
+  border-radius: 6px;
+  text-decoration: none;
+}
+.tch-ref-link:hover {
+  border-color: var(--tch-blue);
 }
 .tch-layer-chips {
   display: flex;
@@ -1179,9 +1325,11 @@
 }
 .tch-timeline-controls {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   align-items: center;
   flex-shrink: 0;
+  width: 88px;
 }
 .tch-tool-btn {
   width: 26px;
@@ -1222,9 +1370,15 @@
   border-color: var(--tch-accent);
   color: #fff;
 }
+/* 速度独占播放键下面一行，不写「速度」二字 */
+.tch-speed-row {
+  flex: 1 1 100%;
+  display: flex;
+  justify-content: center;
+}
 .tch-speed select {
-  height: 22px;
-  width: 58px;
+  height: 26px;
+  min-width: 44px;
   padding: 0 1px;
   font-size: 10px;
   color: #c9d1d9;
@@ -1237,9 +1391,9 @@
   flex: 1;
   min-width: 0;
   position: relative;
-  height: 58px;
+  height: 72px;
 }
-/* 时代名独占一行 11px，朝代名直接写在色带上，滑杆/刻度顺次下移 */
+/* 时代名 11px + 朝代短名两行错行 26px + 色带/滑杆/刻度顺次下移 */
 .tch-era-labels {
   position: absolute;
   top: 0;
@@ -1266,25 +1420,72 @@
   pointer-events: auto;
   cursor: default;
 }
-/* 朝代色带：每期一条，名字直接写在色带里；起止由 left/width 表达 */
-.tch-period-bands {
+/* 朝代名独立行按真实时段居中，引导线回指色带；密集期两行错行 */
+.tch-period-leaders {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 48px;
+  pointer-events: none;
+  overflow: visible;
+}
+.tch-period-labels {
   position: absolute;
   top: 11px;
   left: 0;
   right: 0;
-  height: 16px;
+  height: 26px;
+  pointer-events: none;
+}
+.tch-period-name {
+  position: absolute;
+  width: 5%;
+  transform: translateX(-50%);
+  height: 13px;
+  padding: 0;
+  background: none;
+  border: 0;
+  font-family: inherit;
+  font-size: 9px;
+  line-height: 13px;
+  letter-spacing: 0.5px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0.78;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.tch-period-name.is-current {
+  opacity: 1;
+  font-weight: 800;
+  text-shadow: 0 0 6px rgba(255, 92, 71, 0.8);
+}
+.tch-period-name.is-hovered {
+  opacity: 1;
+  font-weight: 800;
+}
+/* 朝代色带：每期一条，起止由 left/width 表达；点击跳到该期 */
+.tch-period-bands {
+  position: absolute;
+  top: 40px;
+  left: 0;
+  right: 0;
+  height: 6px;
 }
 .tch-period-band {
   position: absolute;
   top: 0;
-  height: 16px;
+  height: 6px;
   min-width: 2px;
-  border-radius: 3px;
+  border-radius: 2px;
   border: 0;
   border-left: 1px solid rgba(255, 255, 255, 0.28);
   padding: 0;
   background: var(--era-color, var(--tch-accent));
-  opacity: 0.75;
+  opacity: 0.42;
   pointer-events: auto;
   cursor: pointer;
   transition: opacity 0.15s;
@@ -1304,27 +1505,9 @@
     inset -2px 0 0 rgba(255, 255, 255, 0.9),
     0 0 8px color-mix(in srgb, var(--era-color, var(--tch-accent)) 80%, transparent);
 }
-/* 色带上的朝代名：窄期 1 字、中期 2 字、宽期 3 字，始终居中在真实起止内 */
-.tch-band-name {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: inherit;
-  font-size: 9px;
-  font-weight: 700;
-  line-height: 16px;
-  letter-spacing: 0;
-  color: #fff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95);
-  white-space: nowrap;
-  overflow: visible;
-  pointer-events: none;
-}
 .tch-range {
   position: absolute;
-  top: 28px;
+  top: 46px;
   left: 0;
   width: 100%;
   height: 16px;
@@ -1364,7 +1547,7 @@
 }
 .tch-ticks {
   position: absolute;
-  top: 44px;
+  top: 62px;
   left: 0;
   right: 0;
   height: 7px;
@@ -1437,7 +1620,7 @@
 /* 游标圆点：明显、带光晕，位置平滑过渡，避免播放时抖动 */
 .tch-cursor {
   position: absolute;
-  top: 28px;
+  top: 46px;
   bottom: 5px;
   width: 2px;
   background: linear-gradient(180deg, var(--tch-accent), rgba(255, 92, 71, 0.25));

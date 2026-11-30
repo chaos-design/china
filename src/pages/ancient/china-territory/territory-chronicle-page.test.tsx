@@ -198,7 +198,7 @@ describe("TerritoryChroniclePage", () => {
   it("shows a short dynasty name for every period on the timeline", async () => {
     renderPage();
     await waitFor(() => expect(mocks.setPeriod).toHaveBeenCalled());
-    const names = document.querySelectorAll(".tch-band-name");
+    const names = document.querySelectorAll(".tch-period-name");
     expect(names).toHaveLength(20);
     expect(Array.from(names).some((node) => node.textContent === "秦")).toBe(true);
     expect(Array.from(names).some((node) => node.textContent === "明")).toBe(true);
@@ -354,10 +354,8 @@ describe("TerritoryChroniclePage", () => {
     expect(screen.getAllByText(/示意范围/).length).toBeGreaterThan(0);
     expect(screen.getByRole("group", { name: "图层开关" })).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "历代编年" })).toBeInTheDocument();
-    expect(screen.getByTitle(/AD（Anno Domini）= 公元后/)).toHaveTextContent("公元 / 公元前");
-    expect(screen.getByTitle(/AD（Anno Domini）= 公元后/).parentElement?.textContent).toContain(
-      "公元前",
-    );
+    expect(screen.getByTitle(/点击展开：图示含义/)).toHaveTextContent("图例说明");
+    expect(screen.getByTitle(/点击展开：图示含义/).parentElement?.textContent).toContain("公元前");
   });
 
   it("wars with phase progressions open the right-side map briefing window", async () => {
@@ -492,7 +490,8 @@ describe("TerritoryChroniclePage", () => {
     expect(header).toHaveClass("tch-detail-head");
     expect(screen.getByRole("region", { name: "编年速报" })).toBeInTheDocument();
     // 右侧 details 全部默认展开，重点无需二次点击
-    const groups = screen.getAllByRole("group");
+    const detail = screen.getByRole("complementary", { name: "当朝详情" });
+    const groups = within(detail).getAllByRole("group");
     expect(groups.length).toBeGreaterThan(3);
     for (const group of groups) {
       if (group instanceof HTMLDetailsElement) expect(group).toHaveAttribute("open");

@@ -1,7 +1,7 @@
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 
-import { formatYear } from "./chronicle-time";
+import { formatYear, monthRatio, periodEndMonth, periodStartMonth } from "./chronicle-time";
 import {
   estimateLabelWidth,
   type LabelItem,
@@ -105,6 +105,19 @@ const FIT_PADDING_TOP_LEFT: [number, number] = [16, 16];
 /** 小地图是悬浮面板，不为它预留大片空白；只在右下角留一点视觉边距。 */
 const FIT_PADDING_BOTTOM_RIGHT: [number, number] = [36, 32];
 const FIT_MAX_ZOOM = 6.5;
+
+/** 王朝最后 15% 的时间里把疆域色渐混向灰，表达旧朝褪色、让位给交错期。 */
+function fadeTowardLate(hex: string, t: number): string {
+  const value = hex.replace("#", "");
+  const r = parseInt(value.slice(0, 2), 16);
+  const g = parseInt(value.slice(2, 4), 16);
+  const b = parseInt(value.slice(4, 6), 16);
+  const gray = [139, 148, 158];
+  const mix = (c: number, target: number) => Math.round(c + (target - c) * t);
+  return `#${[mix(r, gray[0]), mix(g, gray[1]), mix(b, gray[2])]
+    .map((c) => c.toString(16).padStart(2, "0"))
+    .join("")}`;
+}
 
 function escapeHtml(text: string): string {
   return text
@@ -555,6 +568,9 @@ export function createTerritoryScene(
   }
 
   function renderPeriod(period: ChroniclePeriod, month: number, animate: boolean): void {
+    // 王朝末期（最后 15%）疆域渐混向灰，与交错期的朱色刻度衔接。
+    const span = monthRatio(month, periodStartMonth(period), periodEndMonth(period));
+    const lateFade = span > 0.85 ? (span - 0.85) / 0.15 : 0;
     // 先把上一帧疆域作为残影淡出（缓慢过渡，而不是瞬间替换）。
     ghostGroup.clearLayers();
     if (animate && previousRings.length > 0) {
@@ -672,12 +688,21 @@ export function createTerritoryScene(
         const sea = ring.kind === "sea";
         const island = ring.kind === "island";
         const faded = absorbed || loss || sea;
+        const late = ring.kind === "own" && lateFade > 0;
+        const ringColor = loss
+          ? "#8b949e"
+          : sea
+            ? "#4aa3ff"
+            : late
+              ? fadeTowardLate(polity.color, lateFade * 0.65)
+              : polity.color;
         const polygon = L.polygon(ring.ring, {
-          color: loss ? "#8b949e" : sea ? "#4aa3ff" : polity.color,
+          color: ringColor,
           weight: faded ? 0.8 : gain || island ? 1.5 : 1.2,
-          opacity: faded ? 0.55 : 0.95,
-          fillColor: loss ? "#8b949e" : sea ? "#4aa3ff" : polity.color,
-          fillOpacity: faded ? 0.1 : gain || island ? 0.34 : 0.26,
+          opacity: faded ? 0.55 : late ? 0.95 - lateFade * 0.25 : 0.95,
+          fillColor: ringColor,
+          fillOpacity:
+            (faded ? 0.1 : gain || island ? 0.34 : 0.26) * (late ? 1 - lateFade * 0.5 : 1),
           dashArray: faded ? "3 5" : undefined,
           className: `tch-territory is-${ring.kind}${animate ? " is-entering" : ""}`,
         });
@@ -693,7 +718,7 @@ export function createTerritoryScene(
                     ? ring.fromName
                     : `${ring.fromName}故地`
               : polity.name,
-          color: loss ? "#8b949e" : sea ? "#4aa3ff" : polity.color,
+          color: ringColor,
           note: ring.note
             ? ring.note
             : absorbed

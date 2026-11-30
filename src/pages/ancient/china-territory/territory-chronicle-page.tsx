@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 
 import { cn } from "../../../lib/utils";
 import { activeUprisings, inventionsAtOrBefore, monarchAt } from "./chronicle-context";
@@ -248,17 +249,12 @@ export function TerritoryChroniclePage() {
     <article className="tch-root" data-testid="territory-chronicle-root">
       <header className="tch-header">
         <div className="tch-header-title">
-          <h1>
-            中国历代疆域编年
-            <span className="tch-header-kicker">
-              HISTORICAL TERRITORY CHRONICLE · SATELLITE SAND TABLE
-            </span>
-          </h1>
-          <p>
-            历史地理 · 卫星影像 ·
-            军事推演｜按月呈现疆域、州府、都城与战役；所有边界为示意范围（据谭其骧《中国历史地图集》概化），非实测边界
-          </p>
+          <h1>中国历代疆域编年</h1>
+          <p>边界为示意范围（据谭其骧《中国历史地图集》概化），非实测</p>
         </div>
+        <Link className="tch-ref-link" to="/china/territory-reference">
+          朝代总览
+        </Link>
         <fieldset className="tch-layer-chips">
           <legend className="sr-only">图层开关</legend>
           {(
@@ -287,7 +283,7 @@ export function TerritoryChroniclePage() {
             </button>
           ))}
         </fieldset>
-        <div className="tch-legend" aria-hidden="true">
+        <div className="tch-legend">
           <span>
             <i className="tch-legend-star">★</i>都城
           </span>
@@ -315,17 +311,18 @@ export function TerritoryChroniclePage() {
             藩属
           </span>
           <details className="tch-legend-era">
-            <summary title="AD（Anno Domini）= 公元后，BC（Before Christ）= 公元前；历史纪年没有公元 0 年">
-              公元 / 公元前
-            </summary>
+            <summary title="点击展开：图示含义与 BC / AD 纪年注释">图例说明 ▾</summary>
             <div className="tch-era-note">
               <p>
-                <b>BC</b>＝公元前（数字越大越早），<b>AD</b>＝公元后；无公元 0 年，BC 1 之后即 AD
-                1。
+                <b>★</b> 都城 / 陪都 · <b>⚔</b> 战场 · <b>▲</b> 起义军 · <b>◆</b> 关隘 · <b>◎</b>{" "}
+                都护府 · <b>■</b> 寨堡
               </p>
               <p>
-                无公元 0 年：BC 1（西汉哀帝元寿二年）之后即 AD 1（汉平帝元始元年）；内部计时起点 BC
-                2070-01。
+                淡墨箭头＝进攻方、水青＝防守方；朱色菱形＝交错期；朱/紫虚线环＝起义军或割据地盘；灰虚线＝旧疆；紫虚线＝藩属羁縻。
+              </p>
+              <p>
+                <b>BC</b>＝公元前（数字越大越早），<b>AD</b>＝公元后；无公元 0 年，BC
+                1（西汉哀帝元寿二年）之后即 AD 1（汉平帝元始元年）。
               </p>
             </div>
           </details>
