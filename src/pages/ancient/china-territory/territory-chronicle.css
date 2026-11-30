@@ -397,15 +397,41 @@
 }
 .tch-sources-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  /* 所有区块共用同一列宽与统一卡片高度：长条目在卡内滚动，不撑破区块。 */
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 10px;
+  align-items: stretch;
 }
 .tch-sources-card {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 176px;
   padding: 12px 14px;
   background: var(--tch-panel);
   border: 1px solid var(--tch-border);
   border-left: 3px solid var(--tch-accent);
   border-radius: 6px;
+  overflow: hidden;
+}
+.tch-sources-card h3 > :first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tch-sources-card > ul::-webkit-scrollbar,
+.tch-biblio-card > ul::-webkit-scrollbar {
+  width: 6px;
+}
+.tch-sources-card > ul::-webkit-scrollbar-track,
+.tch-biblio-card > ul::-webkit-scrollbar-track {
+  background: transparent;
+}
+.tch-sources-card > ul::-webkit-scrollbar-thumb,
+.tch-biblio-card > ul::-webkit-scrollbar-thumb {
+  background: #3d4a5c;
+  border-radius: 3px;
 }
 .tch-sources-card h3 {
   display: flex;
@@ -425,6 +451,11 @@
   list-style: none;
   margin: 0;
   padding: 0;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #3d4a5c transparent;
 }
 .tch-sources-card li {
   margin: 4px 0;
@@ -452,6 +483,10 @@
   font-size: 10px;
   line-height: 1.6;
   color: var(--tch-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 .tch-sources-note {
   font-size: 10px;
@@ -3087,4 +3122,769 @@
   .tch-timeline-readout .tch-year {
     min-width: 120px;
   }
+}
+
+/* ---------- 阶段化叙事：更替 / 起义 / 战争 / 疆域 ---------- */
+.tch-badge {
+  display: inline-block;
+  flex-shrink: 0;
+  padding: 0 5px;
+  border-radius: 3px;
+  font-style: normal;
+  font-size: 9px;
+  line-height: 15px;
+  letter-spacing: 0;
+  white-space: nowrap;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--tch-muted);
+}
+.tch-badge.is-warn {
+  color: #e0b34a;
+  background: rgba(224, 179, 74, 0.12);
+  border: 1px solid rgba(224, 179, 74, 0.4);
+}
+.tch-badge.is-change {
+  color: #0d1117;
+  background: #d8b25c;
+}
+.tch-badge.is-now {
+  color: #0d1117;
+  background: #7fb7a6;
+}
+.tch-badge.is-territory {
+  color: #a9d8c0;
+  background: rgba(143, 191, 155, 0.14);
+}
+.tch-badge.is-peasant,
+.tch-badge.is-religious,
+.tch-badge.is-military,
+.tch-badge.is-clan,
+.tch-badge.is-separatist,
+.tch-badge.is-foreign,
+.tch-badge.is-revolution {
+  color: #ffb199;
+  background: rgba(232, 115, 74, 0.14);
+  border: 1px solid rgba(232, 115, 74, 0.35);
+}
+
+/* 君主 / 大汗：同期可并列多位 */
+.tch-monarch-current {
+  list-style: none;
+  margin: 5px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tch-monarch-current li {
+  position: relative;
+  padding-left: 12px;
+}
+.tch-monarch-current li > i {
+  position: absolute;
+  left: 0;
+  top: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.tch-monarch-current li strong {
+  margin-right: 5px;
+}
+.tch-monarch-current li > span {
+  font-size: 10px;
+  color: var(--tch-accent-2);
+  font-family: Consolas, Monaco, monospace;
+}
+.tch-monarch-current li p {
+  color: #9fb0c3;
+}
+.tch-monarch-current li small {
+  display: block;
+  margin-top: 2px;
+  font-size: 9px;
+  color: #6e7681;
+}
+.tch-monarch-kind {
+  margin-left: 5px;
+  padding: 0 4px;
+  font-size: 9px;
+  line-height: 14px;
+  color: #0d1117;
+  background: #b08d57;
+  border-radius: 3px;
+}
+
+/* 君主在位条：整期一张比例尺 */
+.tch-reign-track {
+  position: relative;
+  height: 13px;
+  margin: 6px 0 8px;
+  border: 1px solid var(--tch-border);
+  border-radius: 3px;
+  background: #0a0e14;
+  overflow: hidden;
+}
+.tch-reign-bar {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  min-width: 2px;
+  border-radius: 2px;
+  opacity: 0.62;
+}
+.tch-reign-bar:hover,
+.tch-reign-bar.is-current {
+  opacity: 1;
+  box-shadow: 0 0 0 1px #0d1117 inset;
+}
+.tch-reign-cursor {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 1px;
+  background: #fff;
+  box-shadow: 0 0 4px rgba(255, 255, 255, 0.8);
+}
+.tch-reign-list {
+  max-height: 260px;
+  overflow-y: auto;
+}
+.tch-reign-list li.is-current {
+  border-left: 2px solid var(--tch-accent-2);
+  background: rgba(243, 156, 18, 0.08);
+}
+.tch-reign-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 5px;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+
+/* 阶段轨道 */
+.tch-stage-track {
+  position: relative;
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0 0 0 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.tch-stage-track::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 8px;
+  bottom: 8px;
+  width: 1px;
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.06));
+}
+.tch-stage {
+  position: relative;
+  padding: 5px 7px;
+  border: 1px solid var(--tch-border);
+  border-radius: 5px;
+  background: rgba(22, 27, 34, 0.72);
+}
+.tch-stage-dot {
+  position: absolute;
+  left: -13px;
+  top: 9px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--stage-color, #8b949e);
+  box-shadow: 0 0 0 2px #0d1117;
+}
+.tch-stage-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.tch-stage-date {
+  font-family: Consolas, Monaco, monospace;
+  font-size: 9.5px;
+  color: var(--tch-accent-2);
+}
+.tch-stage-phase {
+  padding: 0 4px;
+  font-size: 9px;
+  line-height: 14px;
+  border-radius: 3px;
+  color: #0d1117;
+  background: var(--stage-color, #8b949e);
+}
+.tch-stage-now {
+  font-size: 9px;
+  color: var(--stage-color, #8b949e);
+  letter-spacing: 1px;
+}
+.tch-stage-note {
+  margin-top: 3px;
+  font-size: 10.5px;
+  line-height: 1.55;
+  color: #9fb0c3;
+}
+.tch-stage-note strong {
+  margin-right: 5px;
+  color: #d5dde6;
+}
+.tch-stage-meta {
+  margin-top: 2px;
+  font-size: 9px;
+  color: #6e7681;
+}
+.tch-stage.is-current {
+  border-color: var(--stage-color, #8b949e);
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: 0 0 0 1px var(--stage-color, #8b949e) inset;
+}
+.tch-stage.is-future {
+  opacity: 0.5;
+}
+.tch-stage-track.is-compact {
+  gap: 5px;
+  margin-top: 6px;
+  padding-left: 12px;
+}
+.tch-stage-track.is-compact .tch-stage {
+  padding: 3px 6px;
+}
+.tch-stage-track.is-compact .tch-stage-note {
+  font-size: 10px;
+}
+
+/* 朝代更替 */
+.tch-transition {
+  margin-top: 8px;
+  padding: 8px 9px;
+  border: 1px solid var(--tch-border);
+  border-left: 2px solid #d8b25c;
+  border-radius: 0 5px 5px 0;
+  background: rgba(216, 178, 92, 0.05);
+}
+.tch-transition.is-active {
+  border-color: rgba(216, 178, 92, 0.6);
+  background: rgba(216, 178, 92, 0.1);
+}
+.tch-transition.is-done {
+  border-left-color: #6f9fd8;
+}
+.tch-transition-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.tch-transition-head strong {
+  font-size: 12.5px;
+  color: #e6d3a3;
+  letter-spacing: 1px;
+}
+.tch-transition-head span {
+  font-family: Consolas, Monaco, monospace;
+  font-size: 9.5px;
+  color: var(--tch-muted);
+}
+.tch-transition-cause,
+.tch-transition-state,
+.tch-transition-outcome,
+.tch-transition-sources,
+.tch-transition-path {
+  margin-top: 4px;
+  font-size: 10.5px;
+  line-height: 1.55;
+  color: #9fb0c3;
+}
+.tch-transition-state b {
+  color: #e6d3a3;
+}
+.tch-transition-path {
+  color: #b9c46a;
+}
+.tch-transition-outcome {
+  color: #c9a05a;
+}
+.tch-transition-sources {
+  font-size: 9px;
+  color: #6e7681;
+}
+
+/* 起义条目 */
+.tch-uprising-item {
+  list-style: none;
+}
+.tch-uprising-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px;
+}
+.tch-uprising-years {
+  margin-left: auto;
+}
+.tch-uprising-progress {
+  margin-top: 3px;
+  font-size: 9.5px;
+  color: #8fa8c8;
+}
+.tch-uprising-meta {
+  margin-top: 2px;
+  font-size: 9px;
+  color: #6e7681;
+}
+
+/* 疆域阶段 */
+.tch-territory-series {
+  margin-top: 8px;
+}
+.tch-territory-series > h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 4px;
+  font-size: 11px;
+  color: var(--tch-text);
+}
+.tch-territory-series > h4 i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.tch-territory-series > h4 em {
+  margin-left: auto;
+  font-style: normal;
+  font-size: 9px;
+  color: var(--tch-muted);
+}
+.tch-territory-series ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tch-territory-series li {
+  padding: 4px 7px;
+  border: 1px solid var(--tch-border);
+  border-radius: 4px;
+  background: var(--tch-panel-2);
+  font-size: 10px;
+  line-height: 1.5;
+  color: #9fb0c3;
+}
+.tch-territory-series li.is-current {
+  border-color: rgba(143, 191, 155, 0.6);
+  background: rgba(143, 191, 155, 0.08);
+}
+.tch-territory-range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  font-family: Consolas, Monaco, monospace;
+  font-size: 9px;
+  color: var(--tch-accent-2);
+}
+.tch-territory-war {
+  display: block;
+  margin-top: 2px;
+  font-style: normal;
+  font-size: 9px;
+  color: #7fa7d8;
+}
+.tch-fold-note {
+  font-size: 9.5px;
+  line-height: 1.5;
+  color: #6e7681;
+}
+
+/* 资料出处 / 书目 */
+.tch-source-heading {
+  margin: 10px 0 4px;
+  font-size: 10px;
+  letter-spacing: 1px;
+  color: #c9a05a;
+}
+.tch-reference-list,
+.tch-biblio-list,
+.tch-caveat-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.tch-reference-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 10px;
+  line-height: 1.5;
+}
+.tch-reference-list a {
+  color: #7ab8ff;
+  text-decoration: none;
+}
+.tch-reference-list a:hover {
+  text-decoration: underline;
+}
+.tch-reference-list span {
+  color: #6e7681;
+  font-size: 9px;
+}
+.tch-biblio-list li {
+  padding: 5px 7px;
+  border: 1px solid var(--tch-border);
+  border-radius: 4px;
+  background: var(--tch-panel-2);
+  font-size: 10px;
+  line-height: 1.55;
+  color: #9fb0c3;
+}
+.tch-biblio-list li p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px;
+  margin: 0;
+}
+.tch-biblio-list li strong {
+  color: var(--tch-text);
+  font-size: 10.5px;
+}
+.tch-biblio-list li span {
+  color: var(--tch-muted);
+  font-size: 9px;
+}
+.tch-biblio-locator {
+  margin-top: 2px;
+  color: #c9a05a;
+  font-size: 9.5px;
+}
+.tch-biblio-usage {
+  margin-top: 1px;
+  color: #6e7681;
+  font-size: 9px;
+}
+.tch-caveat-list li {
+  font-size: 9.5px;
+  line-height: 1.55;
+  color: #9fb0c3;
+}
+.tch-caveat-list li strong {
+  display: block;
+  color: #e0b34a;
+  font-size: 10px;
+}
+
+/* 图例色标 */
+.tch-legend-title {
+  margin: 10px 0 5px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  color: #c9a05a;
+}
+.tch-legend-swatches {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tch-legend-swatches li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  line-height: 1.45;
+  color: #9fb0c3;
+}
+.tch-legend-swatches li i {
+  flex-shrink: 0;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}
+
+/* 文献来源总览：撰者定位、书目与待考说明 */
+.tch-sources-locator {
+  display: block;
+  margin-top: 2px;
+  font-size: 9px;
+  color: #6e7681;
+}
+.tch-sources-card li strong {
+  display: block;
+  font-size: 10.5px;
+  color: var(--tch-text);
+  font-weight: 600;
+}
+.tch-sources-card li span {
+  display: block;
+  margin-top: 2px;
+  font-size: 9px;
+  color: #c9a05a;
+}
+.tch-sources-card li em {
+  display: block;
+  margin-top: 2px;
+  font-style: normal;
+  font-size: 9px;
+  color: #6e7681;
+}
+.tch-sources-caveats {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 8px;
+}
+.tch-sources-caveats li {
+  padding: 8px 10px;
+  border: 1px solid var(--tch-border);
+  border-left: 2px solid #d8b25c;
+  border-radius: 0 5px 5px 0;
+  background: var(--tch-panel-2);
+  font-size: 10.5px;
+  line-height: 1.55;
+  color: #9fb0c3;
+}
+.tch-sources-caveats strong {
+  display: block;
+  margin-bottom: 2px;
+  color: #e0b34a;
+  font-size: 11px;
+}
+
+/* 书目卡片与文献卡片分开计数：书目不是「某期文献」 */
+.tch-biblio-card {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 176px;
+  padding: 10px 12px;
+  border: 1px solid var(--tch-border);
+  border-radius: 6px;
+  background: var(--tch-panel-2);
+  overflow: hidden;
+}
+.tch-biblio-card h3 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: var(--tch-text);
+}
+.tch-biblio-card h3 small {
+  font-size: 9px;
+  color: var(--tch-muted);
+}
+.tch-biblio-card ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #3d4a5c transparent;
+}
+
+/* 朝代更替刻度：金色方点，与交错期朱色菱形区分 */
+.tch-tick.is-transition::before {
+  width: 5px;
+  height: 5px;
+  top: 3px;
+  border-radius: 0;
+  background: #d8b25c;
+  box-shadow: 0 0 4px rgba(216, 178, 92, 0.7);
+}
+
+/* 书目与文献、馆藏共用同一列宽和卡片高度，长条目在卡内滚动 */
+.tch-biblio-grid {
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+}
+
+.tch-transition-link {
+  margin-top: 3px;
+  font-size: 9.5px;
+  color: #9fb0c3;
+}
+
+/* ---------- 君主谱按政权分组 / 控件对齐修正 ---------- */
+/* 帝号类别徽标改为行内，不再继承 em 的整行块级样式 */
+.tch-monarch-now .tch-monarch-kind {
+  display: inline-block;
+  margin-left: 6px;
+  vertical-align: middle;
+  padding: 0 5px;
+  font-size: 9px;
+  line-height: 15px;
+  color: #0d1117;
+  background: #b08d57;
+  border-radius: 3px;
+}
+.tch-control-monarchs {
+  /* 滚动条与卡片内缘留出 14px，滑块不再贴右边框 */
+  padding: 0 14px 0 0;
+  max-height: 220px;
+  scrollbar-gutter: stable;
+}
+.tch-control-monarchs::-webkit-scrollbar {
+  width: 5px;
+}
+.tch-roster-group + .tch-roster-group {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.08);
+}
+.tch-roster-group h5 {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0 0 2px;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  color: #c9d1d9;
+}
+.tch-roster-group h5 i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.tch-roster-group h5 em {
+  margin-left: auto;
+  font-style: normal;
+  font-size: 8.5px;
+  color: var(--tch-muted);
+}
+.tch-roster-group ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tch-roster-group li.is-future {
+  opacity: 0.42;
+}
+.tch-control-reigning {
+  list-style: none;
+  margin: 0 0 6px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.tch-control-reigning li {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: 10px;
+  line-height: 1.4;
+  color: #c9d1d9;
+}
+.tch-control-reigning li i {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.tch-control-reigning li b {
+  flex-shrink: 0;
+  font-size: 9px;
+  font-weight: 600;
+  color: var(--tch-muted);
+}
+.tch-control-reigning li span {
+  color: var(--tch-accent-2);
+  font-size: 9.5px;
+}
+.tch-control-monarchs p.is-empty {
+  color: var(--tch-muted);
+  font-size: 10px;
+}
+/* 时代标题与期条目的折叠箭头共用同一条右缘线 */
+.tch-era-title {
+  padding-right: 0;
+}
+.tch-era-title i {
+  width: 22px;
+  text-align: center;
+}
+
+/* 右栏君主：按政权分组，组间留呼吸位 */
+.tch-court-monarch-group + .tch-court-monarch-group {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.08);
+}
+.tch-court-monarch-group h4,
+.tch-reign-group h4 {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0 0 3px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  color: #c9d1d9;
+}
+.tch-court-monarch-group h4 i,
+.tch-reign-group h4 i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.tch-court-monarch-group h4 em,
+.tch-reign-group h4 em {
+  margin-left: auto;
+  font-style: normal;
+  font-size: 8.5px;
+  font-weight: 400;
+  color: var(--tch-muted);
+}
+.tch-reign-group {
+  margin-top: 10px;
+}
+.tch-reign-group .tch-reign-track {
+  margin-top: 4px;
+}
+.tch-reign-list li.is-future {
+  opacity: 0.45;
+}
+
+/* 疆域区域：已失 / 未取与取得失刻度 */
+.tch-territory-series li.is-lost {
+  opacity: 0.72;
+  border-style: dashed;
+}
+.tch-territory-series li.is-future {
+  opacity: 0.45;
+}
+.tch-badge.is-lost {
+  color: #9aa4b2;
+  background: rgba(154, 164, 178, 0.12);
+  border: 1px solid rgba(154, 164, 178, 0.35);
+}
+.tch-tick.is-territory::before {
+  width: 4px;
+  height: 4px;
+  top: 4px;
+  border-radius: 0;
+  background: #8fbf9b;
 }
