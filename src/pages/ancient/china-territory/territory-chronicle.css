@@ -442,6 +442,17 @@
   color: var(--tch-muted);
   margin-right: 4px;
 }
+.tch-sources-museum-intro {
+  margin: -2px 0 10px;
+  font-size: 10px;
+  color: var(--tch-muted);
+}
+.tch-sources-museum-note {
+  margin: 0 0 8px;
+  font-size: 10px;
+  line-height: 1.6;
+  color: var(--tch-muted);
+}
 .tch-sources-note {
   font-size: 10px;
   color: var(--tch-muted);
@@ -461,8 +472,9 @@
   left: 10px;
   z-index: 600;
   width: 216px;
-  /* 顶部留出控制读数与北向罗盘的空间，展开也不压住地图左上角时间信息 */
-  max-height: calc(100% - 88px);
+  /* 顶部留出控制读数与北向罗盘的空间：展开态控制条约 300px 高（上下堆叠 +
+     180px 君主谱上限），预留 336px 保证菜单顶部不滑进控制条下方压住君主面板 */
+  max-height: calc(100% - 336px);
   background: rgba(13, 17, 23, 0.92);
   border: 1px solid var(--tch-border);
   border-radius: 8px;
@@ -813,10 +825,7 @@
   font-size: 10px;
 }
 .tch-control-body {
-  max-height: 240px;
-  overflow-y: auto;
-  padding-top: 6px;
-  border-top: 1px solid var(--tch-border);
+  padding-top: 4px;
 }
 .tch-control-chips {
   display: flex;
@@ -831,37 +840,56 @@
 .tch-control-monarchs {
   list-style: none;
   margin: 0;
-  padding: 0;
+  /* 滚动条与卡片边框留一段间距，轨道透明，避免贴边和浅色轨道。 */
+  padding: 0 6px 0 0;
+  /* 君主谱只收卷在此处：在位 / 当朝君主 / 当前战役 三行始终可见，
+     长谱（明 16 条）在固定高度内滚动，控制条总高有界。 */
+  max-height: 180px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #3d4a5c transparent;
 }
+.tch-control-monarchs::-webkit-scrollbar {
+  width: 6px;
+}
+.tch-control-monarchs::-webkit-scrollbar-track {
+  background: transparent;
+}
+.tch-control-monarchs::-webkit-scrollbar-thumb {
+  background: #3d4a5c;
+  border-radius: 3px;
+}
+/* 名与帝谥号同一行，在位起止另起一行；不用分隔线切碎长谱。 */
 .tch-control-monarchs li {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  margin: 5px 0;
-  padding-bottom: 4px;
-  border-bottom: 1px dashed var(--tch-border);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  column-gap: 6px;
+  row-gap: 1px;
+  margin: 6px 0;
   font-size: 10px;
 }
 .tch-control-monarchs li strong {
+  grid-column: 1;
   color: #ffd7d0;
 }
 .tch-control-monarchs li em {
+  grid-column: 2;
   font-style: normal;
   color: var(--tch-accent-2);
 }
 .tch-control-monarchs li span {
+  grid-column: 1 / -1;
   font-family: Consolas, Monaco, monospace;
   font-size: 9px;
   color: var(--tch-muted);
 }
 .tch-control-monarchs li.is-empty {
+  display: block;
   color: var(--tch-muted);
 }
 .tch-control-war {
   margin: 8px 0 0;
-  padding-top: 6px;
-  border-top: 1px dashed var(--tch-border);
   font-size: 10px;
   color: #c9d1d9;
 }
@@ -2734,6 +2762,11 @@
 .tch-battle-inset .leaflet-container {
   background: #0a0a0a;
 }
+/* Leaflet divIcon 默认白底灰框；深色小地图上的「白块」就是它。 */
+.tch-root .leaflet-div-icon {
+  background: transparent;
+  border: 0;
+}
 .tch-briefing-reopen {
   position: absolute;
   right: 12px;
@@ -2875,6 +2908,21 @@
   flex-direction: column;
   gap: 5px;
   border-top: 1px solid var(--tch-border);
+  scrollbar-width: thin;
+  scrollbar-color: #3d4a5c transparent;
+}
+.tch-briefing-phases::-webkit-scrollbar,
+.tch-briefing-detail::-webkit-scrollbar {
+  width: 6px;
+}
+.tch-briefing-phases::-webkit-scrollbar-track,
+.tch-briefing-detail::-webkit-scrollbar-track {
+  background: transparent;
+}
+.tch-briefing-phases::-webkit-scrollbar-thumb,
+.tch-briefing-detail::-webkit-scrollbar-thumb {
+  background: #3d4a5c;
+  border-radius: 3px;
 }
 .tch-briefing-phases li {
   display: flex;
@@ -2895,10 +2943,11 @@
   max-height: 36%;
   overflow-y: auto;
   padding: 7px 12px;
-  border-top: 1px dashed var(--tch-border);
   font-size: 10.5px;
   line-height: 1.65;
   color: #9fb0c3;
+  scrollbar-width: thin;
+  scrollbar-color: #3d4a5c transparent;
 }
 .tch-briefing-detail p {
   margin: 0;
