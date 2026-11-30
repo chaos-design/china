@@ -86,6 +86,7 @@ export function ChronicleTimeline({
       control: 2,
       city: 3,
       zone: 4,
+      interregnum: 1,
     };
     const kept: ChronicleEvent[] = [];
     const counts = new WeakMap<ChronicleEvent, number>();
@@ -160,22 +161,20 @@ export function ChronicleTimeline({
         >
           <NextIcon />
         </button>
-        <div className="tch-speed-row">
-          <label className="tch-speed">
-            <span className="tch-speed-caption">速度</span>
-            <select
-              value={speed}
-              onChange={(event) => onSpeedChange(Number(event.target.value) as PlaySpeed)}
-              aria-label="播放速度"
-            >
-              {PLAY_SPEEDS.map((value) => (
-                <option key={value} value={value}>
-                  {value}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
+        <label className="tch-speed">
+          <span className="sr-only">播放速度</span>
+          <select
+            value={speed}
+            onChange={(event) => onSpeedChange(Number(event.target.value) as PlaySpeed)}
+            aria-label="播放速度"
+          >
+            {PLAY_SPEEDS.map((value) => (
+              <option key={value} value={value}>
+                {value}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
 
       <section

@@ -1,3 +1,4 @@
+import { INTERREGNUMS } from "./interregnums";
 import type { ChronicleAnnal, ChronicleEra, ChroniclePeriod, WarEvent } from "./types";
 
 /**
@@ -132,7 +133,7 @@ export function getPeriodForMonth(
 }
 
 /** 编年时间轴事件类型。 */
-export type ChronicleEventKind = "period" | "war" | "control" | "city" | "zone";
+export type ChronicleEventKind = "period" | "war" | "control" | "city" | "zone" | "interregnum";
 
 export interface ChronicleEvent {
   month: number;
@@ -262,6 +263,16 @@ export function buildChronicleEvents(periods: readonly ChroniclePeriod[]): Chron
       }
     }
   });
+  // 交错期：起义 / 篡位起，到新朝真正站稳，显式标在两朝之间。
+  for (const inter of INTERREGNUMS) {
+    events.push({
+      month: toMonthIndex(inter.year, 1),
+      kind: "interregnum",
+      periodIndex: getPeriodIndexForMonth(periods, toMonthIndex(inter.year, 1)),
+      label: inter.label,
+      detail: `${formatYear(inter.year)} — ${formatYear(inter.endYear)} · ${inter.detail}`,
+    });
+  }
   return events.sort((a, b) => a.month - b.month);
 }
 
@@ -309,6 +320,20 @@ export function annalsAtOrBefore(period: ChroniclePeriod, month: number): AnnalV
       monthKnown: false,
       kind: "war",
       text: `${war.name}：${war.brief}`,
+      polityId: undefined,
+    });
+  }
+  // 交错期只在本期时间范围内出现在速报里，避免每条都被各期重复列出。
+  for (const inter of INTERREGNUMS) {
+    const at = toMonthIndex(inter.year, 1);
+    if (at < periodStartMonth(period) || at > periodEndMonth(period)) continue;
+    if (at > month) continue;
+    entries.push({
+      year: inter.year,
+      month: at,
+      monthKnown: false,
+      kind: "politics",
+      text: `${inter.label}：${inter.detail}`,
       polityId: undefined,
     });
   }

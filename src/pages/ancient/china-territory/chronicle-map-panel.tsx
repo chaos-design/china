@@ -165,8 +165,8 @@ export function ChronicleMapPanel({
     lastPeriodRef.current = period;
     lastSignatureRef.current = signature;
     scene.setPeriod(period, month, animate);
-    // 只有切期才重新取景，让每个朝代的疆域都完整可见；月推进不动镜头。
-    if (periodChanged) scene.framePeriod(period, month);
+    // 只有切期才重新取景：首帧瞬时定位，之后平滑飞向新朝代的疆域。
+    if (periodChanged) scene.framePeriod(period, month, animate);
   }, [scene, period, month, signature]);
 
   // 年度推进的战争层：部署箭头随月份上线，历史战场累积保留。

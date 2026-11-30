@@ -109,6 +109,7 @@ describe("chronicle time model", () => {
       expect(events[i].month).toBeGreaterThanOrEqual(events[i - 1].month);
     }
     expect(events.some((event) => event.kind === "control")).toBe(true);
+    expect(events.some((event) => event.kind === "interregnum")).toBe(true);
     expect(events.some((event) => event.kind === "city")).toBe(true);
     expect(events.find((event) => event.kind === "control")?.detail).toMatch(/\d+-\d{2}/);
   });

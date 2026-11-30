@@ -84,8 +84,8 @@ export interface TerritorySceneCallbacks {
 export interface TerritoryScene {
   /** 按月份重建控制图；只有控制状态变化时才需要调用（由 React 侧去重）。 */
   setPeriod(period: ChroniclePeriod, month: number, animate: boolean): void;
-  /** 切期时把整个朝代疆域框进取景；按月推进不调用，避免镜头抖动。 */
-  framePeriod(period: ChroniclePeriod, month: number): void;
+  /** 切期时把整个朝代疆域框进取景；animate=true 走平滑飞行，首帧瞬时定位。 */
+  framePeriod(period: ChroniclePeriod, month: number, animate: boolean): void;
   /** 年度推进的战争层：activeWar 画完整部署（箭头/包围圈/战场），pastWars 只留战场标记。 */
   setWarState(activeWar: WarEvent | null, pastWars: readonly WarEvent[], month: number): void;
   setLayerVisible(key: TerritoryLayerKey, visible: boolean): void;
@@ -570,7 +570,7 @@ export function createTerritoryScene(
           className: "tch-territory is-leaving",
         }).addTo(ghostGroup);
       }
-      window.setTimeout(() => ghostGroup.clearLayers(), 1100);
+      window.setTimeout(() => ghostGroup.clearLayers(), 1450);
     }
     baseGroup.clearLayers();
     defenseGroup.clearLayers();
@@ -985,15 +985,22 @@ export function createTerritoryScene(
   }
 
   /** 切期取景：把新朝代的整个疆域框进视口（按月推进不会调用）。 */
-  function framePeriod(period: ChroniclePeriod, month: number): void {
-    map.fitBounds(getPeriodBounds(period, month), {
+  function framePeriod(period: ChroniclePeriod, month: number, animate: boolean): void {
+    const options = {
       paddingTopLeft: FIT_PADDING_TOP_LEFT,
       paddingBottomRight: FIT_PADDING_BOTTOM_RIGHT,
       maxZoom: FIT_MAX_ZOOM,
-      animate: false,
-    });
-    // 取景后屏幕坐标变了，重排一次标签。
-    if (currentPeriod) renderPeriod(currentPeriod, currentMonth, false);
+    };
+    if (animate && !prefersReducedMotion()) {
+      // 平滑飞向新朝代，配合疆域的渐隐渐显，避免切期时镜头硬跳。
+      map.flyToBounds(getPeriodBounds(period, month), {
+        ...options,
+        duration: 1.1,
+        easeLinearity: 0.22,
+      });
+    } else {
+      map.fitBounds(getPeriodBounds(period, month), { ...options, animate: false });
+    }
   }
 
   map.on("zoomend", () => {

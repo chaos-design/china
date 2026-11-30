@@ -323,7 +323,10 @@ export function TerritoryChroniclePage() {
                 <b>BC</b>＝公元前（数字越大越早），<b>AD</b>＝公元后；无公元 0 年，BC 1 之后即 AD
                 1。
               </p>
-              <p>按连续月份计时，起点 BC 2070-01；速度档为每步推进月数（默认 12＝一年）。</p>
+              <p>
+                无公元 0 年：BC 1（西汉哀帝元寿二年）之后即 AD 1（汉平帝元始元年）；内部计时起点 BC
+                2070-01。
+              </p>
             </div>
           </details>
         </div>

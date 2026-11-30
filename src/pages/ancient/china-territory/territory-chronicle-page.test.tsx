@@ -120,6 +120,7 @@ describe("TerritoryChroniclePage", () => {
     expect(mocks.framePeriod).toHaveBeenCalledWith(
       expect.objectContaining({ id: "xia" }),
       firstMonth,
+      false,
     );
     expect(mocks.setLayerVisible).toHaveBeenCalledWith("territory", true);
     // 现代地名位图注记默认关闭（避免与古地名叠字）。

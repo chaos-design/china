@@ -333,7 +333,8 @@
 }
 .tch-map-container {
   position: absolute;
-  inset: 0;
+  /* 右侧给战役小窗与推进窗留出整列，地图主体向左靠 */
+  inset: 0 180px 0 0;
   z-index: 1;
   background: #0a0a0a;
 }
@@ -1178,23 +1179,9 @@
 }
 .tch-timeline-controls {
   display: flex;
-  flex-wrap: wrap;
   gap: 4px;
   align-items: center;
   flex-shrink: 0;
-  width: 88px;
-}
-/* 速度独占播放键下面一行 */
-.tch-speed-row {
-  flex: 1 1 100%;
-  display: flex;
-  justify-content: center;
-}
-.tch-speed-caption {
-  font-size: 9px;
-  color: var(--tch-muted);
-  align-self: center;
-  margin-right: 3px;
 }
 .tch-tool-btn {
   width: 26px;
@@ -1429,6 +1416,16 @@
   border-radius: 1px;
   background: var(--tch-blue);
 }
+/* 交错期：起义/篡位到新朝站稳之间的朱色菱形刻度 */
+.tch-tick.is-interregnum::before {
+  width: 5px;
+  height: 5px;
+  top: 3px;
+  border-radius: 1px;
+  transform: translateX(-50%) rotate(45deg);
+  background: #ff8a5c;
+  box-shadow: 0 0 4px rgba(255, 138, 92, 0.7);
+}
 .tch-tick.is-period::before {
   height: 6px;
   background: #8b949e;
@@ -1596,7 +1593,7 @@
 
 /* 疆域缓变：新区渐显、旧区（割让 / 吞并 / 改朝换代）渐隐 */
 .tch-territory.is-entering {
-  animation: tch-territory-in 1.05s ease-out both;
+  animation: tch-territory-in 1.4s ease-out both;
 }
 .tch-territory.is-gain {
   filter: drop-shadow(0 0 4px rgba(243, 196, 107, 0.5));
@@ -1605,7 +1602,7 @@
   opacity: 0.55;
 }
 .tch-territory.is-leaving {
-  animation: tch-territory-out 1.05s ease-in both;
+  animation: tch-territory-out 1.4s ease-in both;
   pointer-events: none;
 }
 @keyframes tch-territory-in {
@@ -2188,7 +2185,8 @@
   top: 48px;
   bottom: calc(var(--tch-inset-h) + var(--tch-inset-gap) * 2);
   z-index: 600;
-  width: 296px;
+  /* 与小地图同宽，右侧两栏对齐 */
+  width: 320px;
   display: flex;
   flex-direction: column;
   background: rgba(13, 17, 23, 0.95);
@@ -2431,7 +2429,7 @@
     bottom: 10px;
   }
   .tch-briefing {
-    width: min(300px, calc(100% - 20px));
+    width: min(320px, calc(100% - 20px));
     right: 10px;
     top: 50px;
     bottom: calc(var(--tch-inset-h) + var(--tch-inset-gap) * 2);
