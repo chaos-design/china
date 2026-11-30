@@ -2939,7 +2939,6 @@
 }
 .tch-briefing-detail {
   flex: 0 1 auto;
-  margin-top: auto;
   max-height: 36%;
   overflow-y: auto;
   padding: 7px 12px;
@@ -2963,7 +2962,8 @@
 }
 .tch-briefing-focus {
   flex-shrink: 0;
-  margin: 0 12px 10px;
+  /* 内容从顶部紧密排布，剩余空间推到按钮上方，使按钮贴在面板底部。 */
+  margin: auto 12px 10px;
   padding: 5px 8px;
   font-size: 11px;
   color: var(--tch-text);

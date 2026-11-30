@@ -32,6 +32,26 @@ describe("map label layout", () => {
     expect(Math.hypot(city.dx, city.dy)).toBeGreaterThan(0);
   });
 
+  it("separates labels anchored at the exact same point", () => {
+    const result = placeMapLabels(
+      [item("fallback", 200, 200, 0, 120, 20), item("capital", 200, 200, 1, 80, 18)],
+      800,
+      400,
+    );
+    expect(result[0]).toMatchObject({ id: "fallback", dx: 0, dy: 0, visible: true });
+    expect(result[1].visible).toBe(true);
+    expect(Math.hypot(result[1].dx, result[1].dy)).toBeGreaterThan(0);
+  });
+
+  it("uses horizontal space when the vertical neighbours are blocked", () => {
+    const result = placeMapLabels([item("city", 200, 200, 3)], 800, 400, [
+      { x: 200, y: 176, width: 60, height: 40 },
+      { x: 200, y: 224, width: 60, height: 40 },
+    ]);
+    expect(result[0].visible).toBe(true);
+    expect(Math.abs(result[0].dx)).toBeGreaterThan(0);
+  });
+
   it("hides a low-priority label only when no candidate is clear", () => {
     const crowded = Array.from({ length: 40 }, (_, index) =>
       item(`n${index}`, 200 + (index % 8) * 4, 200 + Math.floor(index / 8) * 4, 5),

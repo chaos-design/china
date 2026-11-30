@@ -145,6 +145,19 @@ function labelOffsetStyle(dx: number, dy: number): string {
     : `transform:translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px));`;
 }
 
+/** 同一地点重复登记标注时按经纬度近似判等（坐标来自同一份数据源）。 */
+function sameLatLng(a: readonly [number, number], b: readonly [number, number]): boolean {
+  return Math.abs(a[0] - b[0]) < 1e-4 && Math.abs(a[1] - b[1]) < 1e-4;
+}
+
+/** 小地图战场名：默认贴在双刀图标右侧，避让时再叠加屏幕偏移。 */
+function insetBattleNameIcon(name: string, dx = 0, dy = 0): L.DivIcon {
+  return L.divIcon({
+    className: "tch-label-anchor",
+    html: `<span class="tch-inset-battle-name" style="transform:translate(calc(-50% + ${8 + dx}px),calc(-50% + ${dy}px))">⚔ ${escapeHtml(name)}</span>`,
+  });
+}
+
 function polityLabelIcon(
   name: string,
   color: string,
@@ -1125,6 +1138,7 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
   // 疆域 / 攻陷 / 防御 / 起义军地盘单独一层，军事箭头层在其上。
   const contextGroup = L.layerGroup().addTo(map);
   const group = L.layerGroup().addTo(map);
+  const leaderGroup = L.layerGroup().addTo(map);
   let currentWar: WarEvent | null = null;
   let currentPeriod: ChroniclePeriod | null = null;
   let currentMonth = 0;
@@ -1134,10 +1148,123 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
   // 定时 + 切换后重测确保内嵌 iframe 不触发 ResizeObserver 时也能正常出图。
   const resizeTimer = window.setInterval(() => map.invalidateSize({ pan: false }), 600);
 
+  interface PendingInsetLabel {
+    id: string;
+    marker: L.Marker;
+    owner: L.LayerGroup;
+    latlng: [number, number];
+    text: string;
+    fontSize: number;
+    priority: number;
+    leaderColor: string;
+    makeIcon: (dx: number, dy: number) => L.DivIcon;
+    /** 文字框相对锚点的固定偏移（战场名默认在双刀图标右侧 8px）。 */
+    anchorDx: number;
+    anchorDy: number;
+  }
+  const contextLabels: PendingInsetLabel[] = [];
+  const groupLabels: PendingInsetLabel[] = [];
+  let labelSeq = 0;
+
+  function addInsetLabel(
+    owner: L.LayerGroup,
+    registry: PendingInsetLabel[],
+    latlng: [number, number],
+    text: string,
+    fontSize: number,
+    priority: number,
+    leaderColor: string,
+    makeIcon: (dx: number, dy: number) => L.DivIcon,
+    anchorDx = 0,
+    anchorDy = 0,
+  ): L.Marker {
+    labelSeq += 1;
+    const marker = L.marker(latlng, { icon: makeIcon(0, 0), interactive: false }).addTo(owner);
+    registry.push({
+      id: `inset-label-${labelSeq}`,
+      marker,
+      owner,
+      latlng,
+      text,
+      fontSize,
+      priority,
+      leaderColor,
+      makeIcon,
+      anchorDx,
+      anchorDy,
+    });
+    return marker;
+  }
+
+  /** 上下文层与战役/国都层统一在屏幕空间避让；引线回到各自锚点。 */
+  function finishInsetLabels(): void {
+    leaderGroup.clearLayers();
+    const pending = [...contextLabels, ...groupLabels];
+    if (pending.length === 0) return;
+    const size = map.getSize();
+    const obstacles: LabelObstacle[] = [];
+    if (currentWar) {
+      const spec = buildWarSpec(currentWar, {});
+      for (const point of [
+        ...spec.battles.map((battle) => battle.latlng),
+        ...spec.arrows.map((arrow) => arrow.tipAt),
+      ]) {
+        const p = map.latLngToContainerPoint(point);
+        obstacles.push({ x: p.x, y: p.y, width: 18, height: 18 });
+      }
+    }
+    const items: LabelItem[] = pending.map((entry) => {
+      const p = map.latLngToContainerPoint(entry.latlng);
+      return {
+        id: entry.id,
+        x: p.x + entry.anchorDx,
+        y: p.y + entry.anchorDy,
+        width: estimateLabelWidth(entry.text, entry.fontSize),
+        height: entry.fontSize + 8,
+        priority: entry.priority,
+      };
+    });
+    const placements = new Map(
+      placeMapLabels(items, size.x, size.y, obstacles).map((placement) => [
+        placement.id,
+        placement,
+      ]),
+    );
+    for (const entry of pending) {
+      const placement = placements.get(entry.id);
+      if (!placement?.visible) {
+        entry.marker.remove();
+        continue;
+      }
+      // 曾被避让算法隐藏的标注在下一帧重新归位时仍需挂回图层。
+      entry.marker.addTo(entry.owner);
+      entry.marker.setIcon(entry.makeIcon(placement.dx, placement.dy));
+      if (placement.dx === 0 && placement.dy === 0) continue;
+      const anchor = map.latLngToContainerPoint(entry.latlng);
+      const target = map.containerPointToLatLng([
+        anchor.x + entry.anchorDx + placement.dx,
+        anchor.y + entry.anchorDy + placement.dy,
+      ]);
+      L.polyline([entry.latlng, [target.lat, target.lng]], {
+        color: entry.leaderColor,
+        weight: 1,
+        opacity: 0.55,
+        dashArray: "2 3",
+        interactive: false,
+      }).addTo(leaderGroup);
+    }
+  }
+  map.on("moveend", finishInsetLabels);
+  map.on("resize", finishInsetLabels);
+
   /** 小地图的「战场周边态势」：当前疆域、城池攻陷、防御设施与起义军地盘。 */
   function renderContext(): void {
     contextGroup.clearLayers();
-    if (!currentPeriod) return;
+    contextLabels.length = 0;
+    if (!currentPeriod) {
+      finishInsetLabels();
+      return;
+    }
     for (const polity of buildPolitySpecs(currentPeriod, currentMonth)) {
       for (const ring of polity.rings) {
         const faded = ring.kind === "absorbed" || ring.kind === "loss" || ring.kind === "sea";
@@ -1164,10 +1291,21 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
       }).addTo(contextGroup);
     }
     for (const capital of buildCapitalSpecs(currentPeriod, currentMonth)) {
-      L.marker(capital.latlng, {
-        icon: capitalIcon(capital.color, capital.kind, capital.name, capital.changed),
-        interactive: false,
-      }).addTo(contextGroup);
+      // 国都回退视图已经用金色圆圈 +「国都 · X」标出同一地点，
+      // 再叠一枚都城标记会让两串字互相覆盖；战役视图不受此限制。
+      if (!currentWar && fallbackCapital && sameLatLng(capital.latlng, fallbackCapital.latlng)) {
+        continue;
+      }
+      addInsetLabel(
+        contextGroup,
+        contextLabels,
+        capital.latlng,
+        capital.name,
+        12,
+        1,
+        "rgba(255,243,220,.45)",
+        (dx, dy) => capitalIcon(capital.color, capital.kind, capital.name, capital.changed, dx, dy),
+      );
     }
     for (const defense of buildDefenseSpecs(currentPeriod)) {
       if (defense.line) {
@@ -1179,17 +1317,28 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
           interactive: false,
         }).addTo(contextGroup);
       } else if (defense.point) {
-        L.marker(defense.point, {
-          icon: defensePointIcon(defense.name, defense.kind),
-          interactive: false,
-        }).addTo(contextGroup);
+        addInsetLabel(
+          contextGroup,
+          contextLabels,
+          defense.point,
+          `${defense.name} ${defense.kind}`,
+          11,
+          5,
+          "rgba(255,179,71,.4)",
+          (dx, dy) => defensePointIcon(defense.name, defense.kind, dx, dy),
+        );
       }
     }
+    finishInsetLabels();
   }
 
   function renderFallback(): void {
     group.clearLayers();
-    if (!fallbackCapital) return;
+    groupLabels.length = 0;
+    if (!fallbackCapital) {
+      finishInsetLabels();
+      return;
+    }
     const { latlng, name } = fallbackCapital;
     L.circle(latlng, {
       radius: 70000,
@@ -1200,10 +1349,18 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
       fillOpacity: 0.08,
       interactive: false,
     }).addTo(group);
-    L.marker(latlng, {
-      icon: capitalIcon("#f3c46b", "main", `国都 · ${name}`, false),
-      interactive: false,
-    }).addTo(group);
+    const fallbackText = `国都 · ${name}`;
+    addInsetLabel(
+      group,
+      groupLabels,
+      latlng,
+      fallbackText,
+      12,
+      0,
+      "rgba(245,198,107,.45)",
+      (dx, dy) => capitalIcon("#f3c46b", "main", fallbackText, false, dx, dy),
+    );
+    finishInsetLabels();
     map.invalidateSize({ animate: false, pan: false });
     map.flyToBounds(
       [
@@ -1224,6 +1381,9 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
     insetFront?.stop();
     insetFront = null;
     group.clearLayers();
+    groupLabels.length = 0;
+    // 战役上线/结束都会改变国都点是否重复显示，上下文标注需要重排。
+    renderContext();
     if (!war) {
       renderFallback();
       return;
@@ -1277,14 +1437,19 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
     for (const battle of spec.battles) {
       // 攻陷战场：脉冲标记 + 文字，便于在小地图里看清「打下来的是哪座城」。
       L.marker(battle.latlng, { icon: battleIcon(battle.side, true) }).addTo(group);
-      L.marker(battle.latlng, {
-        icon: L.divIcon({
-          className: "tch-label-anchor",
-          html: `<span class="tch-inset-battle-name">⚔ ${escapeHtml(battle.name)}</span>`,
-        }),
-        interactive: false,
-      }).addTo(group);
+      addInsetLabel(
+        group,
+        groupLabels,
+        battle.latlng,
+        `⚔ ${battle.name}`,
+        10,
+        2,
+        "rgba(255,230,160,.5)",
+        (dx, dy) => insetBattleNameIcon(battle.name, dx, dy),
+        8,
+      );
     }
+    finishInsetLabels();
     const primary = spec.arrows.find((arrow) => arrow.kind === "advance" && arrow.priority === 1);
     if (primary) insetFront = startFrontAnimation(group, primary.path, "#f3c46b");
     const bounds: L.LatLngBoundsExpression =
@@ -1329,11 +1494,17 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
         return;
       }
       fallbackCapital = capital;
-      if (!currentWar) renderFallback();
+      if (!currentWar) {
+        // 国都换了，原先被抑制的都城标注要恢复，新位置上的重复标注要撤掉。
+        renderContext();
+        renderFallback();
+      }
     },
     destroy() {
       insetFront?.stop();
       window.clearInterval(resizeTimer);
+      map.off("moveend", finishInsetLabels);
+      map.off("resize", finishInsetLabels);
       map.remove();
     },
   };
