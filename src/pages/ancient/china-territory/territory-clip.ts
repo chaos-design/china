@@ -200,3 +200,46 @@ export function unionBoundarySegments(rings: readonly (readonly LngLat[])[]): Bo
   }
   return result;
 }
+
+/**
+ * 把合并后的外轮廓线段首尾相接成闭合环。
+ *
+ * unionBoundarySegments 只负责「去掉内部公共边」，输出是无序线段；要圆滑
+ * 整条边界必须知道相邻关系。裁剪交点坐标来自同一组矩形边，端点可精确匹配，
+ * 因此按坐标建索引逐段串联即可，不需要几何布尔运算。
+ * 未闭合的残段原样返回，交由调用方决定降级处理。
+ */
+export function orderBoundarySegments(segments: readonly BoundarySegment[]): LngLat[][] {
+  if (segments.length === 0) return [];
+  const key = (point: LngLat): string =>
+    `${Math.round(point[0] * 1e6)},${Math.round(point[1] * 1e6)}`;
+  const byStart = new Map<string, number[]>();
+  segments.forEach((segment, index) => {
+    const k = key(segment.from);
+    const list = byStart.get(k);
+    if (list) list.push(index);
+    else byStart.set(k, [index]);
+  });
+  const visited = new Set<number>();
+  const loops: LngLat[][] = [];
+  for (let i = 0; i < segments.length; i += 1) {
+    if (visited.has(i)) continue;
+    visited.add(i);
+    const first = segments[i].from;
+    const ring: LngLat[] = [first, segments[i].to];
+    let cursor = segments[i].to;
+    while (key(cursor) !== key(first)) {
+      const candidates = (byStart.get(key(cursor)) ?? []).filter((index) => !visited.has(index));
+      if (candidates.length === 0) break;
+      const next = candidates[0];
+      visited.add(next);
+      cursor = segments[next].to;
+      ring.push(cursor);
+    }
+    if (key(cursor) === key(first) && ring.length >= 4) {
+      ring.push([first[0], first[1]]);
+    }
+    loops.push(ring);
+  }
+  return loops;
+}

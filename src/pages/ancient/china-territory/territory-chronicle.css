@@ -820,8 +820,12 @@
   flex-direction: column;
   align-items: stretch;
   gap: 6px;
+  /* 收起态的 chip 行可能很长：宽度由内容决定但不能越过右侧浮层，
+     padding 计入 max-width，避免背景边缘与 chip / 箭头错位。 */
+  box-sizing: border-box;
+  min-width: 0;
   max-width: calc(100% - 140px);
-  padding: 5px 8px;
+  padding: 5px 10px 5px 8px;
   background: rgba(13, 17, 23, 0.9);
   border: 1px solid var(--tch-border);
   border-radius: 6px;
@@ -830,6 +834,10 @@
 .tch-control-strip > summary {
   display: flex;
   align-items: center;
+  /* 政权多时 chip 换行，而不是把 ▾ 顶出卡片右边界。 */
+  flex-wrap: wrap;
+  width: 100%;
+  min-width: 0;
   gap: 6px;
   list-style: none;
   cursor: pointer;
@@ -855,9 +863,13 @@
   white-space: nowrap;
 }
 .tch-control-expand {
+  /* 固定一个右列：箭头始终与卡片右内边界对齐，行尾 chip 与箭头间距恒定。 */
+  flex: 0 0 auto;
   margin-left: auto;
+  padding-left: 6px;
   color: var(--tch-muted);
   font-size: 10px;
+  line-height: 1;
 }
 .tch-control-body {
   padding-top: 4px;
@@ -944,6 +956,8 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  flex: 0 0 auto;
+  max-width: 100%;
   padding: 1px 6px;
   font-size: 10px;
   color: #c9d1d9;
@@ -3944,9 +3958,9 @@
   padding-top: 0;
   border-top: none;
 }
-/* 控制条：上下留白一致，收起时不再多出一截 */
+/* 控制条：上下留白一致，收起时不再多出一截；右侧留出箭头的内边距 */
 .tch-control-strip {
-  padding: 4px 8px;
+  padding: 4px 10px 4px 8px;
   gap: 4px;
 }
 .tch-control-body {

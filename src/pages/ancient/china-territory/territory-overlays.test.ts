@@ -25,6 +25,7 @@ import {
   latestWarAtOrBefore,
   parseWarYearRange,
   pastWarsAtOrBefore,
+  smoothBoundaryLoops,
   smoothRing,
   toLatLng,
 } from "./territory-overlays";
@@ -82,6 +83,41 @@ describe("territory-overlays", () => {
     // 西夏 1036 年才取河西、1038 年称帝，960 年图面只有宋、辽、大理。
     expect(buildPolitySpecs(getChroniclePeriod("beisong"))).toHaveLength(3);
     expect(buildPolitySpecs(getChroniclePeriod("beisong"), toMonthIndex(1040, 1))).toHaveLength(4);
+  });
+
+  it("rounds a merged outer loop instead of leaving right-angled edges", () => {
+    const rect: Array<[number, number]> = [
+      [100, 20],
+      [110, 20],
+      [110, 30],
+      [100, 30],
+      [100, 20],
+    ];
+    const [ring] = smoothBoundaryLoops([rect], "rect");
+    expect(ring.length).toBeGreaterThan(rect.length);
+    expect(ring[0]).toEqual(ring[ring.length - 1]);
+    // 切角后不再只有水平/垂直边；边界变成折线圆滑过渡。
+    const hasDiagonal = ring.some(
+      (point, index) =>
+        index > 0 && point[0] !== ring[index - 1][0] && point[1] !== ring[index - 1][1],
+    );
+    expect(hasDiagonal).toBe(true);
+  });
+
+  it("multi-region polities expose closed rounded merged rings", () => {
+    let count = 0;
+    for (const period of CHRONICLE_PERIODS) {
+      for (const spec of buildPolitySpecs(period)) {
+        if (!spec.mergedRings?.length) continue;
+        count += 1;
+        for (const ring of spec.mergedRings) {
+          expect(ring.length).toBeGreaterThan(16);
+          expect(ring[0]).toEqual(ring[ring.length - 1]);
+          expect(findRingSelfIntersection(ring)).toBeNull();
+        }
+      }
+    }
+    expect(count).toBeGreaterThan(0);
   });
 
   it("羁縻范围（loose ring）随政权带出", () => {

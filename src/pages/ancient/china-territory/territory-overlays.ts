@@ -1,6 +1,6 @@
 import { resolvePeriodAt } from "./chronicle-control";
 import { periodStartMonth, toMonthIndex } from "./chronicle-time";
-import { unionBoundarySegments } from "./territory-clip";
+import { orderBoundarySegments, unionBoundarySegments } from "./territory-clip";
 import type { AdminDivision, ChroniclePeriod, LngLat, WarEvent, WarOp } from "./types";
 
 /**
@@ -121,8 +121,13 @@ export interface PolitySpec {
   looseRing?: Array<[number, number]>;
   /** 政权名标注锚点 [lat, lng]（own 环包围盒中心）。 */
   labelAt: [number, number];
-  /** 多块相邻区域的合并外轮廓。 */
+  /** 多块相邻区域的合并外轮廓（线段，兼容旧调用）。 */
   outline?: BoundarySpec[];
+  /**
+   * 合并外轮廓串成的闭合环并圆滑化（[lat, lng]）。
+   * 多区域填充与描边都用它，避免矩形裁剪留下的直角边与白缝。
+   */
+  mergedRings?: Array<Array<[number, number]>>;
   /** 已并入的政权名（按并入时间）。 */
   absorbedNames: string[];
   /** 分裂期非主体政权（割据势力），用于地图标签与右栏区分。 */
@@ -203,6 +208,8 @@ export interface ZoneSpec {
   rings: Array<{ ring: Array<[number, number]>; regionName?: string }>;
   /** 合并后的外轮廓（多块相邻时只留外边界，不画内部接缝）。 */
   outline?: BoundarySpec[];
+  /** 圆滑后的合并外环（[lat, lng]），填充与描边共用。 */
+  mergedRings?: Array<Array<[number, number]>>;
   /** 当前归属方颜色；无人控制时用警示色。 */
   color: string;
   polityName: string | null;
@@ -217,6 +224,7 @@ export function buildZoneSpecs(period: ChroniclePeriod, month?: number): ZoneSpe
   const resolved = resolvePeriodAt(period, month ?? periodStartMonth(period));
   return resolved.zones.map((zone) => {
     const multi = zone.rings.length > 1;
+    const boundary = multi ? unionBoundarySegments(zone.rings.map((item) => item.ring)) : [];
     return {
       id: zone.zone.id,
       name: zone.zone.name,
@@ -235,10 +243,15 @@ export function buildZoneSpecs(period: ChroniclePeriod, month?: number): ZoneSpe
         regionName: item.region?.name,
       })),
       outline: multi
-        ? unionBoundarySegments(zone.rings.map((item) => item.ring)).map((segment) => ({
+        ? boundary.map((segment) => ({
             from: toLatLng(segment.from),
             to: toLatLng(segment.to),
           }))
+        : undefined,
+      mergedRings: multi
+        ? smoothBoundaryLoops(orderBoundarySegments(boundary), `${period.id}/${zone.zone.id}`).map(
+            (ring) => ring.map(toLatLng),
+          )
         : undefined,
       color: zone.polity?.color ?? "#e0533f",
       polityName: zone.polity?.name ?? null,
@@ -389,11 +402,18 @@ export function buildPolitySpecs(period: ChroniclePeriod, month?: number): Polit
     });
     // 多块相邻区域不能再逐块内缩，否则接缝会变成肉眼可见的白色裂缝。
     const ownRing = multiRegion ? smoothedOwn : insetRing(smoothedOwn);
+    const boundary = multiRegion ? unionBoundarySegments(ownRings.map((ring) => ring.ring)) : [];
     const outline = multiRegion
-      ? unionBoundarySegments(ownRings.map((ring) => ring.ring)).map((segment) => ({
+      ? boundary.map((segment) => ({
           from: toLatLng(segment.from),
           to: toLatLng(segment.to),
         }))
+      : undefined;
+    // 相邻裁剪块的外边界串成一个（或几个，飞地）圆滑闭合环，填充与描边共用。
+    const mergedRings = multiRegion
+      ? smoothBoundaryLoops(orderBoundarySegments(boundary), `${period.id}/${polity.id}`).map(
+          (ring) => ring.map(toLatLng),
+        )
       : undefined;
     return {
       id: polity.id,
@@ -430,6 +450,7 @@ export function buildPolitySpecs(period: ChroniclePeriod, month?: number): Polit
         : undefined,
       labelAt: bboxCenter(currentRing),
       outline,
+      mergedRings,
       absorbedNames: entry.absorbedNames,
       regional: regionalIds.has(polity.id),
     };
@@ -847,6 +868,35 @@ export function smoothRing(
   });
   detail.push([detail[0][0], detail[0][1]]);
   return detail;
+}
+
+/**
+ * 合并外轮廓的圆滑化：先串联成闭合环，再做两次切角 + 小扰动。
+ *
+ * 矩形裁剪给相邻区域留下大量水平/垂直边，逐块描边会看见直角折线；直接对
+ * 单块环做切角又会在相邻块之间撕开白缝。这里只圆滑「整体外边界」，内部
+ * 接缝由 unionBoundarySegments 先行剔除，所以形状更自然且不会露底。
+ * 输入/输出都是 [lng, lat]。
+ */
+export function smoothBoundaryLoops(
+  loops: readonly (readonly LngLat[])[],
+  seed: string,
+): Array<Array<[number, number]>> {
+  const result: Array<Array<[number, number]>> = [];
+  loops.forEach((loop, index) => {
+    if (loop.length < 4) return;
+    const first = loop[0];
+    const last = loop[loop.length - 1];
+    if (first[0] !== last[0] || first[1] !== last[1]) return;
+    // samplesPerSegment < 7 → 两次切角：足够圆滑，又不会把细长走廊磨断。
+    const smoothed = smoothRing(loop, {
+      seed: `${seed}/${index}`,
+      wobble: 0.024,
+      samplesPerSegment: 4,
+    });
+    if (smoothed.length >= 4) result.push(smoothed);
+  });
+  return result;
 }
 
 /** 开放路径轻度平滑（长城/运河等线状要素），首尾点保持不动。 */

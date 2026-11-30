@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { clipRingToRect, ringBBox, unionBoundarySegments } from "./territory-clip";
+import {
+  clipRingToRect,
+  orderBoundarySegments,
+  ringBBox,
+  unionBoundarySegments,
+} from "./territory-clip";
 import type { LngLat } from "./types";
 
 const SQUARE: LngLat[] = [
@@ -80,5 +85,22 @@ describe("territory union boundary", () => {
   it("keeps separate outlines for disconnected pieces", () => {
     const segments = unionBoundarySegments([square(0, 0, 5), square(20, 0, 5)]);
     expect(segments).toHaveLength(8);
+  });
+
+  it("orders boundary segments into closed loops for smoothing", () => {
+    const joined = orderBoundarySegments(
+      unionBoundarySegments([square(0, 0, 10), square(10, 0, 10)]),
+    );
+    expect(joined).toHaveLength(1);
+    expect(joined[0][0]).toEqual(joined[0][joined[0].length - 1]);
+    expect(joined[0].length).toBeGreaterThanOrEqual(7);
+
+    const separate = orderBoundarySegments(
+      unionBoundarySegments([square(0, 0, 5), square(20, 0, 5)]),
+    );
+    expect(separate).toHaveLength(2);
+    for (const loop of separate) {
+      expect(loop[0]).toEqual(loop[loop.length - 1]);
+    }
   });
 });

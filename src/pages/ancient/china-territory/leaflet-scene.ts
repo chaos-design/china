@@ -286,6 +286,27 @@ function pointAlongPath(path: Array<[number, number]>, ratio: number): [number, 
   ];
 }
 
+/** 以包围盒中心为锚点缩放环，给新并入的疆域一个「向外长出」的过渡起点。 */
+function scaleRingFromCenter(
+  ring: Array<[number, number]>,
+  factor: number,
+): Array<[number, number]> {
+  if (ring.length === 0 || factor === 1) return ring;
+  let minLat = 90;
+  let maxLat = -90;
+  let minLng = 180;
+  let maxLng = -180;
+  for (const [lat, lng] of ring) {
+    minLat = Math.min(minLat, lat);
+    maxLat = Math.max(maxLat, lat);
+    minLng = Math.min(minLng, lng);
+    maxLng = Math.max(maxLng, lng);
+  }
+  const lat = (minLat + maxLat) / 2;
+  const lng = (minLng + maxLng) / 2;
+  return ring.map(([a, b]) => [lat + (a - lat) * factor, lng + (b - lng) * factor]);
+}
+
 /** 缓慢沿进攻路线移动的前锋点（与箭头尖端异色，避免混淆）。 */
 function startFrontAnimation(
   group: L.LayerGroup,
@@ -379,6 +400,66 @@ export function createTerritoryScene(
   let currentPastWars: readonly WarEvent[] = [];
   let hasWarContent = false;
   let frontAnim: { stop: () => void } | null = null;
+
+  /**
+   * 疆域缓变：Leaflet 走 canvas 渲染，CSS className 动画对矢量层无效，
+   * 因此改为按帧真改进退透明度与顶点位置。旧疆淡出、新块从自身中心长出，
+   * 比整块瞬间替换（或等 1.4s 再突然清掉残影）顺滑得多。
+   */
+  interface TerritoryTransition {
+    layer: L.Polygon | L.Polyline;
+    fromOpacity: number;
+    toOpacity: number;
+    fromFill: number;
+    toFill: number;
+    /** 新块最终顶点：给出时按 fromScale → 1 插值，表达「逐渐占下这块地」。 */
+    ring?: Array<[number, number]>;
+    fromScale?: number;
+  }
+  let transitions: TerritoryTransition[] = [];
+  let transitionFrame = 0;
+
+  function stopTerritoryTransition(): void {
+    if (transitionFrame) window.cancelAnimationFrame(transitionFrame);
+    transitionFrame = 0;
+    for (const item of transitions) {
+      item.layer.setStyle({ opacity: item.toOpacity, fillOpacity: item.toFill });
+      if (item.ring) (item.layer as L.Polygon).setLatLngs(item.ring);
+    }
+    transitions = [];
+  }
+
+  function startTerritoryTransition(items: TerritoryTransition[], onDone?: () => void): void {
+    if (items.length === 0 || prefersReducedMotion()) return;
+    stopTerritoryTransition();
+    transitions = items;
+    const duration = 1050;
+    const startedAt = Date.now();
+    const ease = (t: number) => 1 - (1 - t) ** 3;
+    const tick = () => {
+      const t = Math.min(1, (Date.now() - startedAt) / duration);
+      const k = ease(t);
+      for (const item of transitions) {
+        item.layer.setStyle({
+          opacity: item.fromOpacity + (item.toOpacity - item.fromOpacity) * k,
+          fillOpacity: item.fromFill + (item.toFill - item.fromFill) * k,
+        });
+        if (item.ring && item.fromScale != null) {
+          (item.layer as L.Polygon).setLatLngs(
+            scaleRingFromCenter(item.ring, item.fromScale + (1 - item.fromScale) * k),
+          );
+        }
+      }
+      if (t < 1) {
+        transitionFrame = window.requestAnimationFrame(tick);
+      } else {
+        transitionFrame = 0;
+        transitions = [];
+        onDone?.();
+      }
+    };
+    transitionFrame = window.requestAnimationFrame(tick);
+  }
 
   function applyGroupVisibility(): void {
     const zoom = map.getZoom();
@@ -586,22 +667,48 @@ export function createTerritoryScene(
     // 王朝末期（最后 15%）疆域渐混向灰，与交错期的朱色刻度衔接。
     const span = monthRatio(month, periodStartMonth(period), periodEndMonth(period));
     const lateFade = span > 0.85 ? (span - 0.85) / 0.15 : 0;
-    // 先把上一帧疆域作为残影淡出（缓慢过渡，而不是瞬间替换）。
+    // 先把上一帧疆域作为残影：逐帧淡出，帧末才撤层，不再突然消失。
+    stopTerritoryTransition();
     ghostGroup.clearLayers();
+    const leaving: TerritoryTransition[] = [];
+    const entering: TerritoryTransition[] = [];
+    /** 新块从自身中心稍作收缩起步，配合透明度渐显，扩张有「长出来」的质感。 */
+    const reveal = (
+      layer: L.Polygon | L.Polyline,
+      opacity: number,
+      fillOpacity: number,
+      ring?: Array<[number, number]>,
+      fromScale = 0.9,
+    ): void => {
+      if (!animate) return;
+      if (ring) layer.setLatLngs(scaleRingFromCenter(ring, fromScale));
+      layer.setStyle({ opacity: 0, fillOpacity: 0 });
+      entering.push({
+        layer,
+        fromOpacity: 0,
+        toOpacity: opacity,
+        fromFill: 0,
+        toFill: fillOpacity,
+        ring,
+        fromScale,
+      });
+    };
     if (animate && previousRings.length > 0) {
       for (const prev of previousRings) {
-        L.polygon(prev.ring, {
+        const fromOpacity = prev.kind === "own" ? 0.55 : 0.4;
+        const fromFill = prev.kind === "own" ? 0.18 : 0.1;
+        const polygon = L.polygon(prev.ring, {
           color: prev.color,
           weight: prev.kind === "own" ? 1.2 : 0.8,
-          opacity: 0.55,
+          opacity: fromOpacity,
           fillColor: prev.color,
-          fillOpacity: 0.18,
+          fillOpacity: fromFill,
           dashArray: prev.kind === "own" ? undefined : "3 5",
           interactive: false,
           className: "tch-territory is-leaving",
         }).addTo(ghostGroup);
+        leaving.push({ layer: polygon, fromOpacity, toOpacity: 0, fromFill, toFill: 0 });
       }
-      window.setTimeout(() => ghostGroup.clearLayers(), 1450);
     }
     baseGroup.clearLayers();
     defenseGroup.clearLayers();
@@ -664,7 +771,7 @@ export function createTerritoryScene(
       );
       for (const entry of pendingLabels) {
         const placement = placements.get(entry.id);
-        if (!placement || !placement.visible) {
+        if (!placement?.visible) {
           entry.marker.remove();
           continue;
         }
@@ -699,7 +806,11 @@ export function createTerritoryScene(
       // 区域时间线会把一个政权拆成多块相邻区域：描边压细、压淡，
       // 避免内部接缝看起来像国界线。
       const multiRegion = polity.rings.filter((ring) => ring.kind === "own").length > 1;
+      // 有圆滑合并外环时，own 块不再逐块填充：否则矩形裁剪的直角边会露在
+      // 圆滑描边之外，看起来像两层边界。吞并/战争所得仍按各自阶段着色。
+      const useMerged = multiRegion && Boolean(polity.mergedRings?.length);
       for (const ring of polity.rings) {
+        if (useMerged && ring.kind === "own") continue;
         const absorbed = ring.kind === "absorbed";
         const gain = ring.kind === "gain";
         const loss = ring.kind === "loss";
@@ -715,17 +826,20 @@ export function createTerritoryScene(
               ? fadeTowardLate(polity.color, lateFade * 0.65)
               : polity.color;
         const merged = multiRegion && ring.kind === "own";
+        const strokeOpacity = faded ? 0.55 : late ? 0.95 - lateFade * 0.25 : 0.95;
+        const fillOpacity =
+          (faded ? 0.1 : gain || island ? 0.34 : 0.26) * (late ? 1 - lateFade * 0.5 : 1);
         const polygon = L.polygon(ring.ring, {
           color: ringColor,
-          // 多块相邻区域不描内部边，统一由 polity.outline 画外轮廓。
+          // 多块相邻区域不描内部边，统一由合并外环画轮廓。
           weight: merged ? 0 : faded ? 0.8 : gain || island ? 1.5 : 1.6,
-          opacity: merged ? 0 : faded ? 0.55 : late ? 0.95 - lateFade * 0.25 : 0.95,
+          opacity: strokeOpacity,
           fillColor: ringColor,
-          fillOpacity:
-            (faded ? 0.1 : gain || island ? 0.34 : 0.26) * (late ? 1 - lateFade * 0.5 : 1),
+          fillOpacity,
           dashArray: faded ? "3 5" : undefined,
-          className: `tch-territory is-${ring.kind}${animate ? " is-entering" : ""}`,
+          className: `tch-territory is-${ring.kind}`,
         });
+        reveal(polygon, strokeOpacity, fillOpacity, ring.ring, gain ? 0.86 : 0.92);
         const hoverInfo: PolityHoverInfo = {
           polityId: polity.id,
           name:
@@ -794,16 +908,50 @@ export function createTerritoryScene(
           );
         }
       }
-      // 合并轮廓：一条连续外边界，比逐块描边更清楚，也不会出现内部接缝。
-      if (polity.outline?.length) {
+      // 合并外环：填充与描边同一条圆滑曲线，矩形裁剪的直角与内部接缝都不再露出。
+      if (useMerged) {
+        const mergedColor =
+          lateFade > 0 ? fadeTowardLate(polity.color, lateFade * 0.65) : polity.color;
+        const strokeOpacity = lateFade > 0 ? 0.95 - lateFade * 0.25 : 0.95;
+        const fillOpacity = 0.26 * (lateFade > 0 ? 1 - lateFade * 0.5 : 1);
+        for (const mergedRing of polity.mergedRings ?? []) {
+          const polygon = L.polygon(mergedRing, {
+            color: mergedColor,
+            weight: 1.9,
+            opacity: strokeOpacity,
+            fillColor: mergedColor,
+            fillOpacity,
+            className: "tch-territory is-own tch-territory-outline",
+          });
+          polygon.bindTooltip(
+            tooltipHtml(polity.name, clampText(polity.note, 48), "点击右侧查看完整说明"),
+            { className: "tch-tip tch-tip-polity", sticky: true, direction: "bottom", opacity: 1 },
+          );
+          polygon.on("mouseover", () =>
+            callbacks.onPolityHover?.({
+              polityId: polity.id,
+              name: polity.name,
+              color: mergedColor,
+              note: polity.note,
+              kind: "own",
+              absorbedNames: polity.absorbedNames,
+            }),
+          );
+          polygon.on("mouseout", () => callbacks.onPolityHover?.(null));
+          polygon.addTo(baseGroup);
+          reveal(polygon, strokeOpacity, fillOpacity, mergedRing, 0.94);
+        }
+      } else if (polity.outline?.length) {
+        // 没有成环的圆滑外轮廓（降级路径）：仍按线段描边。
         for (const segment of polity.outline) {
-          L.polyline([segment.from, segment.to], {
+          const line = L.polyline([segment.from, segment.to], {
             color: polity.color,
             weight: 1.9,
             opacity: 0.95,
             interactive: false,
             className: "tch-territory-outline",
           }).addTo(baseGroup);
+          reveal(line, 0.95, 0);
         }
       }
       if (polity.looseRing) {
@@ -854,29 +1002,50 @@ export function createTerritoryScene(
       // 起义地盘可能同时保有多块区域：相邻的合并成一条外轮廓，
       // 飞地仍各自闭合；内部不再画虚线接缝。
       const merged = Boolean(zone.outline?.length);
-      for (const shape of zone.rings.length > 0 ? zone.rings : [{ ring: zone.ring }]) {
-        L.polygon(shape.ring, {
-          pane: "tchWarPane",
-          color,
-          weight: merged ? 0 : 1.4,
-          opacity: merged ? 0 : 0.85,
-          fillColor: color,
-          fillOpacity: 0.13,
-          dashArray: merged ? undefined : "5 4",
-          interactive: false,
-          className: "tch-territory is-uprising-zone",
-        }).addTo(baseGroup);
-      }
-      for (const segment of zone.outline ?? []) {
-        L.polyline([segment.from, segment.to], {
-          pane: "tchWarPane",
-          color,
-          weight: 1.8,
-          opacity: 0.9,
-          dashArray: "5 4",
-          interactive: false,
-          className: "tch-territory-outline",
-        }).addTo(baseGroup);
+      const useMerged = Boolean(zone.mergedRings?.length);
+      if (!useMerged) {
+        for (const shape of zone.rings.length > 0 ? zone.rings : [{ ring: zone.ring }]) {
+          const polygon = L.polygon(shape.ring, {
+            pane: "tchWarPane",
+            color,
+            weight: merged ? 0 : 1.4,
+            opacity: merged ? 0 : 0.85,
+            fillColor: color,
+            fillOpacity: 0.13,
+            dashArray: merged ? undefined : "5 4",
+            interactive: false,
+            className: "tch-territory is-uprising-zone",
+          }).addTo(baseGroup);
+          reveal(polygon, merged ? 0 : 0.85, 0.13, shape.ring, 0.88);
+        }
+        for (const segment of zone.outline ?? []) {
+          const line = L.polyline([segment.from, segment.to], {
+            pane: "tchWarPane",
+            color,
+            weight: 1.8,
+            opacity: 0.9,
+            dashArray: "5 4",
+            interactive: false,
+            className: "tch-territory-outline",
+          }).addTo(baseGroup);
+          reveal(line, 0.9, 0);
+        }
+      } else {
+        // 圆滑后的外环直接画成填充 + 虚线描边， roadmap 上不再出现矩形缺口。
+        for (const mergedRing of zone.mergedRings ?? []) {
+          const polygon = L.polygon(mergedRing, {
+            pane: "tchWarPane",
+            color,
+            weight: 1.8,
+            opacity: 0.9,
+            fillColor: color,
+            fillOpacity: 0.13,
+            dashArray: "5 4",
+            interactive: false,
+            className: "tch-territory is-uprising-zone tch-territory-outline",
+          }).addTo(baseGroup);
+          reveal(polygon, 0.9, 0.13, mergedRing, 0.9);
+        }
       }
       const zoneText = zone.kind === "uprising" ? `▲ ${zone.name}` : `割据 · ${zone.name}`;
       addLabel(
@@ -1055,6 +1224,9 @@ export function createTerritoryScene(
     // 幂等收尾：所有类别标签统一分配屏幕位置与引线。
     finishLabels();
     applyGroupVisibility();
+    if (animate) {
+      startTerritoryTransition([...leaving, ...entering], () => ghostGroup.clearLayers());
+    }
   }
 
   /** 切期取景：把新朝代的整个疆域框进视口（按月推进不会调用）。 */
@@ -1135,6 +1307,7 @@ export function createTerritoryScene(
     },
     destroy() {
       frontAnim?.stop();
+      stopTerritoryTransition();
       map.off("zoomend");
       map.remove();
     },
@@ -1302,7 +1475,9 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
     }
     for (const polity of buildPolitySpecs(currentPeriod, currentMonth)) {
       const multiRegion = polity.rings.filter((ring) => ring.kind === "own").length > 1;
+      const useMerged = multiRegion && Boolean(polity.mergedRings?.length);
       for (const ring of polity.rings) {
+        if (useMerged && ring.kind === "own") continue;
         const faded = ring.kind === "absorbed" || ring.kind === "loss" || ring.kind === "sea";
         const merged = multiRegion && ring.kind === "own";
         L.polygon(ring.ring, {
@@ -1315,37 +1490,65 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
           interactive: false,
         }).addTo(contextGroup);
       }
-      for (const segment of polity.outline ?? []) {
-        L.polyline([segment.from, segment.to], {
-          color: polity.color,
-          weight: 1.2,
-          opacity: 0.85,
-          interactive: false,
-        }).addTo(contextGroup);
+      if (useMerged) {
+        for (const mergedRing of polity.mergedRings ?? []) {
+          L.polygon(mergedRing, {
+            color: polity.color,
+            weight: 1.2,
+            opacity: 0.85,
+            fillColor: polity.color,
+            fillOpacity: 0.12,
+            interactive: false,
+          }).addTo(contextGroup);
+        }
+      } else {
+        for (const segment of polity.outline ?? []) {
+          L.polyline([segment.from, segment.to], {
+            color: polity.color,
+            weight: 1.2,
+            opacity: 0.85,
+            interactive: false,
+          }).addTo(contextGroup);
+        }
       }
     }
     for (const zone of buildZoneSpecs(currentPeriod, currentMonth)) {
       const color = zone.kind === "uprising" ? "#e0533f" : zone.color;
       const merged = Boolean(zone.outline?.length);
-      for (const shape of zone.rings.length > 0 ? zone.rings : [{ ring: zone.ring }]) {
-        L.polygon(shape.ring, {
-          color,
-          weight: merged ? 0 : 1.4,
-          opacity: merged ? 0 : 0.85,
-          fillColor: color,
-          fillOpacity: 0.16,
-          dashArray: merged ? undefined : "4 4",
-          interactive: false,
-        }).addTo(contextGroup);
-      }
-      for (const segment of zone.outline ?? []) {
-        L.polyline([segment.from, segment.to], {
-          color,
-          weight: 1.2,
-          opacity: 0.9,
-          dashArray: "4 4",
-          interactive: false,
-        }).addTo(contextGroup);
+      const useMerged = Boolean(zone.mergedRings?.length);
+      if (!useMerged) {
+        for (const shape of zone.rings.length > 0 ? zone.rings : [{ ring: zone.ring }]) {
+          L.polygon(shape.ring, {
+            color,
+            weight: merged ? 0 : 1.4,
+            opacity: merged ? 0 : 0.85,
+            fillColor: color,
+            fillOpacity: 0.16,
+            dashArray: merged ? undefined : "4 4",
+            interactive: false,
+          }).addTo(contextGroup);
+        }
+        for (const segment of zone.outline ?? []) {
+          L.polyline([segment.from, segment.to], {
+            color,
+            weight: 1.2,
+            opacity: 0.9,
+            dashArray: "4 4",
+            interactive: false,
+          }).addTo(contextGroup);
+        }
+      } else {
+        for (const mergedRing of zone.mergedRings ?? []) {
+          L.polygon(mergedRing, {
+            color,
+            weight: 1.2,
+            opacity: 0.9,
+            fillColor: color,
+            fillOpacity: 0.16,
+            dashArray: "4 4",
+            interactive: false,
+          }).addTo(contextGroup);
+        }
       }
     }
     for (const capital of buildCapitalSpecs(currentPeriod, currentMonth)) {
