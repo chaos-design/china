@@ -286,7 +286,7 @@ describe("TerritoryChroniclePage", () => {
     }
   });
 
-  it("advances one year when the battle simulation (2 months/step × 6) finishes", async () => {
+  it("keeps the main timeline running at the selected speed during a war simulation", async () => {
     vi.useFakeTimers();
     window.history.replaceState({}, "", `/?date=${encodeURIComponent("BC 260-01")}`);
     try {
@@ -298,14 +298,13 @@ describe("TerritoryChroniclePage", () => {
       await act(async () => {
         await vi.advanceTimersByTimeAsync(250);
       });
-      // 战役推演期间主时间轴冻结，小地图按每步 2 月推进。
-      expect(Number((slider as HTMLInputElement).value)).toBe(before);
-      expect(screen.getByText(/战役推演中 · 每步 2 月/)).toBeInTheDocument();
-      // 6 步 × 1.4s = 8.4s 推演满一年，主时间轴同步 +12 个月。
+      // 战役推演只是速度切换：主时间轴按当前档位继续推进，并显示「推演中」。
+      expect(Number((slider as HTMLInputElement).value)).toBe(before + 12);
+      expect(screen.getByText("推演中")).toBeInTheDocument();
       await act(async () => {
         await vi.advanceTimersByTimeAsync(8400);
       });
-      expect(Number((slider as HTMLInputElement).value)).toBe(before + 12);
+      expect(Number((slider as HTMLInputElement).value)).toBeGreaterThan(before + 12);
     } finally {
       vi.useRealTimers();
       window.history.replaceState({}, "", "/");

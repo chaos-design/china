@@ -145,7 +145,7 @@
   --tch-accent-2: #f39c12;
   --tch-blue: #58a6ff;
   /* 小地图高度是唯一尺寸源：战役推进窗的 bottom 由此推导，避免两处硬编码脱节。 */
-  --tch-inset-h: 300px;
+  --tch-inset-h: 360px;
   --tch-inset-gap: 12px;
   display: flex;
   flex-direction: column;
@@ -348,6 +348,9 @@
   padding-bottom: 32px;
 }
 .tch-sources-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -780,6 +783,11 @@
 }
 .tch-control-strip > summary::-webkit-details-marker {
   display: none;
+}
+.tch-control-current {
+  margin: 0 0 6px;
+  font-size: 10px;
+  color: var(--tch-accent-2);
 }
 .tch-control-monarch {
   font-size: 10px;
@@ -2693,9 +2701,9 @@
   flex-shrink: 0;
 }
 .tch-battle-inset-map {
-  flex: 1 1 180px;
-  height: 180px;
-  min-height: 160px;
+  flex: 1 1 230px;
+  height: 230px;
+  min-height: 200px;
   background: #0a0a0a;
 }
 /* 小地图里的攻陷城池名（战场标记旁，不压住战场图标） */

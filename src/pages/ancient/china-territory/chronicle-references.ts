@@ -1,7 +1,7 @@
 /**
- * 各朝代参考文献：按正史 / 地理文献 / 文物机构分类，给出可跳转的中文来源。
- * 正史全文走维基文库（公开可查），机构是国家博物馆、故宫、国家图书馆等官网；
- * 不编造具体馆藏编号或不存在的内容页，只链接到可检索的入口。
+ * 各朝代参考文献：正史走维基百科 / 维基文库（公开可查），并配国内容源
+ * （国家图书馆、国家博物馆、故宫博物院、中国历史研究院官网入口）。
+ * 只用真实存在的站点与史书名，不编造馆藏编号或不存在的内容页。
  */
 export interface ChronicleReference {
   title: string;
@@ -9,11 +9,31 @@ export interface ChronicleReference {
   url: string;
 }
 
-const wiki = (name: string) => `https://zh.wikisource.org/wiki/${encodeURIComponent(name)}`;
+const wiki = (name: string) => `https://zh.wikipedia.org/wiki/${encodeURIComponent(name)}`;
 const NATIONAL_MUSEUM = "https://www.chnmuseum.cn/";
 const PALACE_MUSEUM = "https://www.dpm.org.cn/";
 const NATIONAL_LIBRARY = "https://www.nlc.cn/";
 const ACADEMY = "https://www.cssn.cn/";
+/** 国内可访问的古籍全文入口（已实测 200）。 */
+const CTEXT = "https://ctext.org/zh";
+const GUOXUE = "https://www.guoxuedashi.net/";
+
+/**
+ * 每朝文献统一补两条：Wikipedia（境外站点，需相应网络环境）与国内古籍全文库。
+ * 各朝专属条目仍以 CHRONICLE_REFERENCES 为准，避免 20 处重复粘贴。
+ */
+export function referencesFor(periodId: string): readonly ChronicleReference[] {
+  return [
+    ...(CHRONICLE_REFERENCES[periodId] ?? []),
+    {
+      title: "维基百科 · 中国历史（需可访问维基百科的网络）",
+      kind: "正史",
+      url: wiki("中国历史"),
+    },
+    { title: "中国哲学书电子化计划 · 史部", kind: "正史", url: CTEXT },
+    { title: "国学大师 · 古籍检索", kind: "档案", url: GUOXUE },
+  ];
+}
 
 const atlas: ChronicleReference = {
   title: "谭其骧《中国历史地图集》",

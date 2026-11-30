@@ -232,25 +232,23 @@ export function ChronicleMapPanel({
         </svg>
         <span>N</span>
       </div>
-      <details className="tch-control-strip">
+      <details className="tch-control-strip" open>
         <summary>
           <span className="tch-control-date">{formatYearMonth(date)}</span>
-          {monarchLabel ? <span className="tch-control-monarch">♛ {monarchLabel}</span> : null}
-          {simulatingWarId ? <span className="tch-control-sim">战役推演中 · 每步 2 月</span> : null}
+          {resolved.activePolities.map((entry) => (
+            <span key={entry.polity.id} className="tch-control-chip">
+              <i style={{ background: entry.polity.color }} />
+              {entry.polity.name}
+              {entry.absorbedNames.length > 0 ? <em>+{entry.absorbedNames.length}</em> : null}
+            </span>
+          ))}
+          {simulatingWarId ? <span className="tch-control-sim">推演中</span> : null}
           <span className="tch-control-expand" aria-hidden="true">
             ▾
           </span>
         </summary>
         <div className="tch-control-body">
-          <div className="tch-control-chips">
-            {resolved.activePolities.map((entry) => (
-              <span key={entry.polity.id} className="tch-control-chip">
-                <i style={{ background: entry.polity.color }} />
-                {entry.polity.name}
-                {entry.absorbedNames.length > 0 ? <em>+{entry.absorbedNames.length}</em> : null}
-              </span>
-            ))}
-          </div>
+          {monarchLabel ? <p className="tch-control-current">在位：{monarchLabel}</p> : null}
           <h4>当朝君主 / 大汗</h4>
           <ul className="tch-control-monarchs">
             {monarchs.length ? (
@@ -272,7 +270,6 @@ export function ChronicleMapPanel({
             <p className="tch-control-war">
               当前战役：{activeWar.name} · 小地图时间{" "}
               <b>{formatYearMonth(fromMonthIndex(insetMonth))}</b>
-              <span>（每步 2 月，6 步推进一年）</span>
             </p>
           ) : null}
         </div>

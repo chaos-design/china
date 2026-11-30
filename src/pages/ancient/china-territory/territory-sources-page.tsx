@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 
-import { CHRONICLE_REFERENCES, type ChronicleReference } from "./chronicle-references";
+import { type ChronicleReference, referencesFor } from "./chronicle-references";
 import { CHRONICLE_ERAS, CHRONICLE_PERIODS, periodsOfEra } from "./registry";
 import "./territory-chronicle.css";
 import { ERA_COLORS, ERA_LABELS } from "./types";
@@ -30,7 +30,7 @@ export function TerritorySourcesPage() {
                     <small>{period.yearLabel}</small>
                   </h3>
                   <ul>
-                    {(CHRONICLE_REFERENCES[period.id] ?? []).map((ref: ChronicleReference) => (
+                    {referencesFor(period.id).map((ref: ChronicleReference) => (
                       <li key={ref.title}>
                         <a href={ref.url} target="_blank" rel="noreferrer">
                           <em>{ref.kind}</em> {ref.title}
@@ -44,8 +44,9 @@ export function TerritorySourcesPage() {
           </section>
         ))}
         <p className="tch-sources-note">
-          共 {CHRONICLE_PERIODS.length}{" "}
-          期。正史全文来自公开维基文库，机构链接指向国家博物馆、故宫博物院、国家图书馆等官网检索入口。
+          共 {CHRONICLE_PERIODS.length} 期。每条均含
+          Wikipedia（需相应网络环境）与国内可访问的古籍全文 / 博物馆 /
+          图书馆入口；链接均为真实站点，不含编造的深链。
         </p>
       </div>
     </article>

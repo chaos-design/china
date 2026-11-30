@@ -132,13 +132,13 @@ export function TerritoryChroniclePage() {
 
   // 自动播放：按月推进（1× = 1 年/秒），播到最后一月自动停。
   useEffect(() => {
-    if (!playing || simulatingWarId) return;
+    if (!playing) return;
     // 速度档就是「每步推进几个月」：1 = 1 月，3 = 1 季，6 = 半年，12 = 1 年。
     const timer = window.setInterval(() => {
       setMonth((current) => Math.min(maxMonth, current + speed));
     }, PLAY_TICK_MS);
     return () => window.clearInterval(timer);
-  }, [playing, simulatingWarId, speed, maxMonth]);
+  }, [playing, speed, maxMonth]);
 
   // 自动播放遇到新战役：先让小地图把战役过程演完，再继续推进时间轴。
   const playingWarId = activeWar?.id ?? null;
@@ -146,11 +146,8 @@ export function TerritoryChroniclePage() {
     setSimulatingWarId(playing && playingWarId ? playingWarId : null);
   }, [playing, playingWarId]);
 
-  // 战役推演满一年后，主时间轴同步前进一年，再恢复常规播放。
-  const finishSimulation = useCallback(() => {
-    setMonth((current) => clampMonth(current + 12));
-    setSimulatingWarId(null);
-  }, [clampMonth]);
+  // 战役推演只是速度切换：主时间轴始终按当前速度推进，推演结束仅清除标记。
+  const finishSimulation = useCallback(() => setSimulatingWarId(null), []);
 
   useEffect(() => {
     if (month >= maxMonth) setPlaying(false);
@@ -275,7 +272,7 @@ export function TerritoryChroniclePage() {
               aria-pressed={layers[key]}
               title={
                 key === "modernLabels"
-                  ? "高德注记层为位图文字，打开后可能与古地名叠字；默认关闭"
+                  ? "高德注记层为位图文字，打开后可能与古地名叠字；默认开启，可在此关闭"
                   : undefined
               }
               onClick={() => toggleLayer(key)}
@@ -284,6 +281,34 @@ export function TerritoryChroniclePage() {
             </button>
           ))}
         </fieldset>
+        <div className="tch-legend">
+          <span>
+            <i className="tch-legend-star">★</i>都城
+          </span>
+          <span title="淡墨 = 进攻方（sideA）">
+            <i className="tch-legend-arrow is-side1" />
+            进攻
+          </span>
+          <span title="水青 = 防守方（sideB）">
+            <i className="tch-legend-arrow is-side2" />
+            防守
+          </span>
+          <span>
+            <i className="tch-legend-cross">⚔</i>战场
+          </span>
+          <span>
+            <i className="tch-legend-line" />
+            边防
+          </span>
+          <span>
+            <i className="tch-legend-old" />
+            旧疆
+          </span>
+          <span>
+            <i className="tch-legend-vassal" />
+            藩属
+          </span>
+        </div>
         <Link className="tch-sources-link" to="/china/territory-sources">
           文献来源
         </Link>

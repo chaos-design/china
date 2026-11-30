@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { cn } from "../../../lib/utils";
-import { CHRONICLE_REFERENCES } from "./chronicle-references";
+import { referencesFor } from "./chronicle-references";
 import { CHRONICLE_ERAS, CHRONICLE_PERIODS, periodsOfEra } from "./registry";
 import { type ChronicleEra, ERA_COLORS, ERA_LABELS } from "./types";
 
@@ -160,7 +160,7 @@ export function ChronicleMenu({ periodIndex, onSelect }: ChronicleMenuProps) {
                   style={{ ["--era-color" as string]: ERA_COLORS[era] }}
                 >
                   <span>{ERA_LABELS[era]}</span>
-                  <i aria-hidden="true">{collapsed ? "+" : "−"}</i>
+                  <i aria-hidden="true">{collapsed ? "▸" : "▾"}</i>
                 </button>
                 {collapsed ? null : (
                   <ul className="tch-era-list">
@@ -208,7 +208,7 @@ export function ChronicleMenu({ periodIndex, onSelect }: ChronicleMenuProps) {
                               </p>
                               <h4>参考文献 · 可点击跳转</h4>
                               <ul>
-                                {(CHRONICLE_REFERENCES[period.id] ?? []).map((ref) => (
+                                {referencesFor(period.id).map((ref) => (
                                   <li key={ref.title}>
                                     <a href={ref.url} target="_blank" rel="noreferrer">
                                       <em>{ref.kind}</em> {ref.title}
