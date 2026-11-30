@@ -1236,9 +1236,9 @@
   flex: 1;
   min-width: 0;
   position: relative;
-  height: 58px;
+  height: 72px;
 }
-/* 时代名独占一行（11px），朝代短名错行再占 14px，色带与刻度顺次下移 */
+/* 时代名 11px + 朝代短名两行错行 26px + 色带/滑杆/刻度顺次下移 */
 .tch-era-labels {
   position: absolute;
   top: 0;
@@ -1271,7 +1271,7 @@
   top: 0;
   left: 0;
   width: 100%;
-  height: 40px;
+  height: 48px;
   pointer-events: none;
   overflow: visible;
 }
@@ -1280,12 +1280,11 @@
   top: 11px;
   left: 0;
   right: 0;
-  height: 14px;
+  height: 26px;
   pointer-events: none;
 }
 .tch-period-name {
   position: absolute;
-  top: 0;
   width: 5%;
   transform: translateX(-50%);
   height: 13px;
@@ -1316,7 +1315,7 @@
 /* 朝代色带：每期一条，起止由 left/width 表达；点击跳到该期 */
 .tch-period-bands {
   position: absolute;
-  top: 26px;
+  top: 40px;
   left: 0;
   right: 0;
   height: 6px;
@@ -1353,7 +1352,7 @@
 }
 .tch-range {
   position: absolute;
-  top: 32px;
+  top: 46px;
   left: 0;
   width: 100%;
   height: 16px;
@@ -1393,7 +1392,7 @@
 }
 .tch-ticks {
   position: absolute;
-  top: 48px;
+  top: 62px;
   left: 0;
   right: 0;
   height: 7px;
@@ -1456,7 +1455,7 @@
 /* 游标圆点：明显、带光晕，位置平滑过渡，避免播放时抖动 */
 .tch-cursor {
   position: absolute;
-  top: 32px;
+  top: 46px;
   bottom: 5px;
   width: 2px;
   background: linear-gradient(180deg, var(--tch-accent), rgba(255, 92, 71, 0.25));

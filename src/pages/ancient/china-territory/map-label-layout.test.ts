@@ -40,6 +40,14 @@ describe("map label layout", () => {
     expect(result.some((placement) => !placement.visible)).toBe(true);
   });
 
+  it("moves labels away from fixed obstacles", () => {
+    const result = placeMapLabels([item("city", 200, 200, 3)], 800, 400, [
+      { x: 200, y: 200, width: 18, height: 18 },
+    ]);
+    expect(result[0].visible).toBe(true);
+    expect(Math.hypot(result[0].dx, result[0].dy)).toBeGreaterThan(0);
+  });
+
   it("estimates CJK and ASCII widths differently", () => {
     expect(estimateLabelWidth("长安", 12)).toBeGreaterThan(estimateLabelWidth("AB", 12));
   });

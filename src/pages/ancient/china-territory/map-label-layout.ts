@@ -29,6 +29,14 @@ export interface LabelPlacement {
   visible: boolean;
 }
 
+/** 固定障碍物（战场图标、箭头尖等）：占据屏幕空间但不参与重排。 */
+export interface LabelObstacle {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 interface Box {
   left: number;
   top: number;
@@ -80,12 +88,18 @@ export function placeMapLabels(
   items: readonly LabelItem[],
   viewportWidth: number,
   viewportHeight: number,
+  obstacles: readonly LabelObstacle[] = [],
 ): LabelPlacement[] {
   const order = items
     .map((item, index) => ({ item, index }))
     .sort((a, b) => a.item.priority - b.item.priority || a.index - b.index);
 
-  const placed: Box[] = [];
+  const placed: Box[] = obstacles.map((obstacle) => ({
+    left: obstacle.x - obstacle.width / 2,
+    top: obstacle.y - obstacle.height / 2,
+    right: obstacle.x + obstacle.width / 2,
+    bottom: obstacle.y + obstacle.height / 2,
+  }));
   const results: LabelPlacement[] = new Array(items.length);
 
   for (const { item, index } of order) {

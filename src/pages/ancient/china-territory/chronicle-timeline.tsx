@@ -16,8 +16,8 @@ import { type ChroniclePeriod, ERA_COLORS, ERA_LABELS } from "./types";
 /**
  * 底部月度时间轴：
  * - 滑杆以「月」为最小单位，横跨全部 20 期；
- * - 朝代进度用色带表达起止（每期一条，左右端有起止刻度），不在轨道上
- *   直接写 20 个名字（会重叠），hover 才浮出期名与年代；
+ * - 朝代名按史实时长比例定位（随游标推进呈现「滚动」对齐），再用两行
+ *   错行消解密集期的重叠；色带表达真实起止，引导线回指对应区间；
  * - 六段时代标签单独一行，居中显示；
  * - 期起点 / 战争 / 控制变更各有刻度，hover 显示对应时间信息。
  */
@@ -50,6 +50,46 @@ interface ChronicleTimelineProps {
 
 function clampPercent(value: number): number {
   return Math.min(92, Math.max(8, value));
+}
+
+/**
+ * 按时间比例排列的朝代名做两行贪心避让。
+ * 名字回到各自的时段中心（恢复「随时间滚动对齐」的语义），密集处只做
+ * 垂直错行，不改动水平比例；这样既能看清名字，也不会歪曲时间轴刻度。
+ */
+export function placeTimelineLabels(
+  items: readonly { id: string; center: number; width: number }[],
+  rowCount = 2,
+): Record<string, number> {
+  const rows: Array<Array<{ start: number; end: number }>> = Array.from(
+    { length: rowCount },
+    () => [],
+  );
+  const result: Record<string, number> = {};
+  for (const item of [...items].sort((a, b) => a.center - b.center)) {
+    const start = item.center - item.width / 2;
+    const end = item.center + item.width / 2;
+    let bestRow = 0;
+    let bestOverlap = Number.POSITIVE_INFINITY;
+    for (let row = 0; row < rowCount; row += 1) {
+      const overlap = rows[row].reduce((sum, box) => {
+        const w = Math.min(end, box.end) - Math.max(start, box.start);
+        return sum + (w > 0 ? w : 0);
+      }, 0);
+      if (overlap === 0) {
+        bestRow = row;
+        bestOverlap = 0;
+        break;
+      }
+      if (overlap < bestOverlap) {
+        bestOverlap = overlap;
+        bestRow = row;
+      }
+    }
+    rows[bestRow].push({ start, end });
+    result[item.id] = bestRow;
+  }
+  return result;
 }
 
 /**
@@ -111,6 +151,27 @@ export function ChronicleTimeline({
   }, [events, minMonth, maxMonth]);
   const eraBands = useMemo(() => buildEraBands(periods), [periods]);
   const periodBands = useMemo(() => buildPeriodBands(periods), [periods]);
+  const labelRows = useMemo(() => {
+    // 用 1000 宽的虚拟轨道计算错行，和引导线 SVG 的 viewBox 同尺度。
+    return placeTimelineLabels(
+      periodBands.map((band) => {
+        const name = band.period.display ?? band.period.name;
+        const width =
+          monthRatio(band.endMonth, minMonth, maxMonth) * 1000 -
+          monthRatio(band.startMonth, minMonth, maxMonth) * 1000;
+        const text = shortPeriodName(name, width < 18);
+        return {
+          id: band.period.id,
+          center:
+            ((monthRatio(band.startMonth, minMonth, maxMonth) +
+              monthRatio(band.endMonth, minMonth, maxMonth)) /
+              2) *
+            1000,
+          width: Math.max(28, text.length * 11),
+        };
+      }),
+    );
+  }, [periodBands, minMonth, maxMonth]);
   const periodIndex = getPeriodIndexForMonth(periods, month);
   const period = periods[periodIndex];
   const date = fromMonthIndex(month);
@@ -221,31 +282,30 @@ export function ChronicleTimeline({
           })}
         </div>
 
-        {/*
-         * 朝代名按「序号均匀分布」，不按史实时长等比——后期 15 朝若等比排布会
-         * 挤在半条轨道上互相覆盖。名字用斜引导线连回等比色带的中心，既看得清
-         * 名字，又能从线的落点看出该朝代在时间轴上的真实起止范围。
-         */}
+        {/* 朝代名回到各时段的中心，随游标推进呈现滚动对齐；引导线回指色带 */}
         <svg
           className="tch-period-leaders"
-          viewBox="0 0 1000 40"
+          viewBox="0 0 1000 48"
           preserveAspectRatio="none"
           aria-hidden="true"
         >
           {periodBands.map((band) => {
-            const labelX = ((band.periodIndex + 0.5) / periodBands.length) * 1000;
-            const bandStart = monthRatio(band.startMonth, minMonth, maxMonth) * 1000;
-            const bandEnd = monthRatio(band.endMonth, minMonth, maxMonth) * 1000;
+            const center =
+              ((monthRatio(band.startMonth, minMonth, maxMonth) +
+                monthRatio(band.endMonth, minMonth, maxMonth)) /
+                2) *
+              1000;
+            const row = labelRows[band.period.id] ?? 0;
             return (
               <line
                 key={`leader-${band.period.id}`}
-                x1={labelX}
-                y1={24}
-                x2={(bandStart + bandEnd) / 2}
-                y2={29}
+                x1={center}
+                y1={13 + row * 13}
+                x2={center}
+                y2={39}
                 stroke={ERA_COLORS[band.era]}
-                strokeWidth={1.6}
-                opacity={hoveredPeriod === band.period.id ? 1 : 0.75}
+                strokeWidth={1.2}
+                opacity={hoveredPeriod === band.period.id ? 1 : 0.6}
               />
             );
           })}
@@ -256,6 +316,11 @@ export function ChronicleTimeline({
               monthRatio(band.endMonth, minMonth, maxMonth) * 100 -
               monthRatio(band.startMonth, minMonth, maxMonth) * 100;
             const fullName = band.period.display ?? band.period.name;
+            const center =
+              ((monthRatio(band.startMonth, minMonth, maxMonth) +
+                monthRatio(band.endMonth, minMonth, maxMonth)) /
+                2) *
+              100;
             return (
               <button
                 key={`name-${band.period.id}`}
@@ -267,7 +332,8 @@ export function ChronicleTimeline({
                   hoveredPeriod === band.period.id && "is-hovered",
                 )}
                 style={{
-                  left: `${((band.periodIndex + 0.5) / periodBands.length) * 100}%`,
+                  left: `${center}%`,
+                  top: `${(labelRows[band.period.id] ?? 0) * 13}px`,
                   color: ERA_COLORS[band.era],
                 }}
                 title={`${fullName} · ${band.period.yearLabel}（起 ${formatYearMonth(

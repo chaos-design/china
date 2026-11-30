@@ -2,7 +2,12 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 
 import { formatYear } from "./chronicle-time";
-import { estimateLabelWidth, type LabelItem, placeMapLabels } from "./map-label-layout";
+import {
+  estimateLabelWidth,
+  type LabelItem,
+  type LabelObstacle,
+  placeMapLabels,
+} from "./map-label-layout";
 import {
   buildCapitalSpecs,
   buildCitySpecs,
@@ -387,6 +392,8 @@ export function createTerritoryScene(
     if (!activeWar) {
       hasWarContent = pastWars.length > 0;
       applyGroupVisibility();
+      // 战场图标变化后重排标签，让地名避开历史战场标记。
+      if (currentPeriod) renderPeriod(currentPeriod, currentMonth, false);
       return;
     }
     hasWarContent = true;
@@ -543,6 +550,8 @@ export function createTerritoryScene(
       frontAnim = startFrontAnimation(warGroup, primary.path, "#f3c46b");
     }
     applyGroupVisibility();
+    // 当前战役的战场/箭头尖已就位，重排标签使其绕开这些固定图标。
+    if (currentPeriod) renderPeriod(currentPeriod, currentMonth, false);
   }
 
   function renderPeriod(period: ChroniclePeriod, month: number, animate: boolean): void {
@@ -570,6 +579,19 @@ export function createTerritoryScene(
     // ── 统一标签去重叠：所有类别先登记屏幕框，再按优先级分配偏移 ────────
     const mapSize = map.getSize();
     const labelItems: LabelItem[] = [];
+    // 战场图标 / 箭头尖是固定军事符号：它们占屏幕空间但不移动，
+    // 地名标签要绕开它们，否则「长安」会被双刀图标压住。
+    const labelObstacles: LabelObstacle[] = [];
+    if (currentActiveWar) {
+      const warSpec = buildWarSpec(currentActiveWar, { pxPerDegree: pxPerDegree(map) });
+      for (const point of [
+        ...warSpec.battles.map((battle) => battle.latlng),
+        ...warSpec.arrows.map((arrow) => arrow.tipAt),
+      ]) {
+        const p = map.latLngToContainerPoint(point);
+        labelObstacles.push({ x: p.x, y: p.y, width: 18, height: 18 });
+      }
+    }
     const pendingLabels: Array<{
       id: string;
       marker: L.Marker;
@@ -604,7 +626,7 @@ export function createTerritoryScene(
     }
     function finishLabels(): void {
       const placements = new Map(
-        placeMapLabels(labelItems, mapSize.x, mapSize.y).map((placement) => [
+        placeMapLabels(labelItems, mapSize.x, mapSize.y, labelObstacles).map((placement) => [
           placement.id,
           placement,
         ]),
@@ -976,11 +998,8 @@ export function createTerritoryScene(
 
   map.on("zoomend", () => {
     applyGroupVisibility();
-    // 缩放后重排所有标签（像素框变化），并重算箭头屏幕宽度。
-    if (currentPeriod) renderPeriod(currentPeriod, currentMonth, false);
-    if (hasWarContent) {
-      renderWarState(currentActiveWar, currentPastWars, currentMonth);
-    }
+    // renderWarState 会重算箭头屏幕宽度并触发标签重排（含缩放后的像素框）。
+    renderWarState(currentActiveWar, currentPastWars, currentMonth);
   });
 
   callbacks.onReady?.();
