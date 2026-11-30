@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { cn } from "../../../lib/utils";
 import { controlSignature, type ResolvedPeriod } from "./chronicle-control";
-import { formatYearMonth, fromMonthIndex } from "./chronicle-time";
+import { formatYearMonth, fromMonthIndex, warStartMonth } from "./chronicle-time";
 import {
   type BattleInsetScene,
   createBattleInset,
@@ -49,6 +49,17 @@ interface ChronicleMapPanelProps {
   resolved: ResolvedPeriod;
   activeWar: WarEvent | null;
   pastWars: readonly WarEvent[];
+  /** 当前月在位君主（左上角可展开信息条）。 */
+  monarchLabel?: string;
+  /** 本期全部君主谱（展开后列出，含大汗）。 */
+  monarchs: readonly {
+    name: string;
+    title: string;
+    startYear: number;
+    endYear: number;
+    startMonth?: number;
+    endMonth?: number;
+  }[];
   layers: LayerVisibility;
   /** 正在小地图里逐阶段模拟的战役；结束后回调页面继续推进时间轴。 */
   simulatingWarId: string | null;
@@ -64,6 +75,8 @@ export function ChronicleMapPanel({
   resolved,
   activeWar,
   pastWars,
+  monarchLabel,
+  monarchs,
   layers,
   simulatingWarId,
   onSimulationComplete,
@@ -129,7 +142,12 @@ export function ChronicleMapPanel({
     inset?.setFallback(capital ? { name: capital.name, latlng: capital.latlng } : null);
   }, [inset, capital]);
 
-  // 战役逐阶段模拟：从首阶段演到末阶段，结束后（播放中）才让时间轴继续。
+  // 战役推演：小地图以 2 个月为一步（更细粒度），6 步 = 1 年；推演满一年后
+  // 主时间轴同步前进一年。phase 按阶段轮播，无 phases 的战役也有提示。
+  const WAR_STEP_MONTHS = 2;
+  const WAR_SIM_STEPS = 6;
+  const WAR_TICK_MS = 1400;
+  const [insetMonth, setInsetMonth] = useState(month);
   const simulatingRef = useRef(simulatingWarId);
   simulatingRef.current = simulatingWarId;
   useEffect(() => {
@@ -137,18 +155,19 @@ export function ChronicleMapPanel({
     if (!warId) return;
     const phaseCount = Math.max(1, activeWar?.phases?.length ?? 1);
     setPhaseIndex(0);
+    setInsetMonth(warStartMonth(activeWar!));
     let step = 0;
     const timer = window.setInterval(() => {
       step += 1;
-      if (step < phaseCount) {
-        setPhaseIndex(step);
-        return;
+      setPhaseIndex((step - 1) % phaseCount);
+      setInsetMonth((current) => current + WAR_STEP_MONTHS);
+      if (step >= WAR_SIM_STEPS) {
+        window.clearInterval(timer);
+        if (simulatingRef.current === warId) onSimulationComplete();
       }
-      window.clearInterval(timer);
-      if (simulatingRef.current === warId) onSimulationComplete();
-    }, 2600);
+    }, WAR_TICK_MS);
     return () => window.clearInterval(timer);
-  }, [activeWar?.id, activeWar?.phases, onSimulationComplete]);
+  }, [activeWar, onSimulationComplete]);
 
   // 控制图签名：月份推进但归属没变时不重建覆盖层（避免播放时每帧重绘）。
   const signature = useMemo(() => controlSignature(resolved), [resolved]);
@@ -213,16 +232,51 @@ export function ChronicleMapPanel({
         </svg>
         <span>N</span>
       </div>
-      <div className="tch-control-strip" aria-hidden="true">
-        <span className="tch-control-date">{formatYearMonth(date)}</span>
-        {resolved.activePolities.map((entry) => (
-          <span key={entry.polity.id} className="tch-control-chip">
-            <i style={{ background: entry.polity.color }} />
-            {entry.polity.name}
-            {entry.absorbedNames.length > 0 ? <em>+{entry.absorbedNames.length}</em> : null}
+      <details className="tch-control-strip">
+        <summary>
+          <span className="tch-control-date">{formatYearMonth(date)}</span>
+          {monarchLabel ? <span className="tch-control-monarch">♛ {monarchLabel}</span> : null}
+          {simulatingWarId ? <span className="tch-control-sim">战役推演中 · 每步 2 月</span> : null}
+          <span className="tch-control-expand" aria-hidden="true">
+            ▾
           </span>
-        ))}
-      </div>
+        </summary>
+        <div className="tch-control-body">
+          <div className="tch-control-chips">
+            {resolved.activePolities.map((entry) => (
+              <span key={entry.polity.id} className="tch-control-chip">
+                <i style={{ background: entry.polity.color }} />
+                {entry.polity.name}
+                {entry.absorbedNames.length > 0 ? <em>+{entry.absorbedNames.length}</em> : null}
+              </span>
+            ))}
+          </div>
+          <h4>当朝君主 / 大汗</h4>
+          <ul className="tch-control-monarchs">
+            {monarchs.length ? (
+              monarchs.map((monarch) => (
+                <li key={`${monarch.name}-${monarch.startYear}`}>
+                  <strong>{monarch.name}</strong>
+                  <em>{monarch.title}</em>
+                  <span>
+                    {formatYearMonth({ year: monarch.startYear, month: monarch.startMonth ?? 1 })} —{" "}
+                    {formatYearMonth({ year: monarch.endYear, month: monarch.endMonth ?? 12 })}
+                  </span>
+                </li>
+              ))
+            ) : (
+              <li className="is-empty">本期无明确在位君主记载</li>
+            )}
+          </ul>
+          {activeWar ? (
+            <p className="tch-control-war">
+              当前战役：{activeWar.name} · 小地图时间{" "}
+              <b>{formatYearMonth(fromMonthIndex(insetMonth))}</b>
+              <span>（每步 2 月，6 步推进一年）</span>
+            </p>
+          ) : null}
+        </div>
+      </details>
       <section
         className={cn("tch-battle-inset", !insetOpen && "is-collapsed")}
         aria-label={
@@ -231,7 +285,11 @@ export function ChronicleMapPanel({
       >
         <header key={activeWar?.id ?? capital?.name ?? "empty"}>
           <strong>{activeWar ? `⚔ ${activeWar.name}` : `★ 国都 · ${capital?.name ?? "—"}`}</strong>
-          <span>{activeWar?.year ?? period.yearLabel}</span>
+          <span>
+            {activeWar
+              ? `${formatYearMonth(fromMonthIndex(insetMonth))} · ${activeWar.year}`
+              : period.yearLabel}
+          </span>
           <button
             type="button"
             className="tch-inset-toggle"
@@ -267,23 +325,31 @@ export function ChronicleMapPanel({
               进攻 {activeWar.sideA}
               <i className="is-side2" />
               防守 {activeWar.sideB}
+              <i className="is-battle" />
+              战场
+              <i className="is-encircle" />
+              包围
+              <i className="is-front" />
+              前锋
             </>
           ) : (
             `当前朝代国都区域 · ${capital?.polityName ?? period.name}`
           )}
         </footer>
       </section>
-      {activeWar?.phases?.length && briefingOpen ? (
+      {activeWar && briefingOpen ? (
         <WarBriefing
           war={activeWar}
           month={month}
+          insetMonth={insetMonth}
+          simulating={simulatingWarId === activeWar.id}
           onClose={() => setClosedBriefingFor(activeWar?.id ?? null)}
           onFocus={() => {
             if (scene && activeWar && !prefersReducedMotion()) scene.flyToWar(activeWar);
           }}
         />
       ) : null}
-      {activeWar?.phases?.length && !briefingOpen ? (
+      {activeWar && !briefingOpen ? (
         <button
           type="button"
           className="tch-briefing-reopen"
@@ -302,11 +368,15 @@ export function ChronicleMapPanel({
 function WarBriefing({
   war,
   month,
+  insetMonth,
+  simulating,
   onClose,
   onFocus,
 }: {
   war: WarEvent;
   month: number;
+  insetMonth: number;
+  simulating: boolean;
   onClose: () => void;
   onFocus: () => void;
 }) {
@@ -351,6 +421,13 @@ function WarBriefing({
           </svg>
         </button>
       </header>
+      {simulating ? (
+        <p className="tch-briefing-sim" role="status">
+          ▶ 战役推演中 · 小地图每步推进 2 月，主时间轴满一年同步更新
+          <br />
+          小地图当前时间：<b>{formatYearMonth(fromMonthIndex(insetMonth))}</b>
+        </p>
+      ) : null}
       <p className="tch-briefing-sides">
         {war.sideA} <i>vs</i> {war.sideB}
       </p>

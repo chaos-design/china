@@ -6,7 +6,7 @@ import { CHRONICLE_ERAS, CHRONICLE_PERIODS, periodsOfEra } from "./registry";
 import { type ChronicleEra, ERA_COLORS, ERA_LABELS } from "./types";
 
 /**
- * 左侧编年目录：按时代分组的 20 期列表，当前期朱色高亮。
+ * 左侧朝代编年：按时代分组的 20 期列表，当前期朱色高亮。
  * 顶部在两个视图间切换：
  *  - 编年：每期可展开 details（概要 / 都城 / 政权战争数 / 可跳转文献来源）
  *  - 图例：所有地图图示与 BC/AD 注释
@@ -73,7 +73,7 @@ export function ChronicleMenu({ periodIndex, onSelect }: ChronicleMenuProps) {
         aria-expanded={false}
         onClick={() => setOpen(true)}
       >
-        ☰ 编年目录
+        ☰ 朝代编年
       </button>
     );
   }
@@ -88,9 +88,9 @@ export function ChronicleMenu({ periodIndex, onSelect }: ChronicleMenuProps) {
   };
 
   return (
-    <aside className="tch-menu" aria-label="编年目录">
+    <aside className="tch-menu" aria-label="朝代编年">
       <header className="tch-menu-head">
-        <span>编年目录</span>
+        <span>朝代编年</span>
         <div className="tch-menu-tabs" role="tablist" aria-label="目录视图">
           <button
             type="button"
@@ -115,7 +115,7 @@ export function ChronicleMenu({ periodIndex, onSelect }: ChronicleMenuProps) {
           type="button"
           className="tch-menu-collapse"
           aria-expanded={true}
-          aria-label="收起编年目录"
+          aria-label="收起朝代编年"
           onClick={() => setOpen(false)}
         >
           −
@@ -133,8 +133,8 @@ export function ChronicleMenu({ periodIndex, onSelect }: ChronicleMenuProps) {
             ))}
           </ul>
           <p className="tch-menu-legend-note">
-            <b>BC</b>＝公元前、<b>AD</b>＝公元后；无公元 0 年，BC 1（西汉哀帝元寿二年）之后即 AD
-            1（汉平帝元始元年）。按连续月份计时，起点 BC 2070-01。
+            <b>BC</b>（Before Christ）＝公元前、<b>AD</b>（Anno Domini）＝公元后；无公元 0 年，BC
+            1（西汉哀帝元寿二年）之后即 AD 1（汉平帝元始元年）。按连续月份计时，起点 BC 2070-01。
           </p>
           <p className="tch-menu-legend-note">
             朱色菱形刻度＝起义至新朝之间的交错期；灰蓝色虚线刻度＝战役。
@@ -211,7 +211,7 @@ export function ChronicleMenu({ periodIndex, onSelect }: ChronicleMenuProps) {
                                 {(CHRONICLE_REFERENCES[period.id] ?? []).map((ref) => (
                                   <li key={ref.title}>
                                     <a href={ref.url} target="_blank" rel="noreferrer">
-                                      <em>{ref.kind}</em> {ref.title} ↗
+                                      <em>{ref.kind}</em> {ref.title}
                                     </a>
                                   </li>
                                 ))}

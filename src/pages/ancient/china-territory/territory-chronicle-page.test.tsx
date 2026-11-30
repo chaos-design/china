@@ -286,7 +286,7 @@ describe("TerritoryChroniclePage", () => {
     }
   });
 
-  it("holds the timeline until the battle simulation finishes", async () => {
+  it("advances one year when the battle simulation (2 months/step × 6) finishes", async () => {
     vi.useFakeTimers();
     window.history.replaceState({}, "", `/?date=${encodeURIComponent("BC 260-01")}`);
     try {
@@ -298,16 +298,14 @@ describe("TerritoryChroniclePage", () => {
       await act(async () => {
         await vi.advanceTimersByTimeAsync(250);
       });
-      // 战役模拟期间时间轴不动
+      // 战役推演期间主时间轴冻结，小地图按每步 2 月推进。
       expect(Number((slider as HTMLInputElement).value)).toBe(before);
-      // 长平之战 5 个阶段 × 2.6s，演完后恢复推进
+      expect(screen.getByText(/战役推演中 · 每步 2 月/)).toBeInTheDocument();
+      // 6 步 × 1.4s = 8.4s 推演满一年，主时间轴同步 +12 个月。
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(13200);
+        await vi.advanceTimersByTimeAsync(8400);
       });
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(250);
-      });
-      expect(Number((slider as HTMLInputElement).value)).toBeGreaterThan(before);
+      expect(Number((slider as HTMLInputElement).value)).toBe(before + 12);
     } finally {
       vi.useRealTimers();
       window.history.replaceState({}, "", "/");
@@ -354,9 +352,11 @@ describe("TerritoryChroniclePage", () => {
     expect(screen.getAllByText(/示意范围/).length).toBeGreaterThan(0);
     expect(screen.getByRole("group", { name: "图层开关" })).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "历代编年" })).toBeInTheDocument();
-    expect(screen.getByText("图例 ⓘ")).toBeInTheDocument();
-    // 图例说明已并入编年目录，header 只保留指向提示。
-    expect(screen.getByText("图例 ⓘ")).toBeInTheDocument();
+    // 图例已并入编年目录；header 只保留文献来源入口。
+    expect(screen.getByRole("link", { name: "文献来源" })).toHaveAttribute(
+      "href",
+      "/china/territory-sources",
+    );
   });
 
   it("wars with phase progressions open the right-side map briefing window", async () => {
@@ -464,17 +464,17 @@ describe("TerritoryChroniclePage", () => {
     renderPage();
     await waitFor(() => expect(mocks.create).toHaveBeenCalled());
     expect(screen.queryByRole("navigation", { name: "历代编年" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /编年目录/ }));
+    fireEvent.click(screen.getByRole("button", { name: /朝代编年/ }));
     expect(screen.getByRole("navigation", { name: "历代编年" })).toBeInTheDocument();
   });
 
   it("collapses and restores the chronicle menu with persisted state", async () => {
     renderPage();
     await waitFor(() => expect(mocks.create).toHaveBeenCalled());
-    fireEvent.click(screen.getByRole("button", { name: "收起编年目录" }));
+    fireEvent.click(screen.getByRole("button", { name: "收起朝代编年" }));
     expect(screen.queryByRole("navigation", { name: "历代编年" })).not.toBeInTheDocument();
     expect(window.localStorage.getItem("territory-chronicle-menu-open")).toBe("0");
-    fireEvent.click(screen.getByRole("button", { name: /编年目录/ }));
+    fireEvent.click(screen.getByRole("button", { name: /朝代编年/ }));
     expect(screen.getByRole("navigation", { name: "历代编年" })).toBeInTheDocument();
     // 时代分组可单独折叠
     const nav = screen.getByRole("navigation", { name: "历代编年" });

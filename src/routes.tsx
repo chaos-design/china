@@ -37,6 +37,11 @@ const TerritoryChroniclePage = lazy(() =>
     default: module.TerritoryChroniclePage,
   })),
 );
+const TerritorySourcesPage = lazy(() =>
+  import("./pages/ancient/china-territory/territory-sources-page").then((module) => ({
+    default: module.TerritorySourcesPage,
+  })),
+);
 const OfficialsHubPage = lazy(() =>
   import("./pages/ancient/china-officials/hub-page").then((module) => ({
     default: module.OfficialsHubPage,
@@ -101,6 +106,7 @@ export const routes: RouteObject[] = [
       { path: "china/atlas/frontier", element: withSuspense(<FrontierAtlasPage />) },
       // 历代疆域编年：卫星底图 + 编年战争沙盘，独立于 SVG 底图的图谱页。
       { path: "china/territory-chronicle", element: withSuspense(<TerritoryChroniclePage />) },
+      { path: "china/territory-sources", element: withSuspense(<TerritorySourcesPage />) },
       // 职官制度：两个视图保留各自完整页面，收敛到一个总目入口下。
       // 官制的编年沿革不另开页面，仍由 /china/institutions/official-system 承载。
       // 旧路径 /china/ranks、/china/qing-officials 已删除。

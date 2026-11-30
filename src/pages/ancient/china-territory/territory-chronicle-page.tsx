@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 
 import { cn } from "../../../lib/utils";
 import { activeUprisings, inventionsAtOrBefore, monarchAt } from "./chronicle-context";
@@ -145,7 +146,11 @@ export function TerritoryChroniclePage() {
     setSimulatingWarId(playing && playingWarId ? playingWarId : null);
   }, [playing, playingWarId]);
 
-  const finishSimulation = useCallback(() => setSimulatingWarId(null), []);
+  // 战役推演满一年后，主时间轴同步前进一年，再恢复常规播放。
+  const finishSimulation = useCallback(() => {
+    setMonth((current) => clampMonth(current + 12));
+    setSimulatingWarId(null);
+  }, [clampMonth]);
 
   useEffect(() => {
     if (month >= maxMonth) setPlaying(false);
@@ -279,37 +284,9 @@ export function TerritoryChroniclePage() {
             </button>
           ))}
         </fieldset>
-        <div className="tch-legend">
-          <span>
-            <i className="tch-legend-star">★</i>都城
-          </span>
-          <span title="淡墨 = 进攻方（sideA）">
-            <i className="tch-legend-arrow is-side1" />
-            进攻
-          </span>
-          <span title="水青 = 防守方（sideB）">
-            <i className="tch-legend-arrow is-side2" />
-            防守
-          </span>
-          <span>
-            <i className="tch-legend-cross">⚔</i>战场
-          </span>
-          <span>
-            <i className="tch-legend-line" />
-            边防
-          </span>
-          <span>
-            <i className="tch-legend-old" />
-            旧疆
-          </span>
-          <span>
-            <i className="tch-legend-vassal" />
-            藩属
-          </span>
-          <span className="tch-legend-hint" title="详细图例与文献来源在左侧编年目录中切换查看">
-            图例 ⓘ
-          </span>
-        </div>
+        <Link className="tch-sources-link" to="/china/territory-sources">
+          文献来源
+        </Link>
       </header>
 
       <div className="tch-body">
@@ -320,6 +297,8 @@ export function TerritoryChroniclePage() {
           resolved={resolved}
           activeWar={activeWar}
           pastWars={pastWars}
+          monarchLabel={monarch ? `${monarch.name} · ${monarch.title}` : undefined}
+          monarchs={period.context?.monarchs ?? []}
           layers={layers}
           simulatingWarId={simulatingWarId}
           onSimulationComplete={finishSimulation}

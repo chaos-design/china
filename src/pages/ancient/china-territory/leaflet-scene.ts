@@ -288,9 +288,9 @@ function startFrontAnimation(
   marker.addTo(group);
   let progress = 0;
   const timer = window.setInterval(() => {
-    progress = (progress + 0.012) % 1;
+    progress = (progress + 0.02) % 1;
     marker.setLatLng(pointAlongPath(path, progress));
-  }, 160);
+  }, 120);
   return {
     stop() {
       window.clearInterval(timer);
@@ -1253,6 +1253,17 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
         icon: arrowTipIcon(arrow.side, arrow.tipAngleDeg, arrow.priority),
         interactive: false,
       }).addTo(group);
+      // 出发地小点：让小地图上能看到双方各自的进攻起点。
+      if (arrow.path.length) {
+        L.circleMarker(arrow.path[0], {
+          radius: 3,
+          color,
+          weight: 1,
+          fillColor: color,
+          fillOpacity: 0.9,
+          interactive: false,
+        }).addTo(group);
+      }
     }
     for (const encircle of spec.encircles) {
       L.polygon(encircle.latlngs, {
