@@ -205,6 +205,23 @@ describe("chronicle control resolution", () => {
     expect(ownRing(toMonthIndex(-110, 1)).ring).not.toEqual(ownRing(toMonthIndex(-50, 1)).ring);
   });
 
+  it("interpolates stages month by month instead of hard-switching the ring", () => {
+    const han = CHRONICLE_PERIODS.find((period) => period.id === "xi-han")!;
+    const own = (year: number, month: number) =>
+      resolvePeriodAt(han, toMonthIndex(year, month))
+        .polities.find((entry) => entry.polity.id === "han-empire")!
+        .rings.find((ring) => ring.kind === "own")!;
+    // 河西阶段（-121）生效后的 12 个月里，ringKey 逐月变化 → 触发地图重绘。
+    const first = own(-121, 1);
+    const later = own(-121, 6);
+    expect(first.ringKey).toMatch(/^han-hexi:/);
+    expect(later.ringKey).toMatch(/^han-hexi:/);
+    expect(first.ringKey).not.toBe(later.ringKey);
+    expect(first.ring).not.toEqual(later.ring);
+    // 过渡窗口结束后稳定在该阶段的静态环。
+    expect(own(-119, 1).ringKey).toBe("han-hexi");
+  });
+
   it("advances staged war patches (ceded territory grows then stops)", () => {
     const qing = CHRONICLE_PERIODS.find((period) => period.id === "qing")!;
     const at1842 = resolvePeriodAt(qing, toMonthIndex(1842, 9));

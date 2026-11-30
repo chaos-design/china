@@ -1,4 +1,5 @@
 import { toMonthIndex } from "./chronicle-time";
+import { interpolateRing } from "./territory-interpolation";
 import type {
   ChroniclePeriod,
   ChroniclePolity,
@@ -38,6 +39,8 @@ export interface ResolvedRing {
   note?: string;
   /** 当前阶段 id（疆域阶段演变时，用于签名与 tooltip）。 */
   stageId?: string;
+  /** 插值进度键：过渡期内逐月变化，确保中间环触发地图重绘。 */
+  ringKey?: string;
   /** 阶段性质：rise/peak/decline（读图着色）。 */
   phase?: "rise" | "peak" | "decline";
 }
@@ -115,25 +118,50 @@ function endMonth(untilYear: number, untilMonth?: number): number {
   return toMonthIndex(untilYear, untilMonth ?? 12);
 }
 
+/** 阶段切换后用 12 个月把上一环连续生长到新环，而不是整块硬切。 */
+const STAGE_TRANSITION_MONTHS = 12;
+
+interface StageResolution {
+  stage: TerritoryStage;
+  ring: readonly LngLat[];
+  ringKey: string;
+}
+
 /**
- * 疆域阶段：在 since(含)–until(含) 区间内取最后一个生效的阶段。
- * 以此实现「逐步扩张 → 鼎盛 → 收缩 / 平叛」的连续几何演变。
+ * 疆域阶段：在 since(含)–until(含) 区间内取最后一个生效的阶段，
+ * 并在生效后的 12 个月内与上一阶段环做几何插值，使疆域连续扩缩。
  */
 function territoryStageAt(
   stages: readonly TerritoryStage[] | undefined,
   month: number,
-): TerritoryStage | null {
+): StageResolution | null {
   if (!stages?.length) return null;
   let found: TerritoryStage | null = null;
-  for (const stage of stages) {
+  let foundIndex = -1;
+  for (let i = 0; i < stages.length; i += 1) {
+    const stage = stages[i];
     if (toMonthIndex(stage.sinceYear, stage.sinceMonth ?? 1) > month) break;
     const until =
       stage.untilYear != null
         ? endMonth(stage.untilYear, stage.untilMonth)
         : Number.POSITIVE_INFINITY;
-    if (month <= until) found = stage;
+    if (month <= until) {
+      found = stage;
+      foundIndex = i;
+    }
   }
-  return found;
+  if (!found) return null;
+  const start = toMonthIndex(found.sinceYear, found.sinceMonth ?? 1);
+  const previous = foundIndex > 0 ? stages[foundIndex - 1] : null;
+  if (previous && month >= start && month < start + STAGE_TRANSITION_MONTHS) {
+    const progress = (month - start + 1) / STAGE_TRANSITION_MONTHS;
+    return {
+      stage: found,
+      ring: interpolateRing(previous.ring, found.ring, progress),
+      ringKey: `${found.id}:${progress.toFixed(2)}`,
+    };
+  }
+  return { stage: found, ring: found.ring, ringKey: found.id };
 }
 
 /** 从按年月排列的环阶段中取当前月实际生效的环（缺省回落到 base）。 */
@@ -197,10 +225,11 @@ export function resolvePeriodAt(period: ChroniclePeriod, month: number): Resolve
           polity,
           ring: stage?.ring ?? polity.territory,
           kind: "own" as const,
-          stageId: stage?.id,
-          phase: stage?.phase,
-          note: stage?.note,
-          sinceYear: stage?.sinceYear,
+          stageId: stage?.stage.id,
+          ringKey: stage?.ringKey,
+          phase: stage?.stage.phase,
+          note: stage?.stage.note,
+          sinceYear: stage?.stage.sinceYear,
         },
         ...(polity.islands ?? []).map((region) => ({
           polity,
@@ -385,7 +414,7 @@ export function controlSignature(resolved: ResolvedPeriod): string {
     parts.push(entry.polity.id);
     for (const ring of entry.rings) {
       parts.push(
-        `${ring.kind}:${ring.fromPolity?.id ?? ring.warId ?? "own"}:${ring.sinceYear ?? ""}:${ring.stageId ?? ""}`,
+        `${ring.kind}:${ring.fromPolity?.id ?? ring.warId ?? "own"}:${ring.sinceYear ?? ""}:${ring.ringKey ?? ring.stageId ?? ""}`,
       );
     }
   }

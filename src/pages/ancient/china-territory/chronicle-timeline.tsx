@@ -76,6 +76,8 @@ export function ChronicleTimeline({
   onSpeedChange,
 }: ChronicleTimelineProps) {
   const [hover, setHover] = useState<HoverInfo | null>(null);
+  // 朝代名与色带联动：hover 名字即高亮它在轨道上的完整起止范围。
+  const [hoveredPeriod, setHoveredPeriod] = useState<string | null>(null);
   // 同一时间段的事件会挤在一起：保留优先级最高的一个圆点，其余计入提示，
   // 避免命中区互相覆盖、点不到（用户要求「需要区分」）。
   const { visibleEvents, tickCounts } = useMemo(() => {
@@ -219,11 +221,12 @@ export function ChronicleTimeline({
           })}
         </div>
 
-        {/* 朝代名常驻行：20 期全部标名，窄期两字、宽期三字，奇偶错行防叠字 */}
+        {/* 朝代名常驻行：20 期全部标名，并用引导线下指对应色带的完整起止范围 */}
         <div className="tch-period-labels" aria-hidden="true">
           {periodBands.map((band) => {
             const left = monthRatio(band.startMonth, minMonth, maxMonth) * 100;
             const width = monthRatio(band.endMonth, minMonth, maxMonth) * 100 - left;
+            const fullName = band.period.display ?? band.period.name;
             return (
               <button
                 key={`name-${band.period.id}`}
@@ -233,16 +236,22 @@ export function ChronicleTimeline({
                   "tch-period-name",
                   band.periodIndex % 2 === 1 && "is-row-2",
                   band.periodIndex === periodIndex && "is-current",
+                  hoveredPeriod === band.period.id && "is-hovered",
                 )}
                 style={{
                   left: `${left}%`,
                   width: `${Math.max(width, 0)}%`,
                   color: ERA_COLORS[band.era],
                 }}
-                title={`${band.period.display ?? band.period.name} · ${band.period.yearLabel}`}
+                title={`${fullName} · ${band.period.yearLabel}（起 ${formatYearMonth(
+                  fromMonthIndex(band.startMonth),
+                )} / 止 ${formatYearMonth(fromMonthIndex(band.endMonth))}）`}
                 onClick={() => onSeek(band.startMonth)}
+                onMouseEnter={() => setHoveredPeriod(band.period.id)}
+                onMouseLeave={() => setHoveredPeriod(null)}
               >
-                {shortPeriodName(band.period.display ?? band.period.name, width < 1.8)}
+                <i className="tch-period-leader" />
+                {shortPeriodName(fullName, width < 1.8)}
               </button>
             );
           })}
@@ -260,7 +269,11 @@ export function ChronicleTimeline({
                 tabIndex={-1}
                 aria-label={`跳到${band.period.display ?? band.period.name}（${band.period.yearLabel}）`}
                 title={`跳到${band.period.display ?? band.period.name} · ${band.period.yearLabel}`}
-                className={cn("tch-period-band", isCurrent && "is-current")}
+                className={cn(
+                  "tch-period-band",
+                  isCurrent && "is-current",
+                  hoveredPeriod === band.period.id && "is-hovered",
+                )}
                 data-era={band.era}
                 onClick={() => onSeek(band.startMonth)}
                 style={{

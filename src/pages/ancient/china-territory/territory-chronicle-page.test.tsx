@@ -38,6 +38,7 @@ const mocks = vi.hoisted(() => ({
   setModernLabels: vi.fn(),
   flyToWar: vi.fn(),
   resetView: vi.fn(),
+  framePeriod: vi.fn(),
   destroy: vi.fn(),
 }));
 
@@ -54,6 +55,7 @@ function makeSceneStub() {
     setModernLabels: mocks.setModernLabels,
     flyToWar: mocks.flyToWar,
     resetView: mocks.resetView,
+    framePeriod: mocks.framePeriod,
     destroy: mocks.destroy,
   };
 }
@@ -114,8 +116,14 @@ describe("TerritoryChroniclePage", () => {
     expect(mocks.setPeriod.mock.calls[0][0].id).toBe("xia");
     expect(mocks.setPeriod.mock.calls[0][1]).toBe(firstMonth);
     expect(mocks.setPeriod.mock.calls[0][2]).toBe(false);
+    // 首次挂载取景，让朝代疆域完整可见。
+    expect(mocks.framePeriod).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "xia" }),
+      firstMonth,
+    );
     expect(mocks.setLayerVisible).toHaveBeenCalledWith("territory", true);
-    expect(mocks.setModernLabels).toHaveBeenCalledWith(true);
+    // 现代地名位图注记默认关闭（避免与古地名叠字）。
+    expect(mocks.setModernLabels).toHaveBeenCalledWith(false);
     // 年度战争层初始为空（夏期第一月无战役上线）
     expect(mocks.setWarState).toHaveBeenLastCalledWith(null, [], firstMonth);
   });
@@ -131,6 +139,8 @@ describe("TerritoryChroniclePage", () => {
       periodStartMonth(CHRONICLE_PERIODS.find((p) => p.id === "zhanguo")!),
     );
     expect(mocks.setPeriod.mock.calls[0][2]).toBe(true);
+    // 挂载 + 切期各取景一次；按月推进不再取景。
+    expect(mocks.framePeriod).toHaveBeenCalledTimes(2);
     expect(screen.getAllByText(/商鞅变法/).length).toBeGreaterThan(0);
   });
 
@@ -213,10 +223,11 @@ describe("TerritoryChroniclePage", () => {
     mocks.setLayerVisible.mockClear();
     fireEvent.click(screen.getByRole("button", { name: "边防" }));
     expect(mocks.setLayerVisible).toHaveBeenCalledWith("defenses", false);
-    fireEvent.click(screen.getByRole("button", { name: "现代地名" }));
-    expect(mocks.setModernLabels).toHaveBeenCalledWith(false);
+    // 默认关闭：第一次点击打开，第二次关闭。
     fireEvent.click(screen.getByRole("button", { name: "现代地名" }));
     expect(mocks.setModernLabels).toHaveBeenLastCalledWith(true);
+    fireEvent.click(screen.getByRole("button", { name: "现代地名" }));
+    expect(mocks.setModernLabels).toHaveBeenLastCalledWith(false);
   });
 
   it("keyboard arrows step a single month and space toggles playback", async () => {

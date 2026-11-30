@@ -96,6 +96,8 @@ export interface PolityRingSpec {
   note?: string;
   /** 当前疆域阶段 id（阶段演变时）。 */
   stageId?: string;
+  /** 插值进度键（过渡期逐月变化）。 */
+  ringKey?: string;
   /** 阶段性质（读图着色）。 */
   phase?: "rise" | "peak" | "decline";
 }
@@ -357,6 +359,7 @@ export function buildPolitySpecs(period: ChroniclePeriod, month?: number): Polit
         warId: ring.warId,
         note: ring.note,
         stageId: ring.stageId,
+        ringKey: ring.ringKey,
         phase: ring.phase,
       })),
       ring: ownRing.map(toLatLng),

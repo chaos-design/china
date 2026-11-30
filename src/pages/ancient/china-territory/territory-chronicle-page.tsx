@@ -81,7 +81,9 @@ export function TerritoryChroniclePage() {
     divisions: true,
     defenses: true,
     wars: true,
-    modernLabels: true,
+    // 高德注记层是位图文字，无法与古地名做 DOM 避让；默认关闭，
+    // 需要对照今地时再打开（chip 上有叠字提示）。
+    modernLabels: false,
   });
 
   const periodIndex = getPeriodIndexForMonth(CHRONICLE_PERIODS, month);
@@ -274,6 +276,11 @@ export function TerritoryChroniclePage() {
               type="button"
               className={cn("tch-chip", layers[key] && "is-on")}
               aria-pressed={layers[key]}
+              title={
+                key === "modernLabels"
+                  ? "高德注记层为位图文字，打开后可能与古地名叠字；默认关闭"
+                  : undefined
+              }
               onClick={() => toggleLayer(key)}
             >
               {label}

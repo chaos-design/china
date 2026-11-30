@@ -79,6 +79,8 @@ export interface TerritorySceneCallbacks {
 export interface TerritoryScene {
   /** 按月份重建控制图；只有控制状态变化时才需要调用（由 React 侧去重）。 */
   setPeriod(period: ChroniclePeriod, month: number, animate: boolean): void;
+  /** 切期时把整个朝代疆域框进取景；按月推进不调用，避免镜头抖动。 */
+  framePeriod(period: ChroniclePeriod, month: number): void;
   /** 年度推进的战争层：activeWar 画完整部署（箭头/包围圈/战场），pastWars 只留战场标记。 */
   setWarState(activeWar: WarEvent | null, pastWars: readonly WarEvent[], month: number): void;
   setLayerVisible(key: TerritoryLayerKey, visible: boolean): void;
@@ -93,10 +95,10 @@ export interface TerritoryScene {
 const MAP_VIEW = { center: [35.5, 105] as [number, number], zoom: 4.4 };
 const ESRI_ATTRIBUTION = "© Esri, Maxar, Earthstar Geographics";
 const AMAP_ATTRIBUTION = "© AutoNavi (高德地图)";
-/** 编年目录已移至左下，左上只需留出控制读数。 */
-const FIT_PADDING_TOP_LEFT: [number, number] = [24, 24];
-/** 右侧战役小窗 + 右下局部放大 + 底部时间轴占位，避免地图文案被面板盖住。 */
-const FIT_PADDING_BOTTOM_RIGHT: [number, number] = [400, 360];
+/** 地图是页面的核心内容：取景只留极窄边距，让朝代疆域尽量填满视口。 */
+const FIT_PADDING_TOP_LEFT: [number, number] = [16, 16];
+/** 小地图是悬浮面板，不为它预留大片空白；只在右下角留一点视觉边距。 */
+const FIT_PADDING_BOTTOM_RIGHT: [number, number] = [36, 32];
 const FIT_MAX_ZOOM = 6.5;
 
 function escapeHtml(text: string): string {
@@ -340,9 +342,6 @@ export function createTerritoryScene(
   };
   let currentPeriod: ChroniclePeriod | null = null;
   let currentMonth = 0;
-  // 大地图只在首次挂载时取一次全局视角：切期与控制变更不再抢镜头，
-  // 避免按月播放时反复 flyToBounds。战役细节交给右下小地图。
-  let hasFramed = false;
   let currentActiveWar: WarEvent | null = null;
   let currentPastWars: readonly WarEvent[] = [];
   let hasWarContent = false;
@@ -961,18 +960,18 @@ export function createTerritoryScene(
     // 幂等收尾：所有类别标签统一分配屏幕位置与引线。
     finishLabels();
     applyGroupVisibility();
+  }
 
-    // 全局疆域变化在固定视角下观看；只有首次挂载取一次景。
-    // 复位视角按钮与用户显式「在地图上聚焦战场」仍可主动改变视角。
-    if (!hasFramed) {
-      hasFramed = true;
-      map.fitBounds(getPeriodBounds(period, month), {
-        paddingTopLeft: FIT_PADDING_TOP_LEFT,
-        paddingBottomRight: FIT_PADDING_BOTTOM_RIGHT,
-        maxZoom: FIT_MAX_ZOOM,
-        animate: false,
-      });
-    }
+  /** 切期取景：把新朝代的整个疆域框进视口（按月推进不会调用）。 */
+  function framePeriod(period: ChroniclePeriod, month: number): void {
+    map.fitBounds(getPeriodBounds(period, month), {
+      paddingTopLeft: FIT_PADDING_TOP_LEFT,
+      paddingBottomRight: FIT_PADDING_BOTTOM_RIGHT,
+      maxZoom: FIT_MAX_ZOOM,
+      animate: false,
+    });
+    // 取景后屏幕坐标变了，重排一次标签。
+    if (currentPeriod) renderPeriod(currentPeriod, currentMonth, false);
   }
 
   map.on("zoomend", () => {
@@ -992,6 +991,7 @@ export function createTerritoryScene(
       currentMonth = month;
       renderPeriod(period, month, animate);
     },
+    framePeriod,
     setWarState(activeWar, pastWars, month) {
       renderWarState(activeWar, pastWars, month);
     },

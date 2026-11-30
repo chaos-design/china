@@ -11,6 +11,9 @@
   --tch-accent: #ff5c47;
   --tch-accent-2: #f39c12;
   --tch-blue: #58a6ff;
+  /* 小地图高度是唯一尺寸源：战役推进窗的 bottom 由此推导，避免两处硬编码脱节。 */
+  --tch-inset-h: 300px;
+  --tch-inset-gap: 12px;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -420,7 +423,7 @@
 }
 /* ---------- 右栏详情 ---------- */
 .tch-detail {
-  width: 316px;
+  width: 288px;
   flex-shrink: 0;
   background: var(--tch-panel);
   border-left: 1px solid var(--tch-border);
@@ -1297,6 +1300,24 @@
   font-weight: 800;
   text-shadow: 0 0 6px rgba(255, 92, 71, 0.8);
 }
+.tch-period-name.is-hovered {
+  opacity: 1;
+  font-weight: 800;
+}
+/* 引导线：从名字垂直下指到色带起点，明确「这个名字对应轨道上哪一段」 */
+.tch-period-leader {
+  position: absolute;
+  left: 0;
+  top: 100%;
+  width: 1px;
+  height: 8px;
+  background: currentColor;
+  opacity: 0.55;
+  pointer-events: none;
+}
+.tch-period-name.is-row-2 .tch-period-leader {
+  height: 1px;
+}
 /* 朝代色带：每期一条，起止由 left/width 表达；点击跳到该期 */
 .tch-period-bands {
   position: absolute;
@@ -1326,6 +1347,14 @@
 .tch-period-band.is-current {
   opacity: 0.95;
   box-shadow: 0 0 6px color-mix(in srgb, var(--era-color, var(--tch-accent)) 70%, transparent);
+}
+/* 与朝代名 hover 联动：整段起止范围高亮，并标出左右端点 */
+.tch-period-band.is-hovered {
+  opacity: 1;
+  box-shadow:
+    inset 2px 0 0 rgba(255, 255, 255, 0.9),
+    inset -2px 0 0 rgba(255, 255, 255, 0.9),
+    0 0 8px color-mix(in srgb, var(--era-color, var(--tch-accent)) 80%, transparent);
 }
 .tch-range {
   position: absolute;
@@ -1959,8 +1988,8 @@
   right: 12px;
   bottom: 12px;
   z-index: 600;
-  width: 380px;
-  height: 400px;
+  width: 320px;
+  height: var(--tch-inset-h);
   display: flex;
   flex-direction: column;
   background: rgba(13, 17, 23, 0.95);
@@ -2126,9 +2155,9 @@
   flex-shrink: 0;
 }
 .tch-battle-inset-map {
-  flex: 1 1 260px;
-  height: 260px;
-  min-height: 200px;
+  flex: 1 1 180px;
+  height: 180px;
+  min-height: 160px;
   background: #0a0a0a;
 }
 /* 小地图里的攻陷城池名（战场标记旁，不压住战场图标） */
@@ -2174,7 +2203,7 @@
   position: absolute;
   right: 12px;
   top: 48px;
-  bottom: 424px;
+  bottom: calc(var(--tch-inset-h) + var(--tch-inset-gap) * 2);
   z-index: 600;
   width: 296px;
   display: flex;
@@ -2414,7 +2443,7 @@
     max-width: calc(100% - 24px);
   }
   .tch-battle-inset {
-    width: min(380px, calc(100% - 20px));
+    width: min(320px, calc(100% - 20px));
     right: 10px;
     bottom: 10px;
   }
@@ -2422,7 +2451,7 @@
     width: min(300px, calc(100% - 20px));
     right: 10px;
     top: 50px;
-    bottom: 420px;
+    bottom: calc(var(--tch-inset-h) + var(--tch-inset-gap) * 2);
   }
   .tch-detail {
     width: 100%;
