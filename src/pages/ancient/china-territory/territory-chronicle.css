@@ -770,9 +770,9 @@
   left: 12px;
   z-index: 500;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
   gap: 6px;
-  flex-wrap: wrap;
   max-width: calc(100% - 140px);
   padding: 5px 8px;
   background: rgba(13, 17, 23, 0.9);
@@ -815,7 +815,6 @@
 .tch-control-body {
   max-height: 240px;
   overflow-y: auto;
-  margin-top: 6px;
   padding-top: 6px;
   border-top: 1px solid var(--tch-border);
 }
@@ -2759,8 +2758,8 @@
   top: 48px;
   bottom: calc(var(--tch-inset-h) + var(--tch-inset-gap) * 2);
   z-index: 600;
-  /* 与小地图同宽，右侧两栏对齐 */
-  width: 320px;
+  /* 与小地图同宽（400px），右侧两栏对齐 */
+  width: 400px;
   display: flex;
   flex-direction: column;
   background: rgba(13, 17, 23, 0.95);
