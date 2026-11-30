@@ -11,6 +11,7 @@ import {
   getPeriodIndexForMonth,
   monthRatio,
 } from "./chronicle-time";
+
 import { type ChroniclePeriod, ERA_COLORS, ERA_LABELS } from "./types";
 
 /**
@@ -48,57 +49,15 @@ interface ChronicleTimelineProps {
   onSpeedChange: (speed: PlaySpeed) => void;
 }
 
-function clampPercent(value: number): number {
-  return Math.min(92, Math.max(8, value));
-}
-
 /**
- * 按时间比例排列的朝代名做两行贪心避让。
- * 名字回到各自的时段中心（恢复「随时间滚动对齐」的语义），密集处只做
- * 垂直错行，不改动水平比例；这样既能看清名字，也不会歪曲时间轴刻度。
+ * 色带上的朝代短名：只取朝代主体（「唐·吐蕃·突厥」→「唐」）。
+ * 色带越窄字越少（1～3 字），保证直接写在色带上也能读。
  */
-export function placeTimelineLabels(
-  items: readonly { id: string; center: number; width: number }[],
-  rowCount = 2,
-): Record<string, number> {
-  const rows: Array<Array<{ start: number; end: number }>> = Array.from(
-    { length: rowCount },
-    () => [],
-  );
-  const result: Record<string, number> = {};
-  for (const item of [...items].sort((a, b) => a.center - b.center)) {
-    const start = item.center - item.width / 2;
-    const end = item.center + item.width / 2;
-    let bestRow = 0;
-    let bestOverlap = Number.POSITIVE_INFINITY;
-    for (let row = 0; row < rowCount; row += 1) {
-      const overlap = rows[row].reduce((sum, box) => {
-        const w = Math.min(end, box.end) - Math.max(start, box.start);
-        return sum + (w > 0 ? w : 0);
-      }, 0);
-      if (overlap === 0) {
-        bestRow = row;
-        bestOverlap = 0;
-        break;
-      }
-      if (overlap < bestOverlap) {
-        bestOverlap = overlap;
-        bestRow = row;
-      }
-    }
-    rows[bestRow].push({ start, end });
-    result[item.id] = bestRow;
-  }
-  return result;
-}
-
-/**
- * 轨道上的朝代短名：只取朝代主体（「唐·吐蕃·突厥」→「唐」），
- * 窄期再压到两字。完整名称仍由色带 hover、目录与读数承载。
- */
-function shortPeriodName(name: string, narrow: boolean): string {
+function shortPeriodName(name: string, widthPercent: number): string {
   const main = name.split(/[·（(]/)[0].trim();
-  return narrow ? main.slice(0, 2) : main.slice(0, 3);
+  if (widthPercent < 1.6) return main.slice(0, 1);
+  if (widthPercent < 4) return main.slice(0, 2);
+  return main.slice(0, 3);
 }
 
 export function ChronicleTimeline({
@@ -151,27 +110,6 @@ export function ChronicleTimeline({
   }, [events, minMonth, maxMonth]);
   const eraBands = useMemo(() => buildEraBands(periods), [periods]);
   const periodBands = useMemo(() => buildPeriodBands(periods), [periods]);
-  const labelRows = useMemo(() => {
-    // 用 1000 宽的虚拟轨道计算错行，和引导线 SVG 的 viewBox 同尺度。
-    return placeTimelineLabels(
-      periodBands.map((band) => {
-        const name = band.period.display ?? band.period.name;
-        const width =
-          monthRatio(band.endMonth, minMonth, maxMonth) * 1000 -
-          monthRatio(band.startMonth, minMonth, maxMonth) * 1000;
-        const text = shortPeriodName(name, width < 18);
-        return {
-          id: band.period.id,
-          center:
-            ((monthRatio(band.startMonth, minMonth, maxMonth) +
-              monthRatio(band.endMonth, minMonth, maxMonth)) /
-              2) *
-            1000,
-          width: Math.max(28, text.length * 11),
-        };
-      }),
-    );
-  }, [periodBands, minMonth, maxMonth]);
   const periodIndex = getPeriodIndexForMonth(periods, month);
   const period = periods[periodIndex];
   const date = fromMonthIndex(month);
@@ -222,20 +160,22 @@ export function ChronicleTimeline({
         >
           <NextIcon />
         </button>
-        <label className="tch-speed">
-          <span className="sr-only">播放速度</span>
-          <select
-            value={speed}
-            onChange={(event) => onSpeedChange(Number(event.target.value) as PlaySpeed)}
-            aria-label="播放速度"
-          >
-            {PLAY_SPEEDS.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="tch-speed-row">
+          <label className="tch-speed">
+            <span className="tch-speed-caption">速度</span>
+            <select
+              value={speed}
+              onChange={(event) => onSpeedChange(Number(event.target.value) as PlaySpeed)}
+              aria-label="播放速度"
+            >
+              {PLAY_SPEEDS.map((value) => (
+                <option key={value} value={value}>
+                  {value}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
       </div>
 
       <section
@@ -282,73 +222,7 @@ export function ChronicleTimeline({
           })}
         </div>
 
-        {/* 朝代名回到各时段的中心，随游标推进呈现滚动对齐；引导线回指色带 */}
-        <svg
-          className="tch-period-leaders"
-          viewBox="0 0 1000 48"
-          preserveAspectRatio="none"
-          aria-hidden="true"
-        >
-          {periodBands.map((band) => {
-            const center =
-              ((monthRatio(band.startMonth, minMonth, maxMonth) +
-                monthRatio(band.endMonth, minMonth, maxMonth)) /
-                2) *
-              1000;
-            const row = labelRows[band.period.id] ?? 0;
-            return (
-              <line
-                key={`leader-${band.period.id}`}
-                x1={center}
-                y1={13 + row * 13}
-                x2={center}
-                y2={39}
-                stroke={ERA_COLORS[band.era]}
-                strokeWidth={1.2}
-                opacity={hoveredPeriod === band.period.id ? 1 : 0.6}
-              />
-            );
-          })}
-        </svg>
-        <div className="tch-period-labels" aria-hidden="true">
-          {periodBands.map((band) => {
-            const width =
-              monthRatio(band.endMonth, minMonth, maxMonth) * 100 -
-              monthRatio(band.startMonth, minMonth, maxMonth) * 100;
-            const fullName = band.period.display ?? band.period.name;
-            const center =
-              ((monthRatio(band.startMonth, minMonth, maxMonth) +
-                monthRatio(band.endMonth, minMonth, maxMonth)) /
-                2) *
-              100;
-            return (
-              <button
-                key={`name-${band.period.id}`}
-                type="button"
-                tabIndex={-1}
-                className={cn(
-                  "tch-period-name",
-                  band.periodIndex === periodIndex && "is-current",
-                  hoveredPeriod === band.period.id && "is-hovered",
-                )}
-                style={{
-                  left: `${center}%`,
-                  top: `${(labelRows[band.period.id] ?? 0) * 13}px`,
-                  color: ERA_COLORS[band.era],
-                }}
-                title={`${fullName} · ${band.period.yearLabel}（起 ${formatYearMonth(
-                  fromMonthIndex(band.startMonth),
-                )} / 止 ${formatYearMonth(fromMonthIndex(band.endMonth))}）`}
-                onClick={() => onSeek(band.startMonth)}
-                onMouseEnter={() => setHoveredPeriod(band.period.id)}
-                onMouseLeave={() => setHoveredPeriod(null)}
-              >
-                {shortPeriodName(fullName, width < 1.8)}
-              </button>
-            );
-          })}
-        </div>
-
+        {/* 朝代名直接写在色带上：完全贴合真实起止，去掉了上方独立名字行与引导线 */}
         <div className="tch-period-bands">
           {periodBands.map((band) => {
             const left = monthRatio(band.startMonth, minMonth, maxMonth) * 100;
@@ -373,17 +247,25 @@ export function ChronicleTimeline({
                   width: `${Math.max(width, 0.2)}%`,
                   ["--era-color" as string]: ERA_COLORS[band.era],
                 }}
-                onMouseEnter={() =>
+                onMouseEnter={() => {
+                  setHoveredPeriod(band.period.id);
                   showHover(
                     {
                       label: band.period.display ?? band.period.name,
                       detail: `${band.period.yearLabel} · ${band.period.polities.length} 政权 · ${band.period.wars.length} 战`,
                     },
                     left / 100,
-                  )
-                }
-                onMouseLeave={() => setHover(null)}
-              ></button>
+                  );
+                }}
+                onMouseLeave={() => {
+                  setHoveredPeriod(null);
+                  setHover(null);
+                }}
+              >
+                <span className="tch-band-name">
+                  {shortPeriodName(band.period.display ?? band.period.name, width)}
+                </span>
+              </button>
             );
           })}
         </div>
@@ -435,11 +317,7 @@ export function ChronicleTimeline({
 
         <div className="tch-cursor" aria-hidden="true" style={{ left: `${ratio * 100}%` }} />
         {hover ? (
-          <div
-            className="tch-timeline-tip"
-            style={{ left: `${clampPercent(hover.ratio * 100)}%` }}
-            role="status"
-          >
+          <div className="tch-timeline-tip" style={{ left: "50%" }} role="status">
             <strong>{hover.label}</strong>
             <span>{hover.detail}</span>
           </div>

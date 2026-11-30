@@ -197,7 +197,7 @@ describe("TerritoryChroniclePage", () => {
   it("shows a short dynasty name for every period on the timeline", async () => {
     renderPage();
     await waitFor(() => expect(mocks.setPeriod).toHaveBeenCalled());
-    const names = document.querySelectorAll(".tch-period-name");
+    const names = document.querySelectorAll(".tch-band-name");
     expect(names).toHaveLength(20);
     expect(Array.from(names).some((node) => node.textContent === "秦")).toBe(true);
     expect(Array.from(names).some((node) => node.textContent === "明")).toBe(true);
@@ -355,7 +355,7 @@ describe("TerritoryChroniclePage", () => {
     expect(screen.getByRole("navigation", { name: "历代编年" })).toBeInTheDocument();
     expect(screen.getByTitle(/AD（Anno Domini）= 公元后/)).toHaveTextContent("公元 / 公元前");
     expect(screen.getByTitle(/AD（Anno Domini）= 公元后/).parentElement?.textContent).toContain(
-      "月份序号",
+      "公元前",
     );
   });
 

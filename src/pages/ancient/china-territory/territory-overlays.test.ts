@@ -349,8 +349,8 @@ describe("territory-overlays", () => {
   });
 
   it("progressive zoom thresholds keep divisions after defenses", () => {
-    expect(DEFENSE_ZOOM).toBe(5);
-    expect(DIVISION_ZOOM).toBe(6);
+    expect(DEFENSE_ZOOM).toBe(4);
+    expect(DIVISION_ZOOM).toBe(5);
     expect(DIVISION_ZOOM).toBeGreaterThan(DEFENSE_ZOOM);
   });
 });

@@ -78,8 +78,8 @@ export function distinctColor(hex: string, index: number, count: number): string
 }
 
 /** 渐进显隐阈值：边防/重要城市在 zoom ≥ 5 出现，区划点在 zoom ≥ 6 出现。 */
-export const DIVISION_ZOOM = 6;
-export const DEFENSE_ZOOM = 5;
+export const DIVISION_ZOOM = 5;
+export const DEFENSE_ZOOM = 4;
 
 export interface PolityRingSpec {
   /** 闭合环 [lat, lng]（已做曲线化）。 */
@@ -757,9 +757,18 @@ export function smoothRing(
   for (let i = 0; i < iterations; i += 1) {
     smoothed = chaikinClosedOnce(smoothed);
   }
-  const out = smoothed;
-  out.push([out[0][0], out[0][1]]);
-  return out;
+  // 切角会把边界磨得过圆。再叠一层高频小扰动，给海岸/山脉留下细波折；
+  // 幅度受相邻段长 1/4 限制，仍保证简单闭合环。
+  const detail = smoothed.map(([lng, lat], i) => {
+    if (i === 0) return [lng, lat] as [number, number];
+    const prev = smoothed[i - 1];
+    const next = smoothed[(i + 1) % smoothed.length];
+    const local = Math.min(segLength(prev, [lng, lat]), segLength([lng, lat], next));
+    const amp = Math.min(wobbleAmp * 0.6, local / 4);
+    return [lng + (rng() * 2 - 1) * amp, lat + (rng() * 2 - 1) * amp] as [number, number];
+  });
+  detail.push([detail[0][0], detail[0][1]]);
+  return detail;
 }
 
 /** 开放路径轻度平滑（长城/运河等线状要素），首尾点保持不动。 */
