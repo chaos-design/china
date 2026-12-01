@@ -42,16 +42,16 @@ function readInitialTab(): MenuTab {
   return new URLSearchParams(window.location.search).get("legend") === "1" ? "legend" : "chronicle";
 }
 
-/** 默认收起：只有用户显式展开过（存 "1"）才恢复展开状态。 */
+/** 默认展开：首次进入即看到全部朝代编年；仅当用户显式收起（存 "0"）才保持收起。 */
 function readStoredOpen(): boolean {
-  if (typeof window === "undefined") return false;
+  if (typeof window === "undefined") return true;
   // 图例 / 目录深链需要展开才看得见，直接以展开状态进入。
   const params = new URLSearchParams(window.location.search);
   if (params.get("legend") === "1" || params.get("menu") === "1") return true;
   try {
-    return window.localStorage.getItem(STORAGE_KEY) === "1";
+    return window.localStorage.getItem(STORAGE_KEY) !== "0";
   } catch {
-    return false;
+    return true;
   }
 }
 
@@ -59,6 +59,7 @@ const LEGEND_ITEMS = [
   { glyph: "★", text: "都城 / 陪都（主都为实心朱色星）" },
   { glyph: "⚔", text: "战场（交叉双刀；脉冲环表示正在交战）" },
   { glyph: "▲", text: "起义军起事策源地" },
+  { glyph: "▦", text: "城墙＝长城 / 边墙 / 界壕（夯土基座 + 垛口虚线）" },
   { glyph: "◆", text: "关隘 / 渡口" },
   { glyph: "◎", text: "都护府 / 将军辖区 / 都司" },
   { glyph: "■", text: "寨堡 / 炮台 / 边镇" },

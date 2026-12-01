@@ -536,13 +536,20 @@ describe("TerritoryChroniclePage", () => {
     expect(past.some((war) => war.id === "anshi-zhiluan")).toBe(true);
   });
 
-  it("keeps the chronicle menu collapsed by default", async () => {
+  it("opens the chronicle menu by default; explicit collapse persists", async () => {
     window.localStorage.removeItem("territory-chronicle-menu-open");
     renderPage();
     await waitFor(() => expect(mocks.create).toHaveBeenCalled());
+    // 首次进入朝代编年默认全展开（localStorage 无 "0"）
+    expect(screen.getByRole("navigation", { name: "历代编年" })).toBeInTheDocument();
+    // 用户显式收起才关闭并持久化 "0"
+    fireEvent.click(screen.getByRole("button", { name: "关闭朝代编年" }));
     expect(screen.queryByRole("navigation", { name: "历代编年" })).not.toBeInTheDocument();
+    expect(window.localStorage.getItem("territory-chronicle-menu-open")).toBe("0");
+    // 点 chip 恢复展开并持久化 "1"
     fireEvent.click(screen.getByRole("button", { name: /朝代编年/ }));
     expect(screen.getByRole("navigation", { name: "历代编年" })).toBeInTheDocument();
+    expect(window.localStorage.getItem("territory-chronicle-menu-open")).toBe("1");
   });
 
   it("collapses and restores the chronicle menu with persisted state", async () => {

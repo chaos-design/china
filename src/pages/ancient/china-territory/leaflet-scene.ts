@@ -8,6 +8,7 @@ import {
   type LabelObstacle,
   placeMapLabels,
 } from "./map-label-layout";
+import type { DefenseSpec } from "./territory-overlays";
 import {
   buildCapitalSpecs,
   buildCitySpecs,
@@ -98,6 +99,8 @@ export interface TerritoryScene {
 }
 
 const MAP_VIEW = { center: [35.5, 105] as [number, number], zoom: 4.4 };
+/** 小地图取景上限：比主图更「退后」，让战场连同周边态势在小窗里尽量都看得到。 */
+const INSET_FIT_MAX_ZOOM = 7;
 const ESRI_ATTRIBUTION = "© Esri, Maxar, Earthstar Geographics";
 const AMAP_ATTRIBUTION = "© AutoNavi (高德地图)";
 /** 地图是页面的核心内容：取景只留极窄边距，让朝代疆域尽量填满视口。 */
@@ -239,6 +242,76 @@ function defensePointIcon(name: string, kind: string, dx = 0, dy = 0): L.DivIcon
     className: "tch-label-anchor",
     html: `<span class="tch-defense-point ${cls}" style="${labelOffsetStyle(dx, dy)}"><i>${glyph}</i>${escapeHtml(name)}<em>${escapeHtml(kind)}</em></span>`,
   });
+}
+
+/** 长城 / 边墙 / 界壕 归为「墙体」：双层描边（夯土基座 + 上部垛口虚线）读作城墙符号。 */
+function isWallKind(kind: string): boolean {
+  return /长城|边墙|界壕/.test(kind);
+}
+
+interface DefenseLineStyle {
+  weight: number;
+  opacity: number;
+  /** 非墙体线状要素（运河 / 驿道）是否走虚线。 */
+  dashed?: boolean;
+  /** 顶层线是否可交互（主图挂 hover tooltip；小地图保持纯展示）。默认可交互。 */
+  interactive?: boolean;
+}
+
+/**
+ * 边防线性要素：墙体用「夯土基座 + 垛口虚线」两层，形成城墙感；
+ * 其余（运河 / 驿道）单条线，主图实线、小地图虚线。tooltip 挂在顶层。
+ */
+function drawDefenseLine(
+  group: L.LayerGroup,
+  defense: DefenseSpec,
+  style: DefenseLineStyle,
+): L.Polyline {
+  const line = defense.line!;
+  const wall = isWallKind(defense.kind);
+  const interactive = style.interactive ?? true;
+  if (wall) {
+    L.polyline(line, {
+      color: "#8a7048",
+      weight: style.weight * 2.4,
+      opacity: style.opacity * 0.5,
+      lineCap: "round",
+      lineJoin: "round",
+      interactive: false,
+    }).addTo(group);
+  }
+  const core = L.polyline(
+    line,
+    wall
+      ? {
+          color: "#f0e2b8",
+          weight: Math.max(1.3, style.weight * 0.8),
+          opacity: style.opacity,
+          dashArray: "7 4",
+          lineCap: "round",
+          interactive,
+        }
+      : {
+          color: "#ffb347",
+          weight: style.weight,
+          opacity: style.opacity,
+          dashArray: style.dashed ? "5 4" : undefined,
+          interactive,
+        },
+  );
+  if (interactive) {
+    core.bindTooltip(
+      tooltipHtml(`${defense.name} · ${defense.kind}`, clampText(defense.note, 42)),
+      {
+        className: "tch-tip",
+        sticky: true,
+        direction: "bottom",
+        opacity: 1,
+      },
+    );
+  }
+  core.addTo(group);
+  return core;
 }
 
 /** 起义 / 叛乱用火焰标，区别于战争的双刀与防御的方形寨堡。 */
@@ -1112,22 +1185,7 @@ export function createTerritoryScene(
 
     for (const defense of buildDefenseSpecs(period, month)) {
       if (defense.line) {
-        const line = L.polyline(defense.line, {
-          color: "#ffb347",
-          weight: 2.2,
-          opacity: 0.8,
-          dashArray: defense.kind === "长城" || defense.kind === "边墙" ? "8 5" : undefined,
-        });
-        line.bindTooltip(
-          tooltipHtml(`${defense.name} · ${defense.kind}`, clampText(defense.note, 42)),
-          {
-            className: "tch-tip",
-            sticky: true,
-            direction: "bottom",
-            opacity: 1,
-          },
-        );
-        defenseGroup.addLayer(line);
+        drawDefenseLine(defenseGroup, defense, { weight: 2.2, opacity: 0.8 });
       } else if (defense.point) {
         const marker = addLabel(
           defenseGroup,
@@ -1571,13 +1629,12 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
     }
     for (const defense of buildDefenseSpecs(currentPeriod, currentMonth)) {
       if (defense.line) {
-        L.polyline(defense.line, {
-          color: "#ffb347",
+        drawDefenseLine(contextGroup, defense, {
           weight: 1.4,
           opacity: 0.65,
-          dashArray: "5 4",
+          dashed: true,
           interactive: false,
-        }).addTo(contextGroup);
+        });
       } else if (defense.point) {
         addInsetLabel(
           contextGroup,
@@ -1631,7 +1688,7 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
       ],
       {
         padding: [12, 12],
-        maxZoom: 9,
+        maxZoom: INSET_FIT_MAX_ZOOM,
         duration: prefersReducedMotion() ? 0 : 0.9,
       },
     );
@@ -1724,7 +1781,7 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
     map.invalidateSize({ animate: false, pan: false });
     map.flyToBounds(bounds, {
       padding: [12, 12],
-      maxZoom: 9,
+      maxZoom: INSET_FIT_MAX_ZOOM,
       duration: prefersReducedMotion() ? 0 : 1.1,
     });
     // 容器从隐藏变可见时尺寸会变，重测后再飞一次保证取景准确。
@@ -1733,7 +1790,7 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
       map.invalidateSize({ animate: false, pan: false });
       map.flyToBounds(bounds, {
         padding: [12, 12],
-        maxZoom: 9,
+        maxZoom: INSET_FIT_MAX_ZOOM,
         duration: prefersReducedMotion() ? 0 : 0.9,
       });
     }, 160);

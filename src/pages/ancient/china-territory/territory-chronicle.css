@@ -144,8 +144,10 @@
   --tch-accent: #ff5c47;
   --tch-accent-2: #f39c12;
   --tch-blue: #58a6ff;
-  /* 小地图高度是唯一尺寸源：战役推进窗的 bottom 由此推导，避免两处硬编码脱节。 */
-  --tch-inset-h: 280px;
+  /* 小地图高度是唯一尺寸源：战役推进窗的 bottom 由此推导，避免两处硬编码脱节。
+     按窗口高度动态伸缩（190–260px，随 25vh 变化），小屏不挤、大屏不过大；
+     战役推进窗随之自动贴在小地图上方。 */
+  --tch-inset-h: clamp(190px, 25vh, 260px);
   --tch-inset-gap: 12px;
   display: flex;
   flex-direction: column;
@@ -2785,9 +2787,9 @@
   flex-shrink: 0;
 }
 .tch-battle-inset-map {
-  flex: 1 1 130px;
-  height: 130px;
-  min-height: 120px;
+  flex: 1 1 100px;
+  height: 100px;
+  min-height: 88px;
   background: #0a0a0a;
 }
 /* 小地图里的攻陷城池名（战场标记旁，不压住战场图标） */
@@ -3963,8 +3965,9 @@
   padding: 4px 14px 4px 8px;
   gap: 4px;
 }
+/* 底部内容（君主谱 / 注释 / 战役）给对称的底留白，展开时不贴边、收起时不悬空 */
 .tch-control-body {
-  padding: 2px 0 0;
+  padding: 2px 0 4px;
 }
 .tch-control-strip > summary {
   min-height: 24px;

@@ -398,7 +398,10 @@ export function buildPolitySpecs(period: ChroniclePeriod, month?: number): Polit
       polity.territory;
     const smoothedOwn = smoothRing(currentRing, {
       seed: `${period.id}/${polity.id}`,
-      wobble: 0.012,
+      // 0.05° 扰动 + 等距细分 + 3 轮 Chaikin：把海岸 / 山脉边界的长直段弯成
+      // 自然曲线，避免「直线 / 折线」的示意感（细分负责顶点密度，Chaikin 负责磨角）。
+      wobble: 0.05,
+      chaikinIterations: 3,
     });
     // 多块相邻区域不能再逐块内缩，否则接缝会变成肉眼可见的白色裂缝。
     const ownRing = multiRegion ? smoothedOwn : insetRing(smoothedOwn);
@@ -429,7 +432,10 @@ export function buildPolitySpecs(period: ChroniclePeriod, month?: number): Polit
             : insetRing(
                 smoothRing(ring.ring, {
                   seed: `${period.id}/${ring.fromPolity?.id ?? polity.id}`,
-                  wobble: 0.018,
+                  // 与 smoothedOwn 同口径：等距细分 + 0.05° 扰动 + 3 轮 Chaikin，
+                  // 让逐块疆域 / 吞并 / 战争增减的边界同样是自然曲线。
+                  wobble: 0.05,
+                  chaikinIterations: 3,
                 }),
               ).map(toLatLng),
         kind: ring.kind,
@@ -792,6 +798,8 @@ export interface SmoothOptions {
   wobble?: number;
   /** Chaikin 切角次数（默认按 samplesPerSegment 决定 2 或 3；合并轮廓传 4）。 */
   chaikinIterations?: number;
+  /** 闭合环等距细分的最大段长（度，默认 1.5）；传 0 关闭细分。 */
+  maxSegment?: number;
 }
 
 /** Chaikin 切角平滑（一次迭代）：新顶点取每边 1/4 与 3/4 处。
@@ -840,8 +848,13 @@ export function smoothRing(
   const samples = options.samplesPerSegment ?? 7;
   const wobbleAmp = options.wobble ?? 0.07;
   const rng = mulberry32(hashSeed(options.seed));
+  // 等距细分长直段（默认 ~1.5° 一步）：海岸 / 边界的长直段被拆出足够多的
+  // 可弯折顶点，配合 wobble 扰动 + Chaikin 切角，避免整段以直线 / 折线呈现
+  // （"按真实位置画曲线"的前提；细分本身不动形状，只在原线段中点插值）。
+  const maxSegment = options.maxSegment ?? 1.5;
+  const base = maxSegment > 0 ? subdivideLoop(ring, maxSegment) : (ring as Array<[number, number]>);
   // 去掉闭合点，得到 n 个唯一顶点
-  const vertices = ring.slice(0, -1).map((ll) => [ll[0], ll[1]] as [number, number]);
+  const vertices = base.slice(0, -1).map((ll) => [ll[0], ll[1]] as [number, number]);
   const n = vertices.length;
   if (n < 3) return ring.map((ll) => [ll[0], ll[1]] as [number, number]);
   // 有序扰动：幅度与邻段长度成比例，避免短段被推到交叉
@@ -1151,9 +1164,32 @@ export function findRingSelfIntersection(ring: readonly LngLat[]): string | null
     const d4 = d(b1, b2, a2);
     return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
   };
+  // 轴对齐包围盒预筛：两条边的矩形不相交则必然不相交，可跳过昂贵的方向判定。
+  // 边的 k 为 ring[k]→ring[k+1]（k ∈ 0..n-2），首尾点重合故共 n-1 条边。
+  const box: Array<{ minLng: number; maxLng: number; minLat: number; maxLat: number }> = [];
+  for (let k = 0; k < n - 1; k += 1) {
+    const p = ring[k];
+    const q = ring[k + 1];
+    box.push({
+      minLng: Math.min(p[0], q[0]),
+      maxLng: Math.max(p[0], q[0]),
+      minLat: Math.min(p[1], q[1]),
+      maxLat: Math.max(p[1], q[1]),
+    });
+  }
   for (let i = 0; i < n - 1; i += 1) {
+    const a = box[i];
     for (let j = i + 2; j < n - 1; j += 1) {
       if (i === 0 && j === n - 2) continue;
+      const b = box[j];
+      if (
+        a.maxLng < b.minLng ||
+        b.maxLng < a.minLng ||
+        a.maxLat < b.minLat ||
+        b.maxLat < a.minLat
+      ) {
+        continue;
+      }
       if (crosses(ring[i], ring[i + 1], ring[j], ring[j + 1])) {
         return `边 ${i}(${ring[i].join(",")}) 与边 ${j}(${ring[j].join(",")}) 相交`;
       }
