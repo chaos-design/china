@@ -423,7 +423,8 @@ describe("TerritoryChroniclePage", () => {
     expect(court).toHaveTextContent("李渊");
     expect(
       screen.getByRole("slider", { name: /推进时间轴/ }).getAttribute("aria-valuetext"),
-    ).toContain("在位 李渊 · 唐高祖");
+      // 称谓统一口径：汉族王朝的君主标「皇帝」，不再用庙号代替
+    ).toContain("在位 李渊 · 皇帝");
     fireEvent.change(screen.getByRole("slider", { name: /推进时间轴/ }), {
       target: { value: String(toMonthIndex(758, 1)) },
     });

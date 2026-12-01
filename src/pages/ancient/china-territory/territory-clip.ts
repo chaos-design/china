@@ -205,38 +205,47 @@ export function unionBoundarySegments(rings: readonly (readonly LngLat[])[]): Bo
  * 把合并后的外轮廓线段首尾相接成闭合环。
  *
  * unionBoundarySegments 只负责「去掉内部公共边」，输出是无序线段；要圆滑
- * 整条边界必须知道相邻关系。裁剪交点坐标来自同一组矩形边，端点可精确匹配，
- * 因此按坐标建索引逐段串联即可，不需要几何布尔运算。
- * 未闭合的残段原样返回，交由调用方决定降级处理。
+ * 整条边界必须知道相邻关系。裁剪交点来自不同区域的矩形边，坐标常差
+ * 1e-9 量级，严格相等匹配会把环走断（唐这类十几块拼接的疆域就退化成
+ * 一堆直角散段）。这里改用 1e-4°（约 10m）的量化容差，并把每条线段的
+ * 首尾两点都登记进索引，方向不一致也能接上；未闭合的残段原样返回，
+ * 交由调用方决定降级处理。
  */
 export function orderBoundarySegments(segments: readonly BoundarySegment[]): LngLat[][] {
   if (segments.length === 0) return [];
-  const key = (point: LngLat): string =>
-    `${Math.round(point[0] * 1e6)},${Math.round(point[1] * 1e6)}`;
-  const byStart = new Map<string, number[]>();
-  segments.forEach((segment, index) => {
-    const k = key(segment.from);
-    const list = byStart.get(k);
-    if (list) list.push(index);
-    else byStart.set(k, [index]);
+  const QUANT = 1e4;
+  const keyOf = (point: LngLat): string =>
+    `${Math.round(point[0] * QUANT)},${Math.round(point[1] * QUANT)}`;
+  const usable = segments.filter((segment) => keyOf(segment.from) !== keyOf(segment.to));
+  const byPoint = new Map<string, number[]>();
+  usable.forEach((segment, index) => {
+    for (const point of [segment.from, segment.to]) {
+      const k = keyOf(point);
+      const list = byPoint.get(k);
+      if (!list) byPoint.set(k, [index]);
+      else if (!list.includes(index)) list.push(index);
+    }
   });
+  const farEnd = (segment: BoundarySegment, point: LngLat): LngLat =>
+    keyOf(segment.from) === keyOf(point) ? segment.to : segment.from;
   const visited = new Set<number>();
   const loops: LngLat[][] = [];
-  for (let i = 0; i < segments.length; i += 1) {
+  for (let i = 0; i < usable.length; i += 1) {
     if (visited.has(i)) continue;
     visited.add(i);
-    const first = segments[i].from;
-    const ring: LngLat[] = [first, segments[i].to];
-    let cursor = segments[i].to;
-    while (key(cursor) !== key(first)) {
-      const candidates = (byStart.get(key(cursor)) ?? []).filter((index) => !visited.has(index));
+    const first = usable[i].from;
+    const ring: LngLat[] = [first, usable[i].to];
+    let cursor = usable[i].to;
+    for (let step = 0; step < usable.length; step += 1) {
+      if (keyOf(cursor) === keyOf(first)) break;
+      const candidates = (byPoint.get(keyOf(cursor)) ?? []).filter((index) => !visited.has(index));
       if (candidates.length === 0) break;
       const next = candidates[0];
       visited.add(next);
-      cursor = segments[next].to;
+      cursor = farEnd(usable[next], cursor);
       ring.push(cursor);
     }
-    if (key(cursor) === key(first) && ring.length >= 4) {
+    if (keyOf(cursor) === keyOf(first) && ring.length >= 4) {
       ring.push([first[0], first[1]]);
     }
     loops.push(ring);

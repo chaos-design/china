@@ -4,8 +4,8 @@ import type { ResolvedPeriod } from "./chronicle-control";
 import { referencesFor } from "./chronicle-references";
 import {
   becameRegularArmy,
-  MONARCH_KIND_LABELS,
   monarchGroups,
+  monarchKindLabel,
   TRANSITION_PHASE_COLORS,
   territoryRegionViews,
   territoryStageViews,
@@ -297,7 +297,7 @@ export function PeriodDetail({
                           {formatYear(entry.startYear)}—{formatYear(entry.endYear)}
                         </span>
                         <em className="tch-monarch-kind">
-                          {MONARCH_KIND_LABELS[entry.kind ?? "emperor"]}
+                          {monarchKindLabel(entry, group.polityName)}
                         </em>
                         <p>{entry.note}</p>
                         {entry.source ? <small>{entry.source}</small> : null}
@@ -388,7 +388,7 @@ export function PeriodDetail({
                             <RareName name={entry.name} />
                           </strong>
                           <span>
-                            {entry.title} · {MONARCH_KIND_LABELS[entry.kind ?? "emperor"]} ·{" "}
+                            {entry.title} · {monarchKindLabel(entry, group.polityName)} ·{" "}
                             {formatYear(entry.startYear)}—{formatYear(entry.endYear)}
                             {entry.reignTitle ? ` · ${entry.reignTitle}` : ""}
                           </span>

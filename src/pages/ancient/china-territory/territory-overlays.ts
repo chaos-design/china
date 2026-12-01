@@ -398,9 +398,9 @@ export function buildPolitySpecs(period: ChroniclePeriod, month?: number): Polit
       polity.territory;
     const smoothedOwn = smoothRing(currentRing, {
       seed: `${period.id}/${polity.id}`,
-      // 0.05° 扰动 + 等距细分 + 3 轮 Chaikin：把海岸 / 山脉边界的长直段弯成
-      // 自然曲线，避免「直线 / 折线」的示意感（细分负责顶点密度，Chaikin 负责磨角）。
-      wobble: 0.05,
+      // 0.22° 法向正弦起伏 + 等距细分 + 3 轮 Chaikin：数据里的 2°–5° 直线段
+      // 被磨圆后沿法线弯出连续弧度（海岸 / 山脉走向），不再是直线折角。
+      wobble: 0.22,
       chaikinIterations: 3,
     });
     // 多块相邻区域不能再逐块内缩，否则接缝会变成肉眼可见的白色裂缝。
@@ -431,10 +431,14 @@ export function buildPolitySpecs(period: ChroniclePeriod, month?: number): Polit
             ? ring.ring.map(toLatLng)
             : insetRing(
                 smoothRing(ring.ring, {
-                  seed: `${period.id}/${ring.fromPolity?.id ?? polity.id}`,
-                  // 与 smoothedOwn 同口径：等距细分 + 0.05° 扰动 + 3 轮 Chaikin，
-                  // 让逐块疆域 / 吞并 / 战争增减的边界同样是自然曲线。
-                  wobble: 0.05,
+                  seed: `${period.id}/${ring.fromPolity?.id ?? polity.id}/${ring.kind}`,
+                  // 战争增减 / 吞并区在数据里是矩形裁剪块，直接画出来就是一圈直角
+                  // 方框。给它们更大的法向起伏（0.36°），让这些临时控制区读起来
+                  // 像一片自然占据的地面，而不是一张表格。
+                  wobble:
+                    ring.kind === "gain" || ring.kind === "loss" || ring.kind === "absorbed"
+                      ? 0.36
+                      : 0.18,
                   chaikinIterations: 3,
                 }),
               ).map(toLatLng),
@@ -685,8 +689,8 @@ export function buildWarSpec(war: WarEvent, options: WarSpecOptions = {}): WarSp
   const arrows: WarArrowSpec[] = [];
   const battles: WarSpec["battles"] = [];
   const encircles: WarSpec["encircles"] = [];
-  const primaryWidthPx = options.primaryWidthPx ?? 4;
-  const secondaryWidthPx = options.secondaryWidthPx ?? 2.5;
+  const primaryWidthPx = options.primaryWidthPx ?? 10;
+  const secondaryWidthPx = options.secondaryWidthPx ?? 6.5;
   const pxPerDegree = options.pxPerDegree;
   let arrowIndex = 0;
   for (const op of war.ops ?? []) {
@@ -700,9 +704,10 @@ export function buildWarSpec(war: WarEvent, options: WarSpecOptions = {}): WarSp
       arrowIndex += 1;
       // 屏幕像素宽度 → 度（经度方向 1° 的像素数在 Web 墨卡托下与纬度无关）
       const widthPx = priority === 1 ? primaryWidthPx : secondaryWidthPx;
-      const tailWidth = pxPerDegree ? widthPx / pxPerDegree : priority === 1 ? 0.05 : 0.035;
-      const headWidth = tailWidth * 1.5;
-      const barbLength = tailWidth * 3;
+      const tailWidth = pxPerDegree ? widthPx / pxPerDegree : priority === 1 ? 0.16 : 0.11;
+      // 箭头比箭杆宽 1.6 倍、长约 2.4 倍：沙盘上那种「宽刃大红箭头」的比例。
+      const headWidth = tailWidth * 0.8;
+      const barbLength = tailWidth * 2.4;
       arrows.push({
         name: op.name,
         side: op.side,
@@ -836,53 +841,286 @@ function segLength(a: LngLat, b: LngLat): number {
   return Math.hypot(dx, dy);
 }
 
+/** 闭合环有向面积（[lng, lat] 视为平面坐标）：>0 逆时针。 */
+function signedArea(ring: readonly (readonly [number, number])[]): number {
+  let sum = 0;
+  for (let i = 0; i < ring.length - 1; i += 1) {
+    sum += ring[i][0] * ring[i + 1][1] - ring[i + 1][0] * ring[i][1];
+  }
+  return sum / 2;
+}
+
 /**
- * 闭合环曲线化：先按种子对顶点做小幅有序扰动（幅度不超过邻段长度的 1/3，
- * 防止交叉），再以 Catmull-Rom 样条密集采样，输出平滑闭合环。
- * 输入输出都是 [lng, lat]；输出首尾重合、点数 ≈ 顶点数 × samples。
+ * 每个顶点到「对向边」的最近距离（近似局部半宽）。
+ *
+ * 只统计法线大致相反（面对面）的边：同一条长边继续延伸的那些共线边距离恒为 0，
+ * 若一并计入，会让本该起伏的长直段被判成「窄条」而压到零振幅。
+ * 每 stride 条边采样一次，把 O(n²) 压到 O(n²/stride)。
+ */
+function ringClearance(ring: Array<[number, number]>, stride = 4): number[] {
+  const n = ring.length;
+  const cosLat = Math.max(0.2, Math.cos((ring[0][1] * Math.PI) / 180));
+  const outward = signedArea(ring) >= 0 ? 1 : -1;
+  const edges: Array<[number, number, number, number, number, number, number]> = [];
+  for (let i = 0; i < n; i += stride) {
+    const a = ring[i];
+    const b = ring[(i + 1) % n];
+    const dx = (b[0] - a[0]) * cosLat;
+    const dy = b[1] - a[1];
+    const len = Math.hypot(dx, dy) || 1;
+    // 边法线（与顶点法线同向定义：切线的左手垂线 × 朝向符号）。
+    edges.push([
+      a[0] * cosLat,
+      a[1],
+      b[0] * cosLat,
+      b[1],
+      i,
+      (-dy / len) * outward,
+      (dx / len) * outward,
+    ]);
+  }
+  const skip = Math.max(stride * 2, 8);
+  const clearance: number[] = [];
+  for (let i = 0; i < n; i += 1) {
+    const prev = ring[(i - 1 + n) % n];
+    const next = ring[(i + 1) % n];
+    const tx = (next[0] - prev[0]) * cosLat;
+    const ty = next[1] - prev[1];
+    const tlen = Math.hypot(tx, ty) || 1;
+    const nx = (-ty / tlen) * outward;
+    const ny = (tx / tlen) * outward;
+    const px = ring[i][0] * cosLat;
+    const py = ring[i][1];
+    let best = Number.POSITIVE_INFINITY;
+    for (const [ax, ay, bx, by, start, enx, eny] of edges) {
+      // 跳过自身的相邻边（距离恒为 0），只看「对侧」的边。
+      const gap = Math.min(Math.abs(start - i), n - Math.abs(start - i));
+      if (gap < skip) continue;
+      // 同向（共线延续 / 同侧）的边不构成夹击，跳过。
+      if (nx * enx + ny * eny > -0.2) continue;
+      const vx = bx - ax;
+      const vy = by - ay;
+      const lenSq = vx * vx + vy * vy || 1e-12;
+      const t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / lenSq));
+      const d = Math.hypot(px - (ax + t * vx), py - (ay + t * vy));
+      if (d < best) best = d;
+    }
+    clearance.push(Number.isFinite(best) ? best : 1e6);
+  }
+  return clearance;
+}
+
+/**
+ * 沿边界法线叠加多倍频正弦起伏：低频率出大湾（海岸 / 山系走向），
+ * 高频率出细碎波折（岸线、沟谷）。相位由种子决定，同一 key 稳定。
+ *
+ * 用「沿弧长的正弦」而不是逐点随机数，是为了让位移在相邻顶点之间连续——
+ * 随机逐点抖动只会把直线变成锯齿，正弦位移才会把直线变成曲线。
+ */
+function undulateRing(
+  ring: Array<[number, number]>,
+  seed: string,
+  amplitude: number,
+  clearance = ringClearance(ring),
+): Array<[number, number]> {
+  const n = ring.length;
+  if (n < 6 || amplitude <= 0) return ring;
+  const outward = signedArea(ring) >= 0 ? 1 : -1;
+  // 弧长参数 t ∈ [0,1)，用于让正弦在闭合环上首尾相接（频率取整数倍）。
+  const arc: number[] = [0];
+  for (let i = 1; i < n; i += 1) {
+    arc.push(arc[i - 1] + segLength(ring[i - 1], ring[i]));
+  }
+  const total = arc[n - 1] || 1;
+  const rng = mulberry32(hashSeed(seed));
+  // 三个倍频：f 取整数，保证 t=1 与 t=0 相位衔接；振幅按 0.62/0.28/0.10 分配。
+  const waves = [
+    { freq: 2 + Math.floor(rng() * 3), phase: rng() * Math.PI * 2, weight: 0.62 },
+    { freq: 7 + Math.floor(rng() * 5), phase: rng() * Math.PI * 2, weight: 0.28 },
+    { freq: 17 + Math.floor(rng() * 9), phase: rng() * Math.PI * 2, weight: 0.1 },
+  ];
+  const out: Array<[number, number]> = [];
+  for (let i = 0; i < n; i += 1) {
+    const prev = ring[(i - 1 + n) % n];
+    const next = ring[(i + 1) % n];
+    // 法线 = 切线的左手垂线；用累计弧长定位正弦相位。
+    const dx = (next[0] - prev[0]) * Math.cos((ring[i][1] * Math.PI) / 180);
+    const dy = next[1] - prev[1];
+    const len = Math.hypot(dx, dy) || 1;
+    // 尖角处压幅：转角越大，法线位移越容易把两侧边推穿（窄颈 / 尖岬）。
+    const ax = (ring[i][0] - prev[0]) * Math.cos((ring[i][1] * Math.PI) / 180);
+    const ay = ring[i][1] - prev[1];
+    const bx = (next[0] - ring[i][0]) * Math.cos((ring[i][1] * Math.PI) / 180);
+    const by = next[1] - ring[i][1];
+    const turn = Math.abs(Math.atan2(ax * by - ay * bx, ax * bx + ay * by)) / Math.PI;
+    const damping = 1 - 0.72 * turn ** 1.4;
+    // 窄条处压幅：位移一旦超过局部半宽就会穿到对侧边去。
+    const room = Math.max(0, Math.min(1, (clearance[i] * 0.7) / Math.max(1e-6, amplitude)));
+    const t = arc[i] / total;
+    let wave = 0;
+    for (const w of waves) {
+      wave += w.weight * Math.sin(2 * Math.PI * w.freq * t + w.phase);
+    }
+    // 位移以法线方向为单位，并换算回经纬度（经度按 cos(lat) 放大）。
+    const offset = amplitude * wave * damping * room * outward;
+    const cosLat = Math.max(0.2, Math.cos((ring[i][1] * Math.PI) / 180));
+    out.push([ring[i][0] + (offset * -dy) / len / cosLat, ring[i][1] + (offset * dx) / len]);
+  }
+  return out;
+}
+
+/**
+ * Taubin λ/μ 平滑（闭合环）：λ=0.5 收缩、μ=-0.53 回弹，净体积基本不变。
+ * 只磨折角，长直段本身保持笔直——弯曲交给法向正弦起伏。
+ */
+function taubinLoop(
+  ring: Array<[number, number]>,
+  iterations: number,
+  lambda = 0.5,
+  mu = -0.53,
+): Array<[number, number]> {
+  const n = ring.length;
+  if (n < 8) return ring;
+  let current = ring;
+  const step = (source: Array<[number, number]>, factor: number) =>
+    source.map(([lng, lat], i) => {
+      const prev = source[(i - 1 + n) % n];
+      const next = source[(i + 1) % n];
+      return [
+        lng + ((prev[0] + next[0]) / 2 - lng) * factor,
+        lat + ((prev[1] + next[1]) / 2 - lat) * factor,
+      ] as [number, number];
+    });
+  for (let k = 0; k < iterations; k += 1) {
+    current = step(current, lambda);
+    current = step(current, mu);
+  }
+  return current;
+}
+
+/**
+ * 闭合环曲线化：等距细分 → Chaikin 切角 → 法向正弦起伏。
+ *
+ * 前两步把数据里的稀疏折线（多是 2°–5° 一段的直线段）磨成圆滑曲线，
+ * 第三步沿法线叠加连续的正弦位移，让长边自然弯出海岸 / 山脉的弧度，
+ * 而不是「直线 + 折角」。位移幅度受环的最小外接尺度约束，保持简单闭合。
+ * 输入输出都是 [lng, lat]；输出首尾重合。
  */
 export function smoothRing(
   ring: readonly LngLat[],
   options: SmoothOptions,
 ): Array<[number, number]> {
   const samples = options.samplesPerSegment ?? 7;
-  const wobbleAmp = options.wobble ?? 0.07;
-  const rng = mulberry32(hashSeed(options.seed));
-  // 等距细分长直段（默认 ~1.5° 一步）：海岸 / 边界的长直段被拆出足够多的
-  // 可弯折顶点，配合 wobble 扰动 + Chaikin 切角，避免整段以直线 / 折线呈现
-  // （"按真实位置画曲线"的前提；细分本身不动形状，只在原线段中点插值）。
-  const maxSegment = options.maxSegment ?? 1.5;
+  const wobbleAmp = options.wobble ?? 0.18;
+  // 细分步长收到 0.8°：数据里的长直段（如辽的北界）先被拆成足够多的顶点，
+  // 后续切角与法向起伏才有可弯折的位置。
+  const maxSegment = options.maxSegment ?? 0.8;
   const base = maxSegment > 0 ? subdivideLoop(ring, maxSegment) : (ring as Array<[number, number]>);
   // 去掉闭合点，得到 n 个唯一顶点
   const vertices = base.slice(0, -1).map((ll) => [ll[0], ll[1]] as [number, number]);
   const n = vertices.length;
   if (n < 3) return ring.map((ll) => [ll[0], ll[1]] as [number, number]);
-  // 有序扰动：幅度与邻段长度成比例，避免短段被推到交叉
-  const perturbed = vertices.map(([lng, lat], i) => {
-    const prev = vertices[(i - 1 + n) % n];
-    const next = vertices[(i + 1) % n];
-    const local = Math.min(segLength(prev, [lng, lat]), segLength([lng, lat], next));
-    const amp = Math.min(wobbleAmp, local / 3);
-    return [lng + (rng() * 2 - 1) * amp, lat + (rng() * 2 - 1) * amp] as [number, number];
-  });
-  // 切角次数：合并轮廓用 4 次（更圆），其余按默认
-  let smoothed: Array<[number, number]> = perturbed;
+  // 振幅随环的尺度缩放：同样 0.22°，在 30° 宽的辽身上只是 0.7%（看不出弯），
+  // 在 6° 宽的周王畿却是 3.7%（已经足够）。以 10° 为基准，按 0.6–3.0 倍取用，
+  // 大疆域的长边才会弯出与比例相称的弧度。
+  const span = Math.max(
+    Math.max(...vertices.map((p) => p[0])) - Math.min(...vertices.map((p) => p[0])),
+    Math.max(...vertices.map((p) => p[1])) - Math.min(...vertices.map((p) => p[1])),
+  );
+  const amplitude = wobbleAmp * Math.max(0.6, Math.min(3, span / 10));
+  // 先切角：把数据自带的硬折角磨圆（切角只收不放，不会自交）。
+  let smoothed: Array<[number, number]> = vertices;
   const iterations = options.chaikinIterations ?? (samples >= 7 ? 3 : 2);
   for (let i = 0; i < iterations; i += 1) {
     smoothed = chaikinClosedOnce(smoothed);
   }
-  // 切角会把边界磨得过圆。再叠一层高频小扰动，给海岸/山脉留下细波折；
-  // 幅度受相邻段长 1/4 限制，仍保证简单闭合环。
-  const detail = smoothed.map(([lng, lat], i) => {
-    if (i === 0) return [lng, lat] as [number, number];
-    const prev = smoothed[i - 1];
-    const next = smoothed[(i + 1) % smoothed.length];
-    const local = Math.min(segLength(prev, [lng, lat]), segLength([lng, lat], next));
-    const amp = Math.min(wobbleAmp * 0.6, local / 4);
-    return [lng + (rng() * 2 - 1) * amp, lat + (rng() * 2 - 1) * amp] as [number, number];
-  });
+  // 再取半程：等距重采样，让法向起伏的采样密度均匀（否则长段位移会被拉平）。
+  // 下限取原顶点数的 6 倍，保证小邦（十来个顶点）也有足够采样点弯出弧度。
+  smoothed = resampleLoop(smoothed, Math.max(0.12, maxSegment / 4), vertices.length * 6);
+  const clearance = ringClearance(smoothed);
+  // Taubin 平滑：交替「收缩 / 反收缩」两次拉普拉斯，抹掉长直段两端的硬折角
+  // 而几乎不改面积（单纯拉普拉斯会把小邦越磨越小）。迭代数随环的跨度增加，
+  // 让 20° 宽的疆域把 90° 硬角磨成 1° 量级的圆弧，小邦则只做轻修。
+  const relaxIterations = Math.round(Math.max(8, Math.min(36, span * 1.5)));
+  const build = (amp: number) =>
+    taubinLoop(undulateRing(smoothed, options.seed, amp, clearance), relaxIterations);
+  let detail = build(amplitude);
+  // 安全网：窄条 / 尖岬 / 细颈上位移仍可能把边界推穿。带包围盒预筛的自交
+  // 检查很便宜（绝大多数边对在包围盒阶段就排除），发现交叉就逐步压幅重试。
+  if (ringSelfIntersects(detail)) {
+    for (const factor of [0.62, 0.34, 0.16]) {
+      const candidate = build(amplitude * factor);
+      if (!ringSelfIntersects(candidate)) {
+        detail = candidate;
+        break;
+      }
+    }
+  }
   detail.push([detail[0][0], detail[0][1]]);
   return detail;
+}
+
+/** 闭合环自交检测：逐对非相邻边求交，带包围盒快速排除。 */
+function ringSelfIntersects(ring: readonly (readonly [number, number])[]): boolean {
+  const n = ring.length;
+  const bbox = (i: number) => {
+    const a = ring[i];
+    const b = ring[(i + 1) % n];
+    return [Math.min(a[0], b[0]), Math.max(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[1], b[1])];
+  };
+  const boxes: Array<[number, number, number, number]> = [];
+  for (let i = 0; i < n; i += 1) boxes.push(bbox(i) as [number, number, number, number]);
+  const orient = (
+    a: readonly [number, number],
+    b: readonly [number, number],
+    c: readonly [number, number],
+  ) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+  for (let i = 0; i < n; i += 1) {
+    const bi = boxes[i];
+    for (let j = i + 2; j < n; j += 1) {
+      if (i === 0 && j === n - 1) continue;
+      const bj = boxes[j];
+      if (bi[1] < bj[0] || bj[1] < bi[0] || bi[3] < bj[2] || bj[3] < bi[2]) continue;
+      const a = ring[i];
+      const b = ring[(i + 1) % n];
+      const c = ring[j];
+      const d = ring[(j + 1) % n];
+      const o1 = orient(a, b, c);
+      const o2 = orient(a, b, d);
+      const o3 = orient(c, d, a);
+      const o4 = orient(c, d, b);
+      if (o1 !== o2 && o3 !== o4) return true;
+    }
+  }
+  return false;
+}
+
+/** 等弧长重采样闭合环（不闭合输入，输出不带重复端点）。 */
+function resampleLoop(
+  ring: Array<[number, number]>,
+  step: number,
+  minCount = 24,
+): Array<[number, number]> {
+  const n = ring.length;
+  if (n < 3) return ring;
+  const arc: number[] = [0];
+  for (let i = 1; i <= n; i += 1) {
+    arc.push(arc[i - 1] + segLength(ring[i - 1], ring[i % n]));
+  }
+  const total = arc[n];
+  const count = Math.max(minCount, Math.min(900, Math.round(total / step)));
+  const out: Array<[number, number]> = [];
+  let seg = 1;
+  for (let s = 0; s < count; s += 1) {
+    const d = (total * s) / count;
+    while (seg < n && arc[seg] < d) seg += 1;
+    const a = ring[seg - 1];
+    const b = ring[seg % n];
+    const span = Math.max(1e-9, arc[seg] - arc[seg - 1]);
+    const t = (d - arc[seg - 1]) / span;
+    out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+  }
+  return out;
 }
 
 /**
@@ -902,15 +1140,15 @@ export function smoothBoundaryLoops(
     const first = loop[0];
     const last = loop[loop.length - 1];
     if (first[0] !== last[0] || first[1] !== last[1]) return;
-    // 等距细分：把过长直段拆开（1.0° 一步），给 Chaikin 足够顶点磨圆。
-    const subdivided = subdivideLoop(loop, 1.0);
-    // 6 轮 Chaikin：阶梯形外轮廓收敛为光滑椭圆，彻底消除矩形直角感。
-    // wobble 0.1° 在紧凑环（local≈1°）上只有 10% 段长，安全不自交。
+    // 等距细分：把过长直段拆开（0.8° 一步），给切角与法向起伏留出可弯折的顶点。
+    const subdivided = subdivideLoop(loop, 0.8);
+    // 3 轮 Chaikin 磨角 + 0.24° 法向起伏：矩形裁剪留下的直角与长直段
+    // 一并化成自然弧线（幅度与普通疆域同量级，视觉上才像「同一支笔画的」）。
     const smoothed = smoothRing(subdivided, {
       seed: `${seed}/${index}`,
-      wobble: 0.1,
+      wobble: 0.24,
       samplesPerSegment: 4,
-      chaikinIterations: 6,
+      chaikinIterations: 3,
     });
     if (smoothed.length >= 4) result.push(smoothed);
   });
@@ -991,8 +1229,8 @@ export function buildArrowPolygon(
   options: ArrowOptions = {},
 ): Array<[number, number]> {
   const tailWidth = options.tailWidth ?? 0.26;
-  const headWidth = options.headWidth ?? 0.11;
-  const barbLength = options.barbLength ?? 0.32;
+  const headWidth = options.headWidth ?? 0.42;
+  const barbLength = options.barbLength ?? 0.52;
   const spacing = 0.22;
   if (path.length < 2) return [];
   const latMid = path.reduce((sum, ll) => sum + ll[1], 0) / path.length;
@@ -1028,20 +1266,24 @@ export function buildArrowPolygon(
   // 左右轮廓（前进方向左侧为 +normal）
   const left: Array<{ x: number; y: number }> = [];
   const right: Array<{ x: number; y: number }> = [];
-  // 细直箭杆 + 末端三角箭头，形态接近「→」，不再使用夸张倒钩。
-  const w = tailWidth / 2;
-  for (const p of samples) {
-    const nx = -p.dy;
-    const ny = p.dx;
-    left.push({ x: p.x + nx * w, y: p.y + ny * w });
-    right.push({ x: p.x - nx * w, y: p.y - ny * w });
-  }
+  // 沙盘式缎带：箭杆从尾部向箭头处收窄，末端展开成比箭杆宽一倍的箭头，
+  // 读起来是「一条压出来的红带子」，而不是细线加小三角。
   const tip = samples[samples.length - 1];
   const headLength = Math.min(barbLength, total * 0.5);
   const headStart = Math.max(
     0,
     Math.ceil((samples.length - 1) * (1 - headLength / Math.max(1e-9, total))),
   );
+  const neckWidth = tailWidth * 0.58;
+  for (let s = 0; s < samples.length; s += 1) {
+    const p = samples[s];
+    const t = headStart > 0 ? Math.min(1, s / headStart) : 1;
+    const width = (tailWidth + (neckWidth - tailWidth) * t) / 2;
+    const nx = -p.dy;
+    const ny = p.dx;
+    left.push({ x: p.x + nx * width, y: p.y + ny * width });
+    right.push({ x: p.x - nx * width, y: p.y - ny * width });
+  }
   const shaftLeft = left.slice(0, headStart + 1);
   const shaftRight = right.slice(0, headStart + 1);
   const barbBackX = tip.x - tip.dx * headLength;
@@ -1207,12 +1449,22 @@ export function getPeriodBounds(
   const halfDeg = 4;
   const world = { s: 90, w: 180, n: -90, e: -180 };
   // 给了月份就按当前控制图取景（疆域缩并后镜头随之内收），否则用全期疆域。
-  const rings =
+  // 「海域示意」环（南海诸岛示意）会把包围盒一直拉到北纬 12°，让整幅疆域
+  // 缩成中间一条，必须排除在取景之外——它只是装饰，不是实际控制范围。
+  const stateRings =
     month == null
-      ? period.polities.map((polity) => polity.territory)
+      ? []
       : resolvePeriodAt(period, month).activePolities.flatMap((entry) =>
-          entry.rings.map((ring) => ring.ring),
+          entry.rings.filter((ring) => ring.kind !== "sea").map((ring) => ring.ring),
         );
+  const rings =
+    stateRings.length > 0
+      ? stateRings
+      : month == null
+        ? period.polities.map((polity) => polity.territory)
+        : resolvePeriodAt(period, month).activePolities.flatMap((entry) =>
+            entry.rings.map((ring) => ring.ring),
+          );
   const usable = rings.length > 0 ? rings : period.polities.map((polity) => polity.territory);
   for (const ring of usable) {
     const b = ringBounds(ring);

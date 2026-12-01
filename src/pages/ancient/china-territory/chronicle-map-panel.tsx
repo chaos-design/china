@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { cn } from "../../../lib/utils";
 import { controlSignature, type ResolvedPeriod } from "./chronicle-control";
-import { monarchGroups } from "./chronicle-stages";
+import { monarchGroups, monarchKindLabel } from "./chronicle-stages";
 import { formatYearMonth, fromMonthIndex, warStartMonth } from "./chronicle-time";
 import {
   type BattleInsetScene,
@@ -256,8 +256,10 @@ export function ChronicleMapPanel({
                       {group.polityName}
                       {index === 0 ? <em className="tch-primary-tag">主朝</em> : null}
                     </b>
-                    <span>
-                      {monarch.name} · {monarch.title}
+                    <span
+                      title={`${monarch.title}${monarch.reignTitle ? ` · ${monarch.reignTitle}` : ""}`}
+                    >
+                      {monarch.name} · {monarchKindLabel(monarch, group.polityName)}
                     </span>
                   </li>
                 )),

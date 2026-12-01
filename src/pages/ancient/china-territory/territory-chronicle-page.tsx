@@ -6,7 +6,7 @@ import { activeUprisings, inventionsAtOrBefore } from "./chronicle-context";
 import { resolvePeriodAt } from "./chronicle-control";
 import { ChronicleMapPanel, type LayerVisibility } from "./chronicle-map-panel";
 import { ChronicleMenu } from "./chronicle-menu";
-import { monarchsAt } from "./chronicle-stages";
+import { monarchKindLabel, monarchsAt } from "./chronicle-stages";
 import {
   annalsAtOrBefore,
   buildChronicleEvents,
@@ -112,12 +112,18 @@ export function TerritoryChroniclePage() {
   const annals = useMemo(() => annalsAtOrBefore(period, month), [period, month]);
   // 分裂期可能同时有多位君主 / 大汗，标题与读数按「名 · 号」全部列出。
   const monarchs = useMemo(() => monarchsAt(period.context, month), [period, month]);
+  // 称谓统一按「汉族 = 皇帝 / 少数民族 = 大汗」：时间轴与面板共用同一套口径。
   const monarchLabel = useMemo(
     () =>
       monarchs.length > 0
-        ? monarchs.map((entry) => `${entry.name} · ${entry.title}`).join("；")
+        ? monarchs
+            .map((entry) => {
+              const polity = period.polities.find((item) => item.id === entry.polityId);
+              return `${entry.name} · ${monarchKindLabel(entry, polity?.name)}`;
+            })
+            .join("；")
         : undefined,
-    [monarchs],
+    [monarchs, period],
   );
   const uprisings = useMemo(() => activeUprisings(period.context, month), [period, month]);
   const inventions = useMemo(() => inventionsAtOrBefore(period.context, month), [period, month]);

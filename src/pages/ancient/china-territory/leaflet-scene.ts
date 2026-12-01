@@ -27,7 +27,17 @@ import {
 import type { ChroniclePeriod, WarEvent } from "./types";
 
 /** 箭头双色：进攻方用淡墨色、防守方用水青色，红蓝仍用于战场与徽标。 */
-const SIDE_COLORS: Record<1 | 2, string> = { 1: "#dedbd0", 2: "#5fc6d8" };
+const SIDE_COLORS: Record<1 | 2, string> = { 1: "#e2563c", 2: "#3f8ecf" };
+
+/** 压暗一个 hex 颜色（0–1）：给缎带箭头描一圈深色边，像沙盘上的立体箭片。 */
+function darkenHex(hex: string, amount: number): string {
+  const value = hex.replace("#", "");
+  const mix = (index: number) =>
+    Math.max(0, Math.round(parseInt(value.slice(index, index + 2), 16) * (1 - amount)))
+      .toString(16)
+      .padStart(2, "0");
+  return `#${mix(0)}${mix(2)}${mix(4)}`;
+}
 /** 羁縻 / 附属藩国的专属色（与实控疆域、进攻防守箭头均不同）。 */
 const VASSEL_COLOR = "#b58cff";
 
@@ -99,17 +109,30 @@ export interface TerritoryScene {
 }
 
 const MAP_VIEW = { center: [35.5, 105] as [number, number], zoom: 4.4 };
-/** 小地图取景上限：比主图更「退后」，让战场连同周边态势在小窗里尽量都看得到。 */
-const INSET_FIT_MAX_ZOOM = 7;
+/**
+ * 小地图取景上限：在「看得到大部分疆域 / 战场」的前提下尽量放大内容。
+ * 取 9（而非 7）让小窗内的疆域 / 战场更大，同时 flyToBounds 仍会把整体
+ * 边界收进视口，不至于放大到只剩一小块。
+ */
+const INSET_FIT_MAX_ZOOM = 9;
 const ESRI_ATTRIBUTION = "© Esri, Maxar, Earthstar Geographics";
 const AMAP_ATTRIBUTION = "© AutoNavi (高德地图)";
-/** 地图是页面的核心内容：取景只留极窄边距，让朝代疆域尽量填满视口。 */
-// 左侧编年目录 / 君主控制条约占 210px：取景时留出同等空白，西侧疆域
-// （如唐之安西、清之新疆）不会被浮层盖住。
-const FIT_PADDING_TOP_LEFT: [number, number] = [210, 16];
-/** 右侧浮层占 320px：取景只偏移疆域中心，地图瓦片仍铺满整幅（无黑块）。 */
-const FIT_PADDING_BOTTOM_RIGHT: [number, number] = [340, 40];
-const FIT_MAX_ZOOM = 6.5;
+/**
+ * 主图取景：边距按容器边长取 3%（最少 10px、最多 28px），而不是固定 150px。
+ * ——地图面板本身已随视口收缩（右栏宽度另行自适应），固定边距会在窄屏上
+ * 吃掉三成画布，把疆域挤小；按比例留白才能「看到大部分疆域的前提下尽量放大」。
+ */
+function periodFitOptions(map: L.Map): L.FitBoundsOptions {
+  const size = map.getSize();
+  const padX = Math.max(10, Math.min(28, Math.round(size.x * 0.03)));
+  const padY = Math.max(10, Math.min(28, Math.round(size.y * 0.03)));
+  return {
+    paddingTopLeft: [padX, padY],
+    paddingBottomRight: [padX, padY],
+    maxZoom: 7.2,
+    animate: false,
+  };
+}
 
 /** 王朝最后 15% 的时间里把疆域色渐混向灰，表达旧朝褪色、让位给交错期。 */
 function fadeTowardLate(hex: string, t: number): string {
@@ -271,10 +294,20 @@ function drawDefenseLine(
   const wall = isWallKind(defense.kind);
   const interactive = style.interactive ?? true;
   if (wall) {
+    // 长城墙体三层：投在地面的暗影 → 夯土墙身 → 垛口牙线。
+    // 厚度按比例叠，读起来是「一段有厚度、有垛口的墙」，而不是一条虚线。
     L.polyline(line, {
-      color: "#8a7048",
-      weight: style.weight * 2.4,
-      opacity: style.opacity * 0.5,
+      color: "#2b2114",
+      weight: style.weight * 4,
+      opacity: style.opacity * 0.34,
+      lineCap: "round",
+      lineJoin: "round",
+      interactive: false,
+    }).addTo(group);
+    L.polyline(line, {
+      color: "#9a7a45",
+      weight: style.weight * 3.1,
+      opacity: Math.min(1, style.opacity * 1.05),
       lineCap: "round",
       lineJoin: "round",
       interactive: false,
@@ -284,11 +317,12 @@ function drawDefenseLine(
     line,
     wall
       ? {
-          color: "#f0e2b8",
-          weight: Math.max(1.3, style.weight * 0.8),
+          // 垛口：短促的亮色虚线压在墙身上，间距比墙宽略大，像一排城垛。
+          color: "#f7ecd2",
+          weight: Math.max(2.2, style.weight * 1.15),
           opacity: style.opacity,
-          dashArray: "7 4",
-          lineCap: "round",
+          dashArray: "3 4",
+          lineCap: "butt",
           interactive,
         }
       : {
@@ -299,6 +333,38 @@ function drawDefenseLine(
           interactive,
         },
   );
+  // 烽堠 / 关城：主图上的长城沿线每 ~3.5° 点缀一座方形墩台，远看即知是边墙。
+  if (wall && interactive) {
+    let total = 0;
+    const cumulative: number[] = [0];
+    for (let i = 1; i < line.length; i += 1) {
+      const [aLat, aLng] = line[i - 1];
+      const [bLat, bLng] = line[i];
+      total += Math.hypot(
+        (bLng - aLng) * Math.cos((((aLat + bLat) / 2) * Math.PI) / 180),
+        bLat - aLat,
+      );
+      cumulative.push(total);
+    }
+    const towers = Math.min(16, Math.floor(total / 2.6));
+    for (let t = 1; t <= towers; t += 1) {
+      const target = (total * t) / (towers + 1);
+      let seg = 1;
+      while (seg < cumulative.length - 1 && cumulative[seg] < target) seg += 1;
+      const span = Math.max(1e-6, cumulative[seg] - cumulative[seg - 1]);
+      const ratio = (target - cumulative[seg - 1]) / span;
+      const lat = line[seg - 1][0] + (line[seg][0] - line[seg - 1][0]) * ratio;
+      const lng = line[seg - 1][1] + (line[seg][1] - line[seg - 1][1]) * ratio;
+      L.marker([lat, lng], {
+        icon: L.divIcon({
+          className: "tch-label-anchor",
+          html: '<span class="tch-wall-tower"></span>',
+          iconSize: [6, 6],
+        }),
+        interactive: false,
+      }).addTo(group);
+    }
+  }
   if (interactive) {
     core.bindTooltip(
       tooltipHtml(`${defense.name} · ${defense.kind}`, clampText(defense.note, 42)),
@@ -386,7 +452,7 @@ function startFrontAnimation(
   path: Array<[number, number]>,
   color: string,
 ): { stop: () => void } {
-  if (path.length < 2) return { stop: () => undefined };
+  if (path.length < 2 || !isFiniteLatLng(path[0])) return { stop: () => undefined };
   const marker = L.marker(path[0], {
     icon: L.divIcon({
       className: "tch-label-anchor",
@@ -398,7 +464,8 @@ function startFrontAnimation(
   let progress = 0;
   const timer = window.setInterval(() => {
     progress = (progress + 0.02) % 1;
-    marker.setLatLng(pointAlongPath(path, progress));
+    const next = pointAlongPath(path, progress);
+    if (isFiniteLatLng(next)) marker.setLatLng(next);
   }, 120);
   return {
     stop() {
@@ -410,7 +477,39 @@ function startFrontAnimation(
 
 /** 当前缩放级别下 1° 经度对应的屏幕像素。 */
 function pxPerDegree(map: L.Map): number {
-  return (256 * 2 ** map.getZoom()) / 360;
+  // zoom 为 NaN/undefined 时返回 0（调用侧用真值判断回落到固定宽度），
+  // 避免把 NaN 宽度喂给箭头多边形产生 (NaN, NaN)。
+  const zoom = map.getZoom();
+  return Number.isFinite(zoom) ? (256 * 2 ** zoom) / 360 : 0;
+}
+
+/** 单个 [lat, lng] 是否两端都是有限数（Leaflet 拿到 NaN 会抛 Invalid LatLng）。 */
+function isFiniteLatLng(ll: readonly [number, number] | null | undefined): boolean {
+  return !!ll && Number.isFinite(ll[0]) && Number.isFinite(ll[1]);
+}
+
+/** flyToBounds / fitBounds 的 [[s,w],[n,e]] 是否四个数都有限。 */
+function isFiniteBounds(bounds: L.LatLngBoundsExpression | null | undefined): boolean {
+  if (!Array.isArray(bounds) || bounds.length !== 2) return false;
+  const a = bounds[0] as [number, number];
+  const b = bounds[1] as [number, number];
+  return (
+    Number.isFinite(a[0]) && Number.isFinite(a[1]) && Number.isFinite(b[0]) && Number.isFinite(b[1])
+  );
+}
+
+/** flyToBounds 的安全包装：bounds 里出现 NaN 时直接跳过，避免抛 Invalid LatLng。 */
+function safeFlyToBounds(
+  map: L.Map,
+  bounds: L.LatLngBoundsExpression,
+  options: L.FitBoundsOptions,
+) {
+  if (isFiniteBounds(bounds)) map.flyToBounds(bounds, options);
+}
+
+/** fitBounds 的安全包装（同上）。 */
+function safeFitBounds(map: L.Map, bounds: L.LatLngBoundsExpression, options: L.FitBoundsOptions) {
+  if (isFiniteBounds(bounds)) map.fitBounds(bounds, options);
 }
 
 export function createTerritoryScene(
@@ -459,6 +558,11 @@ export function createTerritoryScene(
   const warPane = map.getPane("tchWarPane");
   if (warPane) warPane.style.zIndex = "450";
   const warGroup = L.layerGroup().addTo(map);
+  // 战场 / 箭头尖 / 前锋等「战争 icon」放在默认 markerPane(600) 之上，
+  // 保证永远压住都城、城池、区划等普通标记，不被盖住。
+  map.createPane("tchWarTopPane");
+  const warTopPane = map.getPane("tchWarTopPane");
+  if (warTopPane) warTopPane.style.zIndex = "650";
 
   const layerVisible: Record<TerritoryLayerKey, boolean> = {
     territory: true,
@@ -558,10 +662,12 @@ export function createTerritoryScene(
     for (const past of pastWars) {
       const spec = buildWarSpec(past, { pxPerDegree: pxPerDegree(map) });
       for (const battle of spec.battles) {
+        if (!isFiniteLatLng(battle.latlng)) continue;
         const marker = L.marker(battle.latlng, {
           icon: battleIcon(battle.side),
           opacity: 0.42,
           interactive: false,
+          pane: "tchWarTopPane",
         });
         marker.bindTooltip(tooltipHtml(`${battle.name}（${past.year}）`, undefined, "历史战场"), {
           className: "tch-tip",
@@ -582,8 +688,9 @@ export function createTerritoryScene(
     hasWarContent = true;
     const spec = buildWarSpec(activeWar, {
       pxPerDegree: pxPerDegree(map),
-      primaryWidthPx: 4,
-      secondaryWidthPx: 2.5,
+      // 沙盘式缎带箭头：主攻 ~12px 宽、次要 ~8px（随后续缩放重建保持屏幕宽度）。
+      primaryWidthPx: 12,
+      secondaryWidthPx: 8,
     });
     // 军事推进：细虚线只示方向沿完整路线流动，短箭头在中段指向、
     // 不落到具体城池；淡墨=进攻、水青=防守，尖端带呼吸动画便于辨认。
@@ -595,24 +702,16 @@ export function createTerritoryScene(
       const detailMeta = `${sideLabel} · ${primary ? "主攻" : "次要"}${
         arrow.kind === "retreat" ? "撤退" : "方向"
       }`;
-      const guide = L.polyline(arrow.path, {
-        pane: "tchWarPane",
-        color,
-        weight: primary ? 1.4 : 1,
-        opacity: primary ? 0.62 : 0.46,
-        dashArray: "5 7",
-        interactive: false,
-        className: `tch-arrow-guide is-side${arrow.side}`,
-      });
-      warGroup.addLayer(guide);
+      // 进攻箭头本体就是一条粗缎带，不再叠虚线引导线与小三角（两者叠在一起
+      // 会让箭头看起来像「细线 + 碎三角」，与沙盘上的整片箭头相差很远）。
       if (arrow.kind === "advance" && arrow.ring) {
         const polygon = L.polygon(arrow.ring, {
           pane: "tchWarPane",
-          color,
-          weight: primary ? 1.4 : 1,
-          opacity: primary ? 0.95 : 0.8,
+          color: darkenHex(color, 0.45),
+          weight: primary ? 1.4 : 1.1,
+          opacity: primary ? 0.95 : 0.85,
           fillColor: color,
-          fillOpacity: primary ? 0.9 : 0.75,
+          fillOpacity: primary ? 0.94 : 0.82,
           className: `tch-arrow is-side${arrow.side} ${primary ? "tch-arrow-primary" : "tch-arrow-secondary"}`,
         });
         polygon.bindTooltip(tooltipHtml(arrow.name, arrow.note, detailMeta), {
@@ -673,11 +772,15 @@ export function createTerritoryScene(
         if (variant === 0) break;
       }
       placedTips.push(arrow.tipAt);
-      const tip = L.marker(arrow.tipAt, {
-        icon: arrowTipIcon(arrow.side, arrow.tipAngleDeg, arrow.priority, variant),
-        interactive: false,
-      });
-      warGroup.addLayer(tip);
+      // 缎带箭头自带箭头尖；只有无面状的撤退 / 方向线才需要单独的小三角。
+      if (isFiniteLatLng(arrow.tipAt) && !(arrow.kind === "advance" && arrow.ring)) {
+        const tip = L.marker(arrow.tipAt, {
+          icon: arrowTipIcon(arrow.side, arrow.tipAngleDeg, arrow.priority, variant),
+          interactive: false,
+          pane: "tchWarTopPane",
+        });
+        warGroup.addLayer(tip);
+      }
     }
     for (const encircle of spec.encircles) {
       const ring = L.polygon(encircle.latlngs, {
@@ -708,7 +811,11 @@ export function createTerritoryScene(
       warGroup.addLayer(ring);
     }
     for (const battle of spec.battles) {
-      const marker = L.marker(battle.latlng, { icon: battleIcon(battle.side) });
+      if (!isFiniteLatLng(battle.latlng)) continue;
+      const marker = L.marker(battle.latlng, {
+        icon: battleIcon(battle.side),
+        pane: "tchWarTopPane",
+      });
       marker.bindTooltip(tooltipHtml(battle.name, undefined, "战场"), {
         className: "tch-tip",
         direction: "bottom",
@@ -854,6 +961,9 @@ export function createTerritoryScene(
         // 引线连回锚点，挪位后仍能认出对应地点。
         const from = map.latLngToContainerPoint(entry.latlng);
         const target = map.containerPointToLatLng([from.x + placement.dx, from.y + placement.dy]);
+        // 地图处于 0 尺寸 / 无 view 的瞬态时 containerPointToLatLng 会算出 NaN，
+        // 此时跳过引线（label 本体仍留在锚点），避免抛 Invalid LatLng object。
+        if (!Number.isFinite(target.lat) || !Number.isFinite(target.lng)) continue;
         L.polyline([entry.latlng, [target.lat, target.lng]], {
           color: entry.leaderColor,
           weight: 1.4,
@@ -902,7 +1012,7 @@ export function createTerritoryScene(
         const merged = multiRegion && ring.kind === "own";
         const strokeOpacity = faded ? 0.55 : late ? 0.95 - lateFade * 0.25 : 0.95;
         const fillOpacity =
-          (faded ? 0.1 : gain || island ? 0.34 : 0.26) * (late ? 1 - lateFade * 0.5 : 1);
+          (faded ? 0.1 : gain ? 0.2 : island ? 0.34 : 0.26) * (late ? 1 - lateFade * 0.5 : 1);
         const polygon = L.polygon(ring.ring, {
           color: ringColor,
           // 多块相邻区域不描内部边，统一由合并外环画轮廓。
@@ -910,7 +1020,9 @@ export function createTerritoryScene(
           opacity: strokeOpacity,
           fillColor: ringColor,
           fillOpacity,
-          dashArray: faded ? "3 5" : undefined,
+          // 战争增减区是「交战波及范围」，用虚线读成临时区域，不与实控疆域
+          // 的实线边界混淆（数据本身是矩形裁剪块，实线会显得像画错的分界线）。
+          dashArray: faded ? "3 5" : gain ? "8 6" : undefined,
           className: `tch-territory is-${ring.kind}`,
         });
         reveal(polygon, strokeOpacity, fillOpacity, ring.ring, gain ? 0.78 : 0.85);
@@ -1290,20 +1402,17 @@ export function createTerritoryScene(
 
   /** 切期取景：把新朝代的整个疆域框进视口（按月推进不会调用）。 */
   function framePeriod(period: ChroniclePeriod, month: number, animate: boolean): void {
-    const options = {
-      paddingTopLeft: FIT_PADDING_TOP_LEFT,
-      paddingBottomRight: FIT_PADDING_BOTTOM_RIGHT,
-      maxZoom: FIT_MAX_ZOOM,
-    };
+    const fitOptions = periodFitOptions(map);
     if (animate && !prefersReducedMotion()) {
       // 平滑飞向新朝代，配合疆域的渐隐渐显，避免切期时镜头硬跳。
-      map.flyToBounds(getPeriodBounds(period, month), {
-        ...options,
+      safeFlyToBounds(map, getPeriodBounds(period, month), {
+        ...fitOptions,
+        animate: true,
         duration: 1.1,
         easeLinearity: 0.22,
       });
     } else {
-      map.fitBounds(getPeriodBounds(period, month), { ...options, animate: false });
+      safeFitBounds(map, getPeriodBounds(period, month), { ...fitOptions, animate: false });
     }
   }
 
@@ -1312,6 +1421,29 @@ export function createTerritoryScene(
     // renderWarState 会重算箭头屏幕宽度并触发标签重排（含缩放后的像素框）。
     renderWarState(currentActiveWar, currentPastWars, currentMonth);
   });
+
+  // 视口变化（右栏随窗口收窄、进入移动端布局）后重新取景：画布尺寸变化超过
+  // 12% 才重取景，既能保持「疆域尽量填满画布」，又不会打断用户手动平移。
+  let lastSize = map.getSize();
+  const refitObserver =
+    typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(() => {
+          const next = map.getSize();
+          if (!next.x || !next.y) return;
+          const changed =
+            Math.abs(next.x - lastSize.x) / Math.max(1, lastSize.x) > 0.12 ||
+            Math.abs(next.y - lastSize.y) / Math.max(1, lastSize.y) > 0.12;
+          lastSize = next;
+          map.invalidateSize({ animate: false, pan: false });
+          if (changed && currentPeriod) {
+            safeFitBounds(map, getPeriodBounds(currentPeriod, currentMonth), {
+              ...periodFitOptions(map),
+              animate: false,
+            });
+          }
+        })
+      : null;
+  refitObserver?.observe(container);
 
   callbacks.onReady?.();
 
@@ -1338,28 +1470,33 @@ export function createTerritoryScene(
     },
     flyToWar(war) {
       const spec = buildWarSpec(war, { pxPerDegree: pxPerDegree(map) });
-      map.flyToBounds(spec.bounds, {
-        paddingTopLeft: FIT_PADDING_TOP_LEFT,
-        paddingBottomRight: [360, 120],
+      const fitOptions = periodFitOptions(map);
+      safeFlyToBounds(map, spec.bounds, {
+        ...fitOptions,
+        paddingBottomRight: [
+          (fitOptions.paddingBottomRight as [number, number])[0],
+          (fitOptions.paddingBottomRight as [number, number])[1] + 96,
+        ],
         maxZoom: 8,
+        animate: true,
         duration: 0.8,
       });
     },
     fitWarArea(war) {
       const spec = buildWarSpec(war, { pxPerDegree: pxPerDegree(map) });
-      map.flyToBounds(spec.bounds, {
-        paddingTopLeft: FIT_PADDING_TOP_LEFT,
-        paddingBottomRight: FIT_PADDING_BOTTOM_RIGHT,
-        maxZoom: 6.5,
+      safeFlyToBounds(map, spec.bounds, {
+        ...periodFitOptions(map),
+        maxZoom: 6.8,
+        animate: true,
         duration: 0.8,
       });
     },
     resetView() {
       if (currentPeriod) {
-        map.flyToBounds(getPeriodBounds(currentPeriod, currentMonth), {
-          paddingTopLeft: FIT_PADDING_TOP_LEFT,
-          paddingBottomRight: FIT_PADDING_BOTTOM_RIGHT,
-          maxZoom: FIT_MAX_ZOOM,
+        safeFlyToBounds(map, getPeriodBounds(currentPeriod, currentMonth), {
+          ...periodFitOptions(map),
+          maxZoom: 7.2,
+          animate: true,
           duration: 0.7,
         });
       }
@@ -1367,6 +1504,7 @@ export function createTerritoryScene(
     destroy() {
       frontAnim?.stop();
       stopTerritoryTransition();
+      refitObserver?.disconnect();
       map.off("zoomend");
       map.remove();
     },
@@ -1406,6 +1544,11 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
   const contextGroup = L.layerGroup().addTo(map);
   const group = L.layerGroup().addTo(map);
   const leaderGroup = L.layerGroup().addTo(map);
+  // 战场 / 箭头尖等「战争 icon」放在默认 markerPane 之上，保证小地图里也压在
+  // 疆域、防御等上下文层之上，不被盖住。
+  map.createPane("tchInsetWarTopPane");
+  const insetWarTopPane = map.getPane("tchInsetWarTopPane");
+  if (insetWarTopPane) insetWarTopPane.style.zIndex = "650";
   let currentWar: WarEvent | null = null;
   let currentPeriod: ChroniclePeriod | null = null;
   let currentMonth = 0;
@@ -1512,6 +1655,8 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
         anchor.x + entry.anchorDx + placement.dx,
         anchor.y + entry.anchorDy + placement.dy,
       ]);
+      // 0 尺寸 / 无 view 瞬态下 containerPointToLatLng 会算出 NaN，跳过引线防抛错。
+      if (!Number.isFinite(target.lat) || !Number.isFinite(target.lng)) continue;
       L.polyline([entry.latlng, [target.lat, target.lng]], {
         color: entry.leaderColor,
         weight: 1.3,
@@ -1659,6 +1804,10 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
       return;
     }
     const { latlng, name } = fallbackCapital;
+    if (!isFiniteLatLng(latlng)) {
+      finishInsetLabels();
+      return;
+    }
     L.circle(latlng, {
       radius: 70000,
       color: "#f3c46b",
@@ -1681,7 +1830,8 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
     );
     finishInsetLabels();
     map.invalidateSize({ animate: false, pan: false });
-    map.flyToBounds(
+    safeFlyToBounds(
+      map,
       [
         [latlng[0] - 1.2, latlng[1] - 1.5],
         [latlng[0] + 1.2, latlng[1] + 1.5],
@@ -1710,7 +1860,7 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
     const spec = buildWarSpec(war, {});
     for (const arrow of spec.arrows) {
       const color = SIDE_COLORS[arrow.side];
-      if (arrow.ring) {
+      if (arrow.ring && arrow.ring.every((p) => isFiniteLatLng(p))) {
         L.polygon(arrow.ring, {
           color,
           weight: 1.5,
@@ -1720,20 +1870,25 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
           className: `tch-arrow is-side${arrow.side}`,
         }).addTo(group);
       }
-      L.polyline(arrow.path, {
-        color,
-        weight: 1.4,
-        opacity: 0.7,
-        dashArray: "5 6",
-        className: `tch-arrow-guide is-side${arrow.side}`,
-        interactive: false,
-      }).addTo(group);
-      L.marker(arrow.tipAt, {
-        icon: arrowTipIcon(arrow.side, arrow.tipAngleDeg, arrow.priority),
-        interactive: false,
-      }).addTo(group);
+      if (arrow.path.every((p) => isFiniteLatLng(p))) {
+        L.polyline(arrow.path, {
+          color,
+          weight: 1.4,
+          opacity: 0.7,
+          dashArray: "5 6",
+          className: `tch-arrow-guide is-side${arrow.side}`,
+          interactive: false,
+        }).addTo(group);
+      }
+      if (isFiniteLatLng(arrow.tipAt)) {
+        L.marker(arrow.tipAt, {
+          icon: arrowTipIcon(arrow.side, arrow.tipAngleDeg, arrow.priority),
+          interactive: false,
+          pane: "tchInsetWarTopPane",
+        }).addTo(group);
+      }
       // 出发地小点：让小地图上能看到双方各自的进攻起点。
-      if (arrow.path.length) {
+      if (arrow.path.length && isFiniteLatLng(arrow.path[0])) {
         L.circleMarker(arrow.path[0], {
           radius: 3,
           color,
@@ -1745,6 +1900,7 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
       }
     }
     for (const encircle of spec.encircles) {
+      if (!encircle.latlngs.every((p) => isFiniteLatLng(p))) continue;
       L.polygon(encircle.latlngs, {
         color: SIDE_COLORS[1],
         weight: 1.4,
@@ -1754,8 +1910,19 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
       }).addTo(group);
     }
     for (const battle of spec.battles) {
+      if (!isFiniteLatLng(battle.latlng)) continue;
       // 攻陷战场：脉冲标记 + 文字，便于在小地图里看清「打下来的是哪座城」。
-      L.marker(battle.latlng, { icon: battleIcon(battle.side, true) }).addTo(group);
+      // 战场 icon 放最顶层 pane 并挂 tooltip，支持 hover 查看战况。
+      const battleMarker = L.marker(battle.latlng, {
+        icon: battleIcon(battle.side, true),
+        pane: "tchInsetWarTopPane",
+      }).addTo(group);
+      battleMarker.bindTooltip(tooltipHtml(battle.name, battle.note, "战场"), {
+        className: "tch-tip",
+        direction: "bottom",
+        offset: [0, 8],
+        opacity: 1,
+      });
       addInsetLabel(
         group,
         groupLabels,
@@ -1779,7 +1946,7 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
           ]
         : spec.bounds;
     map.invalidateSize({ animate: false, pan: false });
-    map.flyToBounds(bounds, {
+    safeFlyToBounds(map, bounds, {
       padding: [12, 12],
       maxZoom: INSET_FIT_MAX_ZOOM,
       duration: prefersReducedMotion() ? 0 : 1.1,
@@ -1788,7 +1955,7 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
     window.setTimeout(() => {
       if (currentWar?.id !== war.id) return;
       map.invalidateSize({ animate: false, pan: false });
-      map.flyToBounds(bounds, {
+      safeFlyToBounds(map, bounds, {
         padding: [12, 12],
         maxZoom: INSET_FIT_MAX_ZOOM,
         duration: prefersReducedMotion() ? 0 : 0.9,

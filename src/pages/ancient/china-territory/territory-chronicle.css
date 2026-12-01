@@ -144,10 +144,11 @@
   --tch-accent: #ff5c47;
   --tch-accent-2: #f39c12;
   --tch-blue: #58a6ff;
-  /* 小地图高度是唯一尺寸源：战役推进窗的 bottom 由此推导，避免两处硬编码脱节。
-     按窗口高度动态伸缩（190–260px，随 25vh 变化），小屏不挤、大屏不过大；
-     战役推进窗随之自动贴在小地图上方。 */
-  --tch-inset-h: clamp(190px, 25vh, 260px);
+  /* 小地图（战役放大）尺寸源：战役推进窗的 bottom / 宽度由此推导。
+     只留「外框 + 底图」，尺寸随窗口缩放（宽 200–300px / 18vw，
+     高 132–178px / 15vh），主图才是主体。 */
+  --tch-inset-h: clamp(132px, 15vh, 178px);
+  --tch-inset-w: clamp(200px, 18vw, 300px);
   --tch-inset-gap: 12px;
   display: flex;
   flex-direction: column;
@@ -263,7 +264,7 @@
 .tch-legend-arrow {
   width: 16px;
   height: 0;
-  border-top: 3px solid #dedbd0;
+  border-top: 4px solid #e2563c;
   display: inline-block;
   position: relative;
 }
@@ -323,13 +324,13 @@
   right: -1px;
   top: -4px;
   border: 4px solid transparent;
-  border-left: 7px solid #dedbd0;
+  border-left: 8px solid #e2563c;
 }
 .tch-legend-arrow.is-side2 {
-  border-top-color: #5fc6d8;
+  border-top-color: #3f8ecf;
 }
 .tch-legend-arrow.is-side2::after {
-  border-left-color: #5fc6d8;
+  border-left-color: #3f8ecf;
 }
 
 /* 文献来源总览页 */
@@ -581,6 +582,12 @@
   bottom: 10px;
   left: 10px;
   z-index: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  line-height: 1;
+  white-space: nowrap;
   padding: 5px 12px;
   font-size: 12px;
   color: var(--tch-text);
@@ -847,6 +854,17 @@
 .tch-control-strip > summary::-webkit-details-marker {
   display: none;
 }
+/* 收起态：整行在框内水平居中，右侧不再预留 ▾ 的空白，卡片像是「一枚读数章」。 */
+.tch-control-strip:not([open]) {
+  padding: 4px 10px;
+}
+.tch-control-strip:not([open]) > summary {
+  justify-content: center;
+}
+.tch-control-strip:not([open]) .tch-control-expand {
+  margin-left: 2px;
+  padding-left: 0;
+}
 .tch-control-current {
   margin: 0 0 6px;
   font-size: 10px;
@@ -978,7 +996,9 @@
 }
 /* ---------- 右栏详情 ---------- */
 .tch-detail {
-  width: 288px;
+  /* 右栏宽度随视口收缩（窄屏 232px / 大屏 300px），把省下的宽度让给地图，
+     而不是在窄屏上继续占 288px 把主图挤扁。 */
+  width: clamp(232px, 19vw, 300px);
   flex-shrink: 0;
   background: var(--tch-panel);
   border-left: 1px solid var(--tch-border);
@@ -2438,6 +2458,17 @@
 .tch-defense-point.is-wall i {
   color: #ffd27a;
 }
+/* 长城沿线的烽堠 / 墩台：方形小墩，压在墙体上，远看是一排垛台 */
+.tch-wall-tower {
+  display: block;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  background: #f6ead0;
+  border: 1px solid #6b5334;
+  border-radius: 1px;
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.85);
+}
 .tch-defense-point.is-pass i {
   color: #7ab8ff;
 }
@@ -2609,7 +2640,7 @@
   right: 12px;
   bottom: 12px;
   z-index: 600;
-  width: 400px;
+  width: var(--tch-inset-w);
   height: var(--tch-inset-h);
   display: flex;
   flex-direction: column;
@@ -2646,14 +2677,35 @@
   }
 }
 .tch-battle-inset > header strong {
-  font-size: 11px;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 10.5px;
   color: var(--tch-accent-2);
+  /* 小窗只有 200px 宽：标题绝不换行，宁可截断，也不能把地图挤成一条缝。 */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .tch-battle-inset > header span {
+  flex: 0 0 auto;
   font-family: Consolas, Monaco, monospace;
+  font-size: 9.5px;
+}
+@media (max-width: 1280px) {
+  /* 窄屏优先把高度留给地图：小窗去掉年月读数（战役推进窗里仍有完整时间）。 */
+  .tch-battle-inset > header span {
+    display: none;
+  }
 }
 .tch-battle-inset > footer {
   border-top: 1px solid var(--tch-border);
+}
+/* 小窗收到最小：内部态势行 / 规模行 / 图例一律不占高度，只留标题与底图。
+   这些信息在右侧「战役推进」里完整可读，小窗重复一遍会把地图挤成一条。 */
+.tch-battle-inset > .tch-inset-phase,
+.tch-battle-inset > .tch-inset-info,
+.tch-battle-inset > footer {
+  display: none;
 }
 .tch-battle-inset > footer i {
   width: 7px;
@@ -2842,8 +2894,8 @@
   top: 48px;
   bottom: calc(var(--tch-inset-h) + var(--tch-inset-gap) * 2);
   z-index: 600;
-  /* 与小地图同宽（400px），右侧两栏对齐 */
-  width: 400px;
+  /* 与小地图同宽（随 --tch-inset-w 动态伸缩），右侧两栏对齐 */
+  width: var(--tch-inset-w);
   display: flex;
   flex-direction: column;
   background: rgba(13, 17, 23, 0.95);
@@ -3114,12 +3166,12 @@
     max-width: calc(100% - 24px);
   }
   .tch-battle-inset {
-    width: min(400px, calc(100% - 20px));
+    width: min(var(--tch-inset-w), calc(100% - 20px));
     right: 10px;
     bottom: 10px;
   }
   .tch-briefing {
-    width: min(400px, calc(100% - 20px));
+    width: min(var(--tch-inset-w), calc(100% - 20px));
     right: 10px;
     top: 50px;
     bottom: calc(var(--tch-inset-h) + var(--tch-inset-gap) * 2);

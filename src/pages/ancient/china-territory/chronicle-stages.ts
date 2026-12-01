@@ -33,6 +33,38 @@ export const MONARCH_KIND_LABELS: Record<MonarchKind, string> = {
   leader: "首领",
 };
 
+/**
+ * 非汉族并立政权：君主称「大汗」而不称「皇帝」。
+ *
+ * 口径（与地图标注一致）：
+ * - 汉族王朝（夏商周秦汉晋隋唐宋明…）→ 皇帝；
+ * - 与中原并立的少数民族政权（辽、金、西夏、北魏、吐蕃、大理、匈奴、突厥…）
+ *   → 大汗（吐蕃按数据保留「赞普」）；
+ * - 元、清这类由少数民族建立、但完成统一的王朝仍称皇帝——此处不改成大汗。
+ * 数据里显式写了 kind 的条目以数据为准（草原政权本来就标了可汗 / 大汗）。
+ */
+const NON_HAN_PEER_REGIME =
+  /辽|契丹|西夏|党项|金|女真|北魏|东魏|西魏|北齐|北周|吐蕃|匈奴|突厥|回鹘|回纥|柔然|高昌|吐蕃|大理|南诏|高丽|高句丽|渤海|交趾|吐谷浑|鲜卑|乌孙|龟兹|于阗|楼兰|车师|敕勒|铁勒|薛延陀|黠戛斯|沙陀|瓦剌|鞑靼|准噶尔|高车|百济|新罗|林邑|占城/;
+
+export function effectiveMonarchKind(
+  monarch: Pick<PeriodMonarch, "kind" | "startYear">,
+  polityName: string | null | undefined,
+): MonarchKind {
+  if (monarch.kind) return monarch.kind;
+  if (polityName && NON_HAN_PEER_REGIME.test(polityName)) return "khagan";
+  // 先秦未有「皇帝」之称：周天子与诸侯一律称王。
+  if (monarch.startYear <= -221) return "king";
+  return "emperor";
+}
+
+/** 君主称谓（皇帝 / 大汗 / 赞普 / 王…）：控制条、时间轴、君主表共用一套口径。 */
+export function monarchKindLabel(
+  monarch: Pick<PeriodMonarch, "kind" | "startYear">,
+  polityName: string | null | undefined,
+): string {
+  return MONARCH_KIND_LABELS[effectiveMonarchKind(monarch, polityName)];
+}
+
 /** 事件类别色：与政权色分开，避免「起义」和「某政权」混色。 */
 export const EVENT_COLORS = {
   uprising: "#e8734a",
