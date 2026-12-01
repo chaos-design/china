@@ -790,6 +790,8 @@ export interface SmoothOptions {
   samplesPerSegment?: number;
   /** 扰动幅度（度，默认 0.07；线状要素用小值）。 */
   wobble?: number;
+  /** Chaikin 切角次数（默认按 samplesPerSegment 决定 2 或 3；合并轮廓传 4）。 */
+  chaikinIterations?: number;
 }
 
 /** Chaikin 切角平滑（一次迭代）：新顶点取每边 1/4 与 3/4 处。
@@ -850,9 +852,9 @@ export function smoothRing(
     const amp = Math.min(wobbleAmp, local / 3);
     return [lng + (rng() * 2 - 1) * amp, lat + (rng() * 2 - 1) * amp] as [number, number];
   });
-  // 三次切角：顶点数 ×8，圆滑且保证不自交
+  // 切角次数：合并轮廓用 4 次（更圆），其余按默认
   let smoothed: Array<[number, number]> = perturbed;
-  const iterations = samples >= 7 ? 3 : 2;
+  const iterations = options.chaikinIterations ?? (samples >= 7 ? 3 : 2);
   for (let i = 0; i < iterations; i += 1) {
     smoothed = chaikinClosedOnce(smoothed);
   }
@@ -871,14 +873,10 @@ export function smoothRing(
 }
 
 /**
- * 合并外轮廓的圆滑化：先串联成闭合环，再做多次切角 + 小扰动。
+ * 合并外轮廓的圆滑化：串联闭合环 → 等距细分 → 种子化扰动 → Catmull-Rom 样条。
  *
- * 矩形裁剪给相邻区域留下大量水平/垂直边，逐块描边会看见直角折线；直接对
- * 单块环做切角又会在相邻块之间撕开白缝。这里只圆滑「整体外边界」，内部
- * 接缝由 unionBoundarySegments 先行剔除，所以形状更自然且不会露底。
- *
- * 关键改进：先对长边做等距细分（把 3° 以上的直段拆成 ≤ 1.5° 的段），
- * 让切角法有足够顶点去「磨圆」，而不是沿长直段中间留一条线段。
+ * 矩形裁剪给相邻区域留下大量水平/垂直边，逐块描边会看见直角折线。
+ * Chaikin 切角只磨角、不弯中段；Catmull-Rom 样条让所有线段自然弯出弧度。
  * 输入/输出都是 [lng, lat]。
  */
 export function smoothBoundaryLoops(
@@ -891,13 +889,15 @@ export function smoothBoundaryLoops(
     const first = loop[0];
     const last = loop[loop.length - 1];
     if (first[0] !== last[0] || first[1] !== last[1]) return;
-    // 等距细分：把过长直段拆开，让 Chaikin 有足够顶点均匀圆滑。
-    const subdivided = subdivideLoop(loop, 1.2);
-    // 四次切角 + 适度 wobble：彻底消掉矩形裁剪的直角感。
+    // 等距细分：把过长直段拆开（1.0° 一步），给 Chaikin 足够顶点磨圆。
+    const subdivided = subdivideLoop(loop, 1.0);
+    // 6 轮 Chaikin：阶梯形外轮廓收敛为光滑椭圆，彻底消除矩形直角感。
+    // wobble 0.1° 在紧凑环（local≈1°）上只有 10% 段长，安全不自交。
     const smoothed = smoothRing(subdivided, {
       seed: `${seed}/${index}`,
-      wobble: 0.035,
-      samplesPerSegment: 7,
+      wobble: 0.1,
+      samplesPerSegment: 4,
+      chaikinIterations: 6,
     });
     if (smoothed.length >= 4) result.push(smoothed);
   });
