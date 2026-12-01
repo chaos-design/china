@@ -433,9 +433,10 @@ export function createTerritoryScene(
     if (items.length === 0 || prefersReducedMotion()) return;
     stopTerritoryTransition();
     transitions = items;
-    const duration = 1050;
+    const duration = 1600;
     const startedAt = Date.now();
-    const ease = (t: number) => 1 - (1 - t) ** 3;
+    // easeInOutCubic：起步慢、中段快、收住缓，比纯 easeOut 更丝滑。
+    const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
     const tick = () => {
       const t = Math.min(1, (Date.now() - startedAt) / duration);
       const k = ease(t);
@@ -672,13 +673,13 @@ export function createTerritoryScene(
     ghostGroup.clearLayers();
     const leaving: TerritoryTransition[] = [];
     const entering: TerritoryTransition[] = [];
-    /** 新块从自身中心稍作收缩起步，配合透明度渐显，扩张有「长出来」的质感。 */
+    /** 新块从自身中心收缩起步，配合透明度渐显，扩张有「长出来」的质感。 */
     const reveal = (
       layer: L.Polygon | L.Polyline,
       opacity: number,
       fillOpacity: number,
       ring?: Array<[number, number]>,
-      fromScale = 0.9,
+      fromScale = 0.82,
     ): void => {
       if (!animate) return;
       if (ring) layer.setLatLngs(scaleRingFromCenter(ring, fromScale));
@@ -839,7 +840,7 @@ export function createTerritoryScene(
           dashArray: faded ? "3 5" : undefined,
           className: `tch-territory is-${ring.kind}`,
         });
-        reveal(polygon, strokeOpacity, fillOpacity, ring.ring, gain ? 0.86 : 0.92);
+        reveal(polygon, strokeOpacity, fillOpacity, ring.ring, gain ? 0.78 : 0.85);
         const hoverInfo: PolityHoverInfo = {
           polityId: polity.id,
           name:
@@ -939,7 +940,7 @@ export function createTerritoryScene(
           );
           polygon.on("mouseout", () => callbacks.onPolityHover?.(null));
           polygon.addTo(baseGroup);
-          reveal(polygon, strokeOpacity, fillOpacity, mergedRing, 0.94);
+          reveal(polygon, strokeOpacity, fillOpacity, mergedRing, 0.85);
         }
       } else if (polity.outline?.length) {
         // 没有成环的圆滑外轮廓（降级路径）：仍按线段描边。
@@ -1016,7 +1017,7 @@ export function createTerritoryScene(
             interactive: false,
             className: "tch-territory is-uprising-zone",
           }).addTo(baseGroup);
-          reveal(polygon, merged ? 0 : 0.85, 0.13, shape.ring, 0.88);
+          reveal(polygon, merged ? 0 : 0.85, 0.13, shape.ring, 0.8);
         }
         for (const segment of zone.outline ?? []) {
           const line = L.polyline([segment.from, segment.to], {

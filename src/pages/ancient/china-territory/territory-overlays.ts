@@ -871,11 +871,14 @@ export function smoothRing(
 }
 
 /**
- * 合并外轮廓的圆滑化：先串联成闭合环，再做两次切角 + 小扰动。
+ * 合并外轮廓的圆滑化：先串联成闭合环，再做多次切角 + 小扰动。
  *
  * 矩形裁剪给相邻区域留下大量水平/垂直边，逐块描边会看见直角折线；直接对
  * 单块环做切角又会在相邻块之间撕开白缝。这里只圆滑「整体外边界」，内部
  * 接缝由 unionBoundarySegments 先行剔除，所以形状更自然且不会露底。
+ *
+ * 关键改进：先对长边做等距细分（把 3° 以上的直段拆成 ≤ 1.5° 的段），
+ * 让切角法有足够顶点去「磨圆」，而不是沿长直段中间留一条线段。
  * 输入/输出都是 [lng, lat]。
  */
 export function smoothBoundaryLoops(
@@ -888,15 +891,41 @@ export function smoothBoundaryLoops(
     const first = loop[0];
     const last = loop[loop.length - 1];
     if (first[0] !== last[0] || first[1] !== last[1]) return;
-    // samplesPerSegment < 7 → 两次切角：足够圆滑，又不会把细长走廊磨断。
-    const smoothed = smoothRing(loop, {
+    // 等距细分：把过长直段拆开，让 Chaikin 有足够顶点均匀圆滑。
+    const subdivided = subdivideLoop(loop, 1.2);
+    // 四次切角 + 适度 wobble：彻底消掉矩形裁剪的直角感。
+    const smoothed = smoothRing(subdivided, {
       seed: `${seed}/${index}`,
-      wobble: 0.024,
-      samplesPerSegment: 4,
+      wobble: 0.035,
+      samplesPerSegment: 7,
     });
     if (smoothed.length >= 4) result.push(smoothed);
   });
   return result;
+}
+
+/**
+ * 把闭合环中长度超过 maxSeg 的段等距拆分。
+ * 不改变形状（只在原线段中点插入），只增加顶点数。
+ */
+function subdivideLoop(loop: readonly LngLat[], maxSeg: number): Array<[number, number]> {
+  const points: Array<[number, number]> = [];
+  for (let i = 0; i < loop.length - 1; i += 1) {
+    const a = loop[i];
+    const b = loop[i + 1];
+    const segLen = Math.hypot(
+      (b[0] - a[0]) * Math.cos(((a[1] + b[1]) / 2) * (Math.PI / 180)),
+      b[1] - a[1],
+    );
+    const n = Math.max(1, Math.ceil(segLen / maxSeg));
+    for (let j = 0; j < n; j += 1) {
+      const t = j / n;
+      points.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+    }
+  }
+  // 闭合：smoothRing 期望首尾重合
+  points.push([loop[0][0], loop[0][1]]);
+  return points;
 }
 
 /** 开放路径轻度平滑（长城/运河等线状要素），首尾点保持不动。 */
