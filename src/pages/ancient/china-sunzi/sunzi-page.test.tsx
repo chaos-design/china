@@ -167,6 +167,26 @@ describe("SunziPage 三十六计沙盘", () => {
     expect(board).toHaveAttribute("data-view", "sand");
   });
 
+  it("横幅标出当前幕次与手名，行军部队可随幕移动", () => {
+    render(<SunziPage />);
+    const board = screen.getByTestId("sunzi-board");
+    const bottom = screen.getByTestId("sunzi-bottom");
+
+    // 横幅读作「第 N 幕 · 共 M 幕」+ 当前手名，让读者跟着动画学计。
+    const banner = screen.getByTestId("sunzi-board-phase");
+    expect(banner).toHaveTextContent("第 1 幕 · 共 4 幕");
+    expect(banner).toHaveTextContent("布势");
+    expect(banner).toHaveTextContent("围魏救赵");
+
+    // 部队用 data-kind=army-arrow 的军牌表示；行军部队（奇兵 a2）位置随幕变化。
+    const mover = () => board.querySelector<SVGGElement>('[data-unit="a2"]');
+    const before = mover()!.style.transform;
+    fireEvent.click(within(bottom).getByRole("button", { name: "下一步" }));
+    const after = mover()!.style.transform;
+    expect(before).toContain("translate");
+    expect(after).not.toBe(before);
+  });
+
   it("右侧给出有正史出处的案例，并说明史籍三役与三十六计的关系", () => {
     render(<SunziPage />);
     const left = screen.getByRole("navigation", { name: "三十六计目录" });

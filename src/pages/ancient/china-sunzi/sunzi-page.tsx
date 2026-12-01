@@ -125,6 +125,8 @@ export function SunziPage() {
           playing={playing}
           speed={speed}
           step={step}
+          stepIndex={stepIndex + 1}
+          totalSteps={scene.steps.length}
           view={view}
           zoom={zoom}
         />
