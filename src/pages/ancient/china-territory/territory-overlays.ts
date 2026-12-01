@@ -1,6 +1,7 @@
 import { resolvePeriodAt } from "./chronicle-control";
 import { periodStartMonth, toMonthIndex } from "./chronicle-time";
 import { orderBoundarySegments, unionBoundarySegments } from "./territory-clip";
+import { snapRingToCoast } from "./territory-coastline";
 import type { AdminDivision, ChroniclePeriod, LngLat, WarEvent, WarOp } from "./types";
 
 /**
@@ -375,10 +376,17 @@ export function buildPolitySpecs(period: ChroniclePeriod, month?: number): Polit
   return resolved.activePolities.map((entry, index) => {
     const polity = entry.polity;
     const color = distinctColor(polity.color, index, resolved.activePolities.length);
+    const entryRings = entry.rings;
     // 区域时间线下一个政权会有多块「own」环：标签取面积最大的一块，
     // 避免把「唐」标在关中一隅、偏离主体。
-    const ownRings = entry.rings.filter((ring) => ring.kind === "own");
-    const multiRegion = ownRings.length > 1;
+    const ownRings = entryRings.filter((ring) => ring.kind === "own");
+    // 「一个国家一块」：本国实际控制的所有块（原有 + 吞并 + 战争所得）一起
+    // 求并集外轮廓，合并后只画一个整块。逐块填充会在同一政权内叠出深浅不一
+    // 的色块（数据里是矩形裁剪块），看起来像几个国家叠在一起。
+    const heldRings = entryRings.filter(
+      (ring) => ring.kind === "own" || ring.kind === "absorbed" || ring.kind === "gain",
+    );
+    const multiRegion = heldRings.length > 1;
     // 标签锚定在「包含都城的区域」，避免唐标在江南、清标在满洲。
     const capital = polity.capitals[0]?.ll;
     const holdsCapital = (ring: readonly (readonly [number, number])[]) => {
@@ -405,7 +413,7 @@ export function buildPolitySpecs(period: ChroniclePeriod, month?: number): Polit
     });
     // 多块相邻区域不能再逐块内缩，否则接缝会变成肉眼可见的白色裂缝。
     const ownRing = multiRegion ? smoothedOwn : insetRing(smoothedOwn);
-    const boundary = multiRegion ? unionBoundarySegments(ownRings.map((ring) => ring.ring)) : [];
+    const boundary = multiRegion ? unionBoundarySegments(heldRings.map((ring) => ring.ring)) : [];
     const outline = multiRegion
       ? boundary.map((segment) => ({
           from: toLatLng(segment.from),
@@ -423,7 +431,7 @@ export function buildPolitySpecs(period: ChroniclePeriod, month?: number): Polit
       name: polity.name,
       color,
       note: polity.note,
-      rings: entry.rings.map((ring) => ({
+      rings: entryRings.map((ring) => ({
         // 多块相邻区域用原始环填充，才能与合并轮廓严丝合缝；
         // 单块疆域仍做平滑 + 内缩，保持手绘质感。
         ring:
@@ -934,10 +942,12 @@ function undulateRing(
   const total = arc[n - 1] || 1;
   const rng = mulberry32(hashSeed(seed));
   // 三个倍频：f 取整数，保证 t=1 与 t=0 相位衔接；振幅按 0.62/0.28/0.10 分配。
+  // 三个倍频各有分工：低频出大湾，中频出丘陵，高频保证「没有一段是直的」
+  // ——只给 2–4 个波峰时，长边正好落在正弦过零点上就会保持笔直。
   const waves = [
-    { freq: 2 + Math.floor(rng() * 3), phase: rng() * Math.PI * 2, weight: 0.62 },
-    { freq: 7 + Math.floor(rng() * 5), phase: rng() * Math.PI * 2, weight: 0.28 },
-    { freq: 17 + Math.floor(rng() * 9), phase: rng() * Math.PI * 2, weight: 0.1 },
+    { freq: 3 + Math.floor(rng() * 3), phase: rng() * Math.PI * 2, weight: 0.45 },
+    { freq: 9 + Math.floor(rng() * 5), phase: rng() * Math.PI * 2, weight: 0.33 },
+    { freq: 21 + Math.floor(rng() * 11), phase: rng() * Math.PI * 2, weight: 0.22 },
   ];
   const out: Array<[number, number]> = [];
   for (let i = 0; i < n; i += 1) {
@@ -955,7 +965,9 @@ function undulateRing(
     const turn = Math.abs(Math.atan2(ax * by - ay * bx, ax * bx + ay * by)) / Math.PI;
     const damping = 1 - 0.72 * turn ** 1.4;
     // 窄条处压幅：位移一旦超过局部半宽就会穿到对侧边去。
-    const room = Math.max(0, Math.min(1, (clearance[i] * 0.7) / Math.max(1e-6, amplitude)));
+    // 下限 0.3 是「永不压成直线」的保证：局部很窄时宁可只弯三成，
+    // 也不能让一整段边界保持笔直（自交由下面的检测兜底）。
+    const room = Math.max(0.3, Math.min(1, (clearance[i] * 0.7) / Math.max(1e-6, amplitude)));
     const t = arc[i] / total;
     let wave = 0;
     for (const w of waves) {
@@ -1048,16 +1060,25 @@ export function smoothRing(
   // 安全网：窄条 / 尖岬 / 细颈上位移仍可能把边界推穿。带包围盒预筛的自交
   // 检查很便宜（绝大多数边对在包围盒阶段就排除），发现交叉就逐步压幅重试。
   if (ringSelfIntersects(detail)) {
-    for (const factor of [0.62, 0.34, 0.16]) {
+    // 逐步压幅重试；连 0 振幅（只做切角 + Taubin）都过不了，就退回不弯的
+    // 平滑环——边界可以偏圆，但绝不能打结。
+    let fixed: Array<[number, number]> | null = null;
+    for (const factor of [0.62, 0.34, 0.16, 0]) {
       const candidate = build(amplitude * factor);
       if (!ringSelfIntersects(candidate)) {
-        detail = candidate;
+        fixed = candidate;
         break;
       }
     }
+    detail = fixed ?? taubinLoop(smoothed, relaxIterations);
   }
-  detail.push([detail[0][0], detail[0][1]]);
-  return detail;
+  // 最后一步：贴海的边界吸附到海岸线（数据里的海岸段多是两三个点连成的
+  // 斜线，平滑只会把斜线磨成弧线，仍然不贴海）。吸附后如出现自交则放弃吸附，
+  // 宁可留弧线也不留打结的边界。
+  const caught = snapRingToCoast(detail);
+  const final = ringSelfIntersects(caught) ? detail : caught;
+  final.push([final[0][0], final[0][1]]);
+  return final;
 }
 
 /** 闭合环自交检测：逐对非相邻边求交，带包围盒快速排除。 */
@@ -1146,7 +1167,7 @@ export function smoothBoundaryLoops(
     // 一并化成自然弧线（幅度与普通疆域同量级，视觉上才像「同一支笔画的」）。
     const smoothed = smoothRing(subdivided, {
       seed: `${seed}/${index}`,
-      wobble: 0.24,
+      wobble: 0.4,
       samplesPerSegment: 4,
       chaikinIterations: 3,
     });

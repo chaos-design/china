@@ -116,6 +116,8 @@ const MAP_VIEW = { center: [35.5, 105] as [number, number], zoom: 4.4 };
  */
 const INSET_FIT_MAX_ZOOM = 9;
 const ESRI_ATTRIBUTION = "© Esri, Maxar, Earthstar Geographics";
+/** 州府「示意辖区」环的显示阈值：比州府点位更晚出现，避免概览尺度上被误读成边界。 */
+const DIVISION_REGION_ZOOM = 6;
 const AMAP_ATTRIBUTION = "© AutoNavi (高德地图)";
 /**
  * 主图取景：边距按容器边长取 3%（最少 10px、最多 28px），而不是固定 150px。
@@ -553,6 +555,9 @@ export function createTerritoryScene(
   const baseGroup = L.layerGroup().addTo(map);
   const defenseGroup = L.layerGroup().addTo(map);
   const divisionGroup = L.layerGroup().addTo(map);
+  // 州府「示意辖区」单独成层：只在放大到能看清一州一府时才出现。
+  // 概览尺度下画一圈圈虚线圆，会被读成「伪造的边界」，与真实疆域打架。
+  const divisionRegionGroup = L.layerGroup();
   // 战争要素单独一层，压在同区划/疆域之上（但仍在都城等 marker 之下）。
   map.createPane("tchWarPane");
   const warPane = map.getPane("tchWarPane");
@@ -643,6 +648,9 @@ export function createTerritoryScene(
     const zoom = map.getZoom();
     defenseGroup[layerVisible.defenses && zoom >= DEFENSE_ZOOM ? "addTo" : "removeFrom"](map);
     divisionGroup[layerVisible.divisions && zoom >= DIVISION_ZOOM ? "addTo" : "removeFrom"](map);
+    divisionRegionGroup[
+      layerVisible.divisions && zoom >= DIVISION_REGION_ZOOM ? "addTo" : "removeFrom"
+    ](map);
     baseGroup[layerVisible.territory ? "addTo" : "removeFrom"](map);
     warGroup[layerVisible.wars && hasWarContent ? "addTo" : "removeFrom"](map);
   }
@@ -987,14 +995,22 @@ export function createTerritoryScene(
         return area(b.ring) - area(a.ring);
       });
     for (const polity of politySpecs) {
-      // 区域时间线会把一个政权拆成多块相邻区域：描边压细、压淡，
-      // 避免内部接缝看起来像国界线。
-      const multiRegion = polity.rings.filter((ring) => ring.kind === "own").length > 1;
-      // 有圆滑合并外环时，own 块不再逐块填充：否则矩形裁剪的直角边会露在
-      // 圆滑描边之外，看起来像两层边界。吞并/战争所得仍按各自阶段着色。
+      // 区域时间线会把一个政权拆成多块相邻区域（原有 + 吞并 + 战争所得）。
+      // 这些块必须并成「一个整块」来画：逐块填充会在同一政权内部叠出深浅
+      // 不一的色块，读起来像几个国家压在一起。
+      const multiRegion =
+        polity.rings.filter(
+          (ring) => ring.kind === "own" || ring.kind === "absorbed" || ring.kind === "gain",
+        ).length > 1;
+      // 有圆滑合并外环时，这些块不再逐块填充：外轮廓已经包含它们。
       const useMerged = multiRegion && Boolean(polity.mergedRings?.length);
       for (const ring of polity.rings) {
-        if (useMerged && ring.kind === "own") continue;
+        if (
+          useMerged &&
+          (ring.kind === "own" || ring.kind === "absorbed" || ring.kind === "gain")
+        ) {
+          continue;
+        }
         const absorbed = ring.kind === "absorbed";
         const gain = ring.kind === "gain";
         const loss = ring.kind === "loss";
@@ -1169,7 +1185,7 @@ export function createTerritoryScene(
         );
       }
       const labelText = polity.regional ? `${polity.name}（割据）` : polity.name;
-      addLabel(baseGroup, polity.labelAt, labelText, 15, 0, "rgba(255,255,255,.4)", (dx, dy) =>
+      addLabel(baseGroup, polity.labelAt, labelText, 14, 0, "rgba(255,255,255,.4)", (dx, dy) =>
         polityLabelIcon(labelText, polity.color, false, dx, dy),
       );
     }
@@ -1366,7 +1382,7 @@ export function createTerritoryScene(
         dashArray: "4 4",
         interactive: false,
         className: "tch-division-region",
-      }).addTo(divisionGroup);
+      }).addTo(divisionRegionGroup);
     }
 
     // 州府点位统一交给屏幕空间去重叠；放大后阈值不变，但候选位按像素计算，
@@ -1678,10 +1694,19 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
       return;
     }
     for (const polity of buildPolitySpecs(currentPeriod, currentMonth)) {
-      const multiRegion = polity.rings.filter((ring) => ring.kind === "own").length > 1;
+      // 与主图同一口径：一个政权只画一整块（并集外轮廓），不逐块叠色。
+      const multiRegion =
+        polity.rings.filter(
+          (ring) => ring.kind === "own" || ring.kind === "absorbed" || ring.kind === "gain",
+        ).length > 1;
       const useMerged = multiRegion && Boolean(polity.mergedRings?.length);
       for (const ring of polity.rings) {
-        if (useMerged && ring.kind === "own") continue;
+        if (
+          useMerged &&
+          (ring.kind === "own" || ring.kind === "absorbed" || ring.kind === "gain")
+        ) {
+          continue;
+        }
         const faded = ring.kind === "absorbed" || ring.kind === "loss" || ring.kind === "sea";
         const merged = multiRegion && ring.kind === "own";
         L.polygon(ring.ring, {
