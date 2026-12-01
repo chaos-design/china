@@ -1,6 +1,6 @@
-import type { CSSProperties, ReactNode } from "react";
-
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { centroid, polygonPath, routePath, smoothPath } from "./board-geometry";
+import { createSunziDiorama, type DioramaHandle } from "./diorama-scene";
 import { type BattleStep, BRANCH_LABEL, type MapScene, type Move, type UnitBranch } from "./types";
 
 export interface SandTableProps {
@@ -113,16 +113,63 @@ export function SandTable({
       return best === null || distance < best.distance ? { name: place.name, distance } : best;
     }, null)?.name ?? null;
 
+  // 有 WebGL 时挂 3D 立体沙盘，SVG 平面作为无 WebGL / jsdom 的回落。
+  const [three, setThree] = useState(false);
+  const [ready, setReady] = useState(false);
+  const mountRef = useRef<HTMLDivElement>(null);
+  const handleRef = useRef<DioramaHandle | null>(null);
+
+  useEffect(() => {
+    if (typeof WebGLRenderingContext === "undefined") return;
+    try {
+      const probe = document.createElement("canvas");
+      setThree(Boolean(probe.getContext("webgl2") ?? probe.getContext("webgl")));
+    } catch {
+      setThree(false);
+    }
+  }, []);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 场景建一次，后续全走 update()
+  useEffect(() => {
+    if (!three || !mountRef.current) return;
+    const handle = createSunziDiorama(mountRef.current, {
+      battle,
+      playing,
+      step,
+      view,
+      zoom,
+      speed,
+    });
+    handleRef.current = handle;
+    setReady(Boolean(handle));
+    return () => {
+      handle?.dispose();
+      handleRef.current = null;
+    };
+  }, [three]);
+
+  useEffect(() => {
+    if (!ready) return;
+    handleRef.current?.update({ battle, playing, step, view, zoom, speed });
+  }, [ready, battle, playing, step, view, zoom, speed]);
+
   return (
     <div
       aria-label={`${battle.name}，第 ${stepIndex} 幕 ${step.title}。${step.situation}当前部署：${deployment}。`}
       className="sunzi-board h-full w-full"
       data-playing={playing}
+      data-three={ready}
       data-testid="sunzi-board"
       data-view={view}
       role="img"
     >
-      <div className="sunzi-board__scene" style={sceneStyle}>
+      {three ? <div aria-hidden="true" className="sunzi-board__diorama" ref={mountRef} /> : null}
+      <div
+        className={
+          three && ready ? "sunzi-board__scene sunzi-board__scene--hidden" : "sunzi-board__scene"
+        }
+        style={sceneStyle}
+      >
         {/* 底图：纸面、地形、控区、水系、要地。 */}
         <svg
           aria-hidden="true"

@@ -448,7 +448,19 @@
   color: hsl(var(--ink));
 }
 
-/* 战场平铺满舞台，不缩小成悬浮小卡；只随缩放变量收放。 */
+/* 3D 立体沙盘层：铺满舞台的 WebGL 画布，玻璃罩里的浮雕地形。 */
+.sunzi-board__diorama {
+  inset: 0;
+  overflow: hidden;
+  position: absolute;
+  touch-action: none;
+}
+
+/* 挂上 3D 后隐藏 2D 平面底图（保留在 DOM 里供无 WebGL / jsdom 回落，测试仍可选中）。 */
+.sunzi-board__scene--hidden {
+  visibility: hidden;
+}
+
 .sunzi-board__scene {
   inset: 0;
   position: absolute;
