@@ -252,29 +252,24 @@
   width: 100%;
 }
 
-/* The board is a real CSS 3D surface: the scene tilts, the move layer floats
-   above the ground plane, and controls only change transform variables. */
+/* The board is a flat staff-map surface: a cartographic base layer, control
+   zones, and floating arrows/figures. The "sand" view adds a light tilt;
+   controls only change transform variables. */
 .sunzi-board {
   background: hsl(var(--paper) / 0.55);
   overflow: hidden;
-  perspective: 1200px;
-}
-
-.sunzi-board__webgl {
-  inset: 0;
-  position: absolute;
-  touch-action: none;
+  perspective: 1400px;
 }
 
 .sunzi-board__hint {
-  bottom: 5.8rem;
   color: var(--sunzi-ink-soft);
   font-family: var(--font-body);
-  font-size: 0.75rem;
-  left: 1rem;
-  margin: 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.02em;
   pointer-events: none;
   position: absolute;
+  right: 1rem;
+  top: 1rem;
   z-index: 3;
 }
 
@@ -424,29 +419,29 @@
   color: hsl(var(--ink));
 }
 
+/* 沙盘视角：轻微俯角，像摊在案上的舆图；俯视视角几乎平铺。 */
 .sunzi-board__scene {
-  --sunzi-spin: -8deg;
-  --sunzi-tilt: 48deg;
-  inset: 2% 1%;
+  --sunzi-tilt: 16deg;
+  inset: 1.5% 0.8%;
   position: absolute;
-  transform: rotateX(var(--sunzi-tilt)) rotateZ(var(--sunzi-spin)) scale(var(--sunzi-zoom, 1));
+  transform: rotateX(var(--sunzi-tilt)) scale(var(--sunzi-zoom, 1));
   transform-origin: 50% 55%;
-  transform-style: preserve-3d;
-  transition: transform 420ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition: transform 360ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
 .sunzi-board__scene::before {
   background: hsl(var(--paper));
-  box-shadow: 0 18px 36px hsl(var(--ink) / 0.16);
+  box-shadow:
+    0 16px 34px hsl(var(--ink) / 0.16),
+    0 2px 6px hsl(var(--ink) / 0.1);
   content: "";
   inset: -1.5%;
   position: absolute;
-  transform: translateZ(-16px);
+  transform: translateZ(-1px);
 }
 
 .sunzi-board[data-view="top"] .sunzi-board__scene {
-  --sunzi-spin: 0deg;
-  --sunzi-tilt: 8deg;
+  --sunzi-tilt: 3deg;
 }
 
 .sunzi-board__ground,
@@ -459,78 +454,36 @@
   width: 100%;
 }
 
-.sunzi-board__moves {
-  transform: translateZ(26px);
-}
-
-.sunzi-board__figures {
-  transform: translateZ(54px);
-}
-
-/* 宋代水墨底稿：淡墨远山、浓墨近山、云气留白与松林点苔。 */
-.sunzi-ink-wash {
-  fill: hsl(var(--ink) / 0.13);
-}
-
-g[data-depth="0"] .sunzi-ink-wash {
-  fill: hsl(var(--ink) / 0.07);
-}
-
-g[data-depth="1"] .sunzi-ink-wash {
-  fill: hsl(var(--ink) / 0.11);
-}
-
-g[data-depth="2"] .sunzi-ink-wash {
-  fill: hsl(var(--ink) / 0.17);
-}
-
-.sunzi-ink-cun {
-  fill: none;
-  opacity: 0.44;
-  stroke: hsl(var(--ink) / 0.7);
-  stroke-linecap: round;
-  stroke-width: 1.8;
-}
-
-.sunzi-paper-wash {
+.sunzi-board__paper {
   fill: hsl(var(--paper));
 }
 
-.sunzi-ink-ridge {
+.sunzi-board__frame rect {
   fill: none;
-  stroke: hsl(var(--ink) / 0.62);
+  stroke: hsl(var(--ink) / 0.55);
+  stroke-width: 2;
+}
+
+.sunzi-board__frame line {
+  stroke: hsl(var(--ink) / 0.45);
+  stroke-width: 1.2;
+}
+
+/* 地形晕渲：淡墨远山、近山，纯渐变，不遮要地与行动。 */
+.sunzi-contour {
+  fill: none;
+  opacity: 0.5;
+  stroke: hsl(var(--ink) / 0.4);
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: 3.4;
+  stroke-width: 1.6;
 }
 
-.sunzi-ink-ridge[data-depth="0"] {
-  opacity: 0.52;
-  stroke-width: 2.4;
+.sunzi-board__hint {
+  margin: 0;
 }
 
-.sunzi-ink-ridge[data-depth="1"] {
-  opacity: 0.78;
-  stroke-width: 3.4;
-}
-
-.sunzi-ink-ridge[data-depth="2"] {
-  opacity: 1;
-  stroke-width: 5;
-}
-
-.sunzi-ink-mist {
-  pointer-events: none;
-}
-
-.sunzi-ink-pine {
-  fill: none;
-  opacity: 0.68;
-  stroke: hsl(var(--ink) / 0.9);
-  stroke-linecap: round;
-  stroke-width: 2.2;
-}
-
+/* 水系：黛青晕染 + 墨线，标图上水为要道。 */
 .sunzi-ink-river__wash {
   fill: none;
   opacity: 0.6;
@@ -565,37 +518,54 @@ g[data-depth="2"] .sunzi-ink-wash {
   font-size: 18px;
 }
 
-.sunzi-board__north {
-  bottom: 0.75rem;
-  color: hsl(var(--ink) / 0.7);
-  left: 0.75rem;
-  pointer-events: none;
-  position: absolute;
-  width: 1.5rem;
-  z-index: 2;
+/* 图题 / 指北 / 比例尺：标图四要素常驻。 */
+.sunzi-cartouche rect {
+  fill: hsl(var(--paper) / 0.9);
+  stroke: hsl(var(--ink) / 0.45);
+  stroke-width: 1.4;
 }
 
-.sunzi-board__north svg {
-  height: auto;
-  width: 100%;
-}
-
-.sunzi-board__north text {
-  fill: currentColor;
+.sunzi-cartouche text {
+  fill: var(--sunzi-ink-soft);
   font-family: var(--font-kai);
-  font-size: 10px;
+  font-size: 20px;
 }
 
-.sunzi-board__scale {
-  bottom: 0.9rem;
-  color: hsl(var(--ink) / 0.6);
+.sunzi-cartouche__sub {
+  fill: hsl(var(--ink) / 0.55);
+  font-size: 13px;
+}
+
+.sunzi-compass circle {
+  fill: hsl(var(--paper) / 0.85);
+  stroke: hsl(var(--ink) / 0.45);
+  stroke-width: 1.4;
+}
+
+.sunzi-compass path {
+  fill: hsl(var(--vermillion));
+}
+
+.sunzi-compass text {
+  fill: hsl(var(--ink) / 0.7);
+  font-family: var(--font-kai);
+  font-size: 14px;
+  text-anchor: middle;
+}
+
+.sunzi-scalebar line {
+  stroke: hsl(var(--ink) / 0.6);
+  stroke-width: 1.4;
+}
+
+.sunzi-scalebar rect {
+  fill: hsl(var(--ink) / 0.6);
+}
+
+.sunzi-scalebar text {
+  fill: hsl(var(--ink) / 0.55);
   font-family: var(--font-body);
-  font-size: 0.75rem;
-  margin: 0;
-  pointer-events: none;
-  position: absolute;
-  right: 1rem;
-  z-index: 2;
+  font-size: 13px;
 }
 
 .sunzi-region {
@@ -608,13 +578,27 @@ g[data-depth="2"] .sunzi-ink-wash {
 }
 
 .sunzi-region[data-held="a"] {
-  fill: hsl(var(--vermillion) / 0.2);
+  fill: hsl(var(--vermillion) / 0.16);
   stroke: hsl(var(--vermillion) / 0.55);
 }
 
 .sunzi-region[data-held="b"] {
-  fill: hsl(var(--blueprint) / 0.2);
+  fill: hsl(var(--blueprint) / 0.16);
   stroke: hsl(var(--blueprint) / 0.55);
+}
+
+/* 控区斜纹：阵营色斜线强化，敌我一眼可辨。 */
+.sunzi-region__hatch {
+  pointer-events: none;
+  transition: opacity 280ms ease;
+}
+
+.sunzi-region__hatch[data-held="a"] {
+  opacity: 0.5;
+}
+
+.sunzi-region__hatch[data-held="b"] {
+  opacity: 0.42;
 }
 
 .sunzi-region-label,
@@ -630,7 +614,16 @@ g[data-depth="2"] .sunzi-ink-wash {
 
 .sunzi-region-label {
   font-size: 24px;
-  opacity: 0.7;
+  letter-spacing: 0.18em;
+  opacity: 0.72;
+}
+
+.sunzi-region-label[data-held="a"] {
+  fill: hsl(var(--vermillion) / 0.82);
+}
+
+.sunzi-region-label[data-held="b"] {
+  fill: hsl(var(--blueprint) / 0.85);
 }
 
 .sunzi-place-label {
@@ -650,9 +643,22 @@ g[data-depth="2"] .sunzi-ink-wash {
   stroke-width: 2;
 }
 
+/* 都城：阵营色双环（外环阵营色，内填纸色成环）。 */
 .sunzi-place--capital {
   fill: var(--sunzi-a);
-  stroke: hsl(var(--paper));
+  stroke: hsl(var(--ink) / 0.3);
+}
+
+.sunzi-place--capital circle:last-child {
+  fill: hsl(var(--paper));
+}
+
+/* 隘口：双阙符号。 */
+.sunzi-place--pass {
+  fill: none;
+  stroke: hsl(var(--ink) / 0.7);
+  stroke-linecap: round;
+  stroke-width: 2;
 }
 
 .sunzi-arrow {
@@ -706,24 +712,56 @@ g[data-depth="2"] .sunzi-ink-wash {
   color: var(--sunzi-b);
 }
 
-.sunzi-unit__figure {
-  filter: drop-shadow(0 2px 2px hsl(var(--ink) / 0.3));
+/* 定位针与引线：把军牌接到部队实际落点上。 */
+.sunzi-unit__pin {
+  fill: currentColor;
+  stroke: hsl(var(--paper));
+  stroke-width: 1.4;
 }
 
-.sunzi-unit__shadow {
-  fill: hsl(var(--ink) / 0.18);
+.sunzi-unit__leader {
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 1.2;
+  opacity: 0.6;
+}
+
+/* 军牌：纸底 + 阵营色描边 + 兵种徽标。 */
+.sunzi-unit__card-bg {
+  fill: hsl(var(--paper) / 0.94);
+  stroke: currentColor;
+  stroke-width: 1.6;
+  filter: drop-shadow(0 2px 3px hsl(var(--ink) / 0.28));
+}
+
+.sunzi-unit__badge {
+  fill: color-mix(in srgb, currentColor 22%, transparent);
+  stroke: currentColor;
+  stroke-width: 1.2;
+}
+
+.sunzi-unit__glyph {
+  color: currentColor;
+}
+
+.sunzi-branch-glyph {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
 }
 
 .sunzi-unit__label {
   fill: hsl(var(--ink));
-  font-size: 18px;
-  text-anchor: middle;
+  font-family: var(--font-kai);
+  font-size: 16px;
 }
 
 .sunzi-branch-label {
   fill: hsl(var(--ink) / 0.72);
   font-family: var(--font-body);
-  font-size: 13px;
+  font-size: 12px;
   text-anchor: middle;
 }
 
