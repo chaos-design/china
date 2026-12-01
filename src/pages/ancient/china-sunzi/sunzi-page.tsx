@@ -4,8 +4,10 @@ import { type CSSProperties, useEffect, useState, type WheelEvent } from "react"
 import { SITE_TITLE, setDocumentTitle } from "../../../lib/page-title";
 import { cn } from "../../../lib/utils";
 import { BATTLES } from "./battles";
+import { DeductionChain } from "./deduction-chain";
 import { ExplainPanel } from "./explain-panel";
 import { CASE_BY_NUMBER } from "./historical-cases";
+import { annotatePinyin } from "./pinyin";
 import { PRINCIPLE_BY_ID } from "./principles";
 import { SandTable } from "./sand-table";
 import { STRATAGEM_BY_NUMBER, STRATAGEM_SETS, STRATAGEM_SOURCES, STRATAGEMS } from "./stratagems";
@@ -159,7 +161,7 @@ export function SunziPage() {
                       type="button"
                     >
                       <span className="block truncate font-kai text-xs text-ink">
-                        {item.number}. {item.name}
+                        {item.number}. {annotatePinyin(item.name)}
                       </span>
                     </button>
                   </li>
@@ -196,20 +198,22 @@ export function SunziPage() {
             <p className="font-body text-muted-foreground text-xs">
               第 {selected.number} 计 · {selected.set} · {pattern}
             </p>
-            <h2 className="mt-1 font-brush text-3xl text-ink">{selected.name}</h2>
+            <h2 className="mt-1 font-brush text-3xl text-ink">{annotatePinyin(selected.name)}</h2>
             <blockquote className="sunzi-quote mt-4 font-kai text-lg leading-relaxed text-ink">
-              {selected.verse}
+              {annotatePinyin(selected.verse)}
             </blockquote>
             <p className="mt-4 font-body text-ink/85 text-sm leading-relaxed">{selected.plain}</p>
 
-            <section className="sunzi-note mt-5">
-              <h3 className="sunzi-note__head">沙盘机理</h3>
-              <p className="sunzi-note__body">{step.situation}</p>
-              <p className="sunzi-note__body mt-2">{step.decision}</p>
-            </section>
-            <section className="sunzi-note mt-4">
-              <h3 className="sunzi-note__head">当前结果</h3>
-              <p className="sunzi-note__body">{step.outcome}</p>
+            <section className="sunzi-note mt-5" data-testid="sunzi-strategy-chain">
+              <h3 className="sunzi-note__head">完整推演链</h3>
+              <p className="sunzi-note__body">从起点态势一路推到终点结果，环环相扣：</p>
+              <DeductionChain
+                currentStep={stepIndex}
+                onSelectStep={(index) => {
+                  goToStep(index);
+                }}
+                scene={scene}
+              />
             </section>
 
             {selected.link ? (
@@ -239,7 +243,7 @@ export function SunziPage() {
               <section className="sunzi-note mt-5" data-testid="sunzi-historical-case">
                 <h3 className="sunzi-note__head">史实案例</h3>
                 <p className="mt-1 font-kai text-base text-ink">
-                  {CASE_BY_NUMBER[selectedNumber].title}
+                  {annotatePinyin(CASE_BY_NUMBER[selectedNumber].title)}
                   <span className="ml-2 font-body text-xs text-muted-foreground">
                     {CASE_BY_NUMBER[selectedNumber].period}
                   </span>

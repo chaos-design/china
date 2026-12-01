@@ -112,17 +112,20 @@ describe("SunziPage 三十六计沙盘", () => {
     expect(progress).toHaveAttribute("aria-valuenow", "2");
   });
 
-  it("画面常驻阵营图例与本幕机动判读", () => {
+  it("阵营图例常驻，本幕机动判读只在有数据时展示", () => {
     render(<SunziPage />);
     const board = screen.getByTestId("sunzi-board");
-    const readout = within(board).getByTestId("sunzi-board-readout");
+    const bottom = screen.getByTestId("sunzi-bottom");
 
+    // 两方阵营常驻图例。
     expect(board.querySelectorAll(".sunzi-board__force[data-side]")).toHaveLength(2);
+    // 第 1 幕（布势）尚无进攻箭：本幕机动判读不渲染，避免空卡。
+    expect(board.querySelector('[data-testid="sunzi-board-readout"]')).toBeNull();
+
+    // 切到第 2 幕（示形）后出现进攻箭，本幕机动判读随之出现并随幕次更新。
+    fireEvent.click(within(bottom).getByRole("button", { name: "下一步" }));
+    const readout = within(board).getByTestId("sunzi-board-readout");
     expect(readout).toHaveTextContent("本幕机动判读");
-    // 下一幕才有机动；图例与本幕机动随幕次更新，而不是固定文案。
-    fireEvent.click(
-      within(screen.getByTestId("sunzi-bottom")).getByRole("button", { name: "下一步" }),
-    );
     expect(readout.textContent).toMatch(/推进|迂回|佯动|追击/);
   });
 
@@ -187,6 +190,40 @@ describe("SunziPage 三十六计沙盘", () => {
     expect(after).not.toBe(before);
   });
 
+  it("计谋详解以完整推演链呈现，环环相扣而非碎片", () => {
+    render(<SunziPage />);
+    const chain = screen.getByTestId("sunzi-deduction-chain");
+    const nodes = chain.querySelectorAll(".sunzi-chain__node");
+
+    // 四幕全部串成一条链，不拆成孤立的「机理 / 结果」两段。
+    expect(nodes).toHaveLength(4);
+    // 环节带因果连接词与关键节点标注，读者能看清先后与因果。
+    expect(chain.textContent).toMatch(/因而|进而|最终/);
+    expect(chain.textContent).toContain("起点态势");
+    expect(chain.textContent).toContain("终点结果");
+
+    // 当前环随播放推进；点击某环即跳回对应幕（手动定位）。
+    const current = chain.querySelector('[data-current="true"] .sunzi-chain__node');
+    expect(current).toBeTruthy();
+    fireEvent.click(nodes[2]);
+    expect(chain.querySelector(".sunzi-progress, [data-current='true']")).toBeTruthy();
+    expect(screen.getByTestId("sunzi-bottom").textContent).toMatch(/第 3 幕/);
+  });
+
+  it("生僻字在字后直接补拼音（不重复该字）", () => {
+    render(<SunziPage />);
+    const left = screen.getByRole("navigation", { name: "三十六计目录" });
+
+    // 第 24 计「假道伐虢」含生僻字「虢」，点开应在字后附拼音 guó。
+    fireEvent.click(within(left).getByRole("button", { name: /24\. 假道伐虢/ }));
+    const detail = screen.getByTestId("sunzi-stratagem-detail");
+    const py = detail.querySelector(".sunzi-py");
+    expect(py).toBeTruthy();
+    expect(py?.textContent).toBe("guó");
+    // 注音紧跟在「虢」后：DOM 里是 虢 + <i class=sunzi-py>guó</i>，不重复写一个「虢」。
+    expect(detail.textContent).toContain("假道伐虢guó");
+  });
+
   it("右侧给出有正史出处的案例，并说明史籍三役与三十六计的关系", () => {
     render(<SunziPage />);
     const left = screen.getByRole("navigation", { name: "三十六计目录" });
@@ -199,7 +236,7 @@ describe("SunziPage 三十六计沙盘", () => {
       expect.stringContaining("https://"),
     );
 
-    fireEvent.click(within(left).getByRole("button", { name: "24. 假道伐虢" }));
+    fireEvent.click(within(left).getByRole("button", { name: /24\. 假道伐虢/ }));
     expect(screen.getByTestId("sunzi-historical-case")).toHaveTextContent("晋假道于虞以伐虢");
     expect(screen.getByTestId("sunzi-historical-case")).toHaveTextContent("《左传·僖公五年》");
 

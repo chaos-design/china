@@ -434,7 +434,7 @@ export function SandTable({
         </span>
       </div>
 
-      {/* 读图注释：阵营口径 + 线型画法 + 本幕机动性质，常驻画面。 */}
+      {/* 阵营图例：随内容展示——阵营常驻，箭头读图口径仅在本幕有进攻箭时出现。 */}
       <div aria-hidden="true" className="sunzi-board__legend">
         {battle.forces.map((force) => (
           <p className="sunzi-board__force" data-side={force.side} key={force.id}>
@@ -443,31 +443,38 @@ export function SandTable({
             <span>{force.hint}</span>
           </p>
         ))}
-        <p className="sunzi-board__legend-reading">
-          箭头所指即进攻方向：朱为我军，黛青为敌军；实线主攻、虚线佯动、复线追击
-        </p>
+        {step.moves.length > 0 ? (
+          <p className="sunzi-board__legend-reading">
+            箭头所指即进攻方向：朱为我军，黛青为敌军；实线主攻、虚线佯动、复线追击
+          </p>
+        ) : null}
       </div>
-      <div aria-hidden="true" className="sunzi-board__readout" data-testid="sunzi-board-readout">
-        <p className="sunzi-board__readout-head">
-          本幕机动判读
-          <span className="sunzi-board__held">
-            我方控 {step.held.length} 区 · 敌方控 {battle.regions.length - step.held.length} 区
-          </span>
-        </p>
-        <ul>
-          {step.moves.map((move) => {
-            const destination = nearestPlace(move.to);
-            return (
-              <li data-side={move.side} key={move.id}>
-                <span className="sunzi-board__move-side">{forceName(move.side)}</span>
-                <KindGlyph kind={move.kind} />
-                <span className="sunzi-board__move-kind">{MOVE_KIND_LABEL[move.kind]}</span>
-                {destination ? <span className="sunzi-board__move-to">→ {destination}</span> : null}
-              </li>
-            );
-          })}
-        </ul>
-      </div>
+      {/* 本幕机动判读：只有本幕确实有机动（moves）时才展示，避免空卡。 */}
+      {step.moves.length > 0 ? (
+        <div aria-hidden="true" className="sunzi-board__readout" data-testid="sunzi-board-readout">
+          <p className="sunzi-board__readout-head">
+            本幕机动判读
+            <span className="sunzi-board__held">
+              我方控 {step.held.length} 区 · 敌方控 {battle.regions.length - step.held.length} 区
+            </span>
+          </p>
+          <ul>
+            {step.moves.map((move) => {
+              const destination = nearestPlace(move.to);
+              return (
+                <li data-side={move.side} key={move.id}>
+                  <span className="sunzi-board__move-side">{forceName(move.side)}</span>
+                  <KindGlyph kind={move.kind} />
+                  <span className="sunzi-board__move-kind">{MOVE_KIND_LABEL[move.kind]}</span>
+                  {destination ? (
+                    <span className="sunzi-board__move-to">→ {destination}</span>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
     </div>
   );
 }

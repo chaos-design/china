@@ -62,14 +62,14 @@ function hashId(text: string) {
 function makeHeight(seed: number) {
   const random = mulberry32(seed);
   const hills: Array<{ h: number; r: number; up: boolean; x: number; z: number }> = [];
-  for (let i = 0; i < 9; i += 1) {
+  for (let i = 0; i < 11; i += 1) {
     const up = i % 3 !== 1;
     hills.push({
-      h: up ? 0.7 + random() * 1.1 : 0.35 + random() * 0.5,
-      r: 2.6 + random() * 3.2,
+      h: up ? 1.1 + random() * 1.6 : 0.5 + random() * 0.7,
+      r: 3.0 + random() * 4.0,
       up,
-      x: (random() - 0.5) * WORLD_W * 0.9,
-      z: (random() - 0.5) * WORLD_D * 0.9,
+      x: (random() - 0.5) * WORLD_W * 0.95,
+      z: (random() - 0.5) * WORLD_D * 0.95,
     });
   }
   return (x: number, z: number) => {
@@ -79,6 +79,9 @@ function makeHeight(seed: number) {
       const fall = Math.max(0, 1 - dist / hill.r);
       y += hill.up ? fall * fall * hill.h : -fall * hill.h * 0.5;
     }
+    // 中央战事区压平，起伏集中在四周——看得清地形又不挡兵。
+    const center = Math.hypot(x, z);
+    if (center < 10) y *= 0.3 + (center / 10) * 0.7;
     const edge = Math.max(Math.abs(x) / (WORLD_W / 2), Math.abs(z) / (WORLD_D / 2));
     if (edge > 0.82) y -= (edge - 0.82) * 6; // 四周边缘微微下沉，像展台坡口。
     return y;
@@ -163,14 +166,17 @@ export function createSunziDiorama(
 
   const palette = readPalette(document.documentElement);
   const colors = {
-    greenLow: new THREE.Color(0x6f9a4e),
-    greenHigh: new THREE.Color(0x9fca6f),
-    greenMeadow: new THREE.Color(0x86b25c),
+    // 草地（低处）统一绿、山川（高处）统一灰、河流统一蓝——三色分区，立体感更强。
+    grassLow: new THREE.Color(0x7fa85a),
+    grassMeadow: new THREE.Color(0x86b25c),
+    rockLow: new THREE.Color(0x9a948c),
+    rockHigh: new THREE.Color(0xbcb6ac),
     treeTrunk: new THREE.Color(0x7a5a3a),
     treeLeaf: new THREE.Color(0x4f7a34),
     stone: new THREE.Color(0xc8c2b4),
     wall: new THREE.Color(0xb7ae9c),
     roof: new THREE.Color(0x5a6470),
+    river: new THREE.Color(0x3f7fbf),
     wood: new THREE.Color(0x9a6a3a).lerp(new THREE.Color(palette.ochre), 0.25),
     a: new THREE.Color(palette.vermillion),
     b: new THREE.Color(palette.blueprint),
@@ -228,11 +234,13 @@ export function createSunziDiorama(
       const y = pos.getY(i);
       const z = pos.getZ(i);
       const slope = 1 - normal.getY(i);
-      const hNorm = THREE.MathUtils.clamp((y + 0.6) / 1.8, 0, 1);
-      tmp.copy(colors.greenLow).lerp(colors.greenHigh, hNorm * 0.7);
-      tmp.lerp(colors.greenMeadow, slope * 0.5);
+      // 低处草地绿 → 高处山川灰：以高度为界做颜色过渡，让起伏一眼看出立体。
+      const grassness = THREE.MathUtils.clamp(1 - (y + 0.6) / 1.4, 0, 1);
+      tmp.copy(colors.rockLow).lerp(colors.rockHigh, THREE.MathUtils.clamp((y + 0.6) / 1.4, 0, 1));
+      tmp.lerp(colors.grassLow, grassness);
+      tmp.lerp(colors.grassMeadow, slope * 0.45);
       const center = 1 - THREE.MathUtils.clamp(Math.hypot(x, z) / 14, 0, 1);
-      tmp.lerp(colors.greenMeadow, center * 0.4);
+      tmp.lerp(colors.grassMeadow, center * 0.3);
       color[i * 3] = tmp.r;
       color[i * 3 + 1] = tmp.g;
       color[i * 3 + 2] = tmp.b;
@@ -277,33 +285,6 @@ export function createSunziDiorama(
     glass.position.set(0, 3.2, 0);
     glass.renderOrder = 5;
     terrainGroup.add(glass);
-  }
-
-  function makeTitleSprite(text: string) {
-    const canvas = document.createElement("canvas");
-    canvas.width = 1024;
-    canvas.height = 160;
-    const ctx = canvas.getContext("2d");
-    if (ctx) {
-      ctx.fillStyle = "rgba(246,243,236,0.92)";
-      ctx.fillRect(8, 8, 1008, 144);
-      ctx.strokeStyle = "rgba(60,52,44,0.5)";
-      ctx.lineWidth = 4;
-      ctx.strokeRect(8, 8, 1008, 144);
-      ctx.fillStyle = "rgba(40,36,30,0.9)";
-      ctx.font = '600 68px "Kaiti SC","KaiTi","STKaiti","Songti SC",serif';
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(text, 512, 84);
-    }
-    const texture = new THREE.CanvasTexture(canvas);
-    const sprite = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false }),
-    );
-    sprite.scale.set(16, 2.5, 1);
-    sprite.position.set(0, WORLD_D / 2 + 0.4, 4.6);
-    sprite.renderOrder = 20;
-    terrainGroup.add(sprite);
   }
 
   function buildStatic(battle: MapScene, height: (x: number, z: number) => number) {
@@ -357,12 +338,12 @@ export function createSunziDiorama(
       });
       const curve = new THREE.CatmullRomCurve3(points);
       const tube = new THREE.Mesh(
-        new THREE.TubeGeometry(curve, 40, 0.34, 6, false),
+        new THREE.TubeGeometry(curve, 40, 0.34, 8, false),
         new THREE.MeshStandardMaterial({
-          color: colors.b.clone().offsetHSL(0, -0.1, -0.05),
-          roughness: 0.6,
+          color: colors.river,
+          roughness: 0.5,
           transparent: true,
-          opacity: 0.85,
+          opacity: 0.9,
         }),
       );
       content.add(tube);
@@ -605,7 +586,6 @@ export function createSunziDiorama(
     buildTerrain(height);
     buildFrame();
     buildStatic(next.battle, height);
-    makeTitleSprite(`孙子兵法 · ${next.battle.name}`);
     dynamic = new THREE.Group();
     scene.add(dynamic);
     buildRegions(next.step, next.battle);

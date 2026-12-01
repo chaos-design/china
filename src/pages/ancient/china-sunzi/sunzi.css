@@ -301,7 +301,7 @@
   margin-left: 0.5rem;
 }
 
-/* 画面内的军语读图条：阵营口径、军标画法与本幕机动性质常驻，不随 WebGL / SVG 路径改变。 */
+/* 画面内的军语读图条：阵营口径、军标画法常驻角落，不遮 3D 沙盘中央战事。 */
 .sunzi-board__legend,
 .sunzi-board__readout {
   background: hsl(var(--paper) / 0.9);
@@ -312,13 +312,14 @@
     inset 0 0 0 1px hsl(var(--paper));
   font-family: var(--font-body);
   font-size: 0.82rem;
-  left: 1rem;
+  max-width: min(18rem, 42%);
   padding: 0.5rem 0.65rem;
   pointer-events: none;
   position: absolute;
   z-index: 4;
 }
 
+/* 阵营图例：右上角，紧凑一块，不横跨整幅画面。 */
 .sunzi-board__legend {
   right: 1rem;
   top: 1rem;
@@ -367,9 +368,11 @@
   padding-top: 0.4rem;
 }
 
+/* 本幕机动判读：左下角，只在本幕有机动时出现，与右上图例对角分布，避开 3D 中央。 */
 .sunzi-board__readout {
-  bottom: 8.2rem;
-  max-width: min(21rem, 50%);
+  bottom: 1rem;
+  left: 1rem;
+  max-width: min(20rem, 46%);
 }
 
 .sunzi-board__readout-head {
@@ -809,8 +812,163 @@
   background: hsl(var(--vermillion) / 0.08);
 }
 
+/* 完整推演链：从起点到终点的因果链，环环相扣，当前环随播放高亮。 */
+.sunzi-chain {
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+  margin: 0.6rem 0 0;
+  padding: 0;
+}
+
+.sunzi-chain__item {
+  position: relative;
+}
+
+/* 环与环之间的因果连接：竖线 + 因果词，把链「连」起来而不是断开。 */
+.sunzi-chain__link {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 1.1rem;
+  margin: 0 0 0.1rem 1.1rem;
+  position: relative;
+}
+
+.sunzi-chain__link-glyph {
+  background: var(--sunzi-a);
+  content: "";
+  display: inline-block;
+  height: 0.55rem;
+  width: 0.12rem;
+}
+
+.sunzi-chain__item:not(:first-child) .sunzi-chain__link {
+  margin-left: 1.05rem;
+}
+
+.sunzi-chain__link-word {
+  color: var(--sunzi-ink-soft);
+  font-family: var(--font-body);
+  font-size: 0.66rem;
+  font-style: normal;
+  line-height: 1;
+}
+
+/* 每个环节：起点态势 / 关键节点 / 终点结果，环内是 态势→决策→结果。 */
+.sunzi-chain__node {
+  background: hsl(var(--paper) / 0.6);
+  border: 1px solid var(--sunzi-line);
+  border-radius: 0.35rem;
+  display: block;
+  padding: 0.45rem 0.55rem;
+  text-align: left;
+  transition:
+    background 240ms ease,
+    border-color 240ms ease;
+}
+
+.sunzi-chain__item[data-current="true"] .sunzi-chain__node {
+  background: hsl(var(--vermillion) / 0.09);
+  border-color: hsl(var(--vermillion) / 0.5);
+}
+
+.sunzi-chain__item[data-current="true"] .sunzi-chain__link-glyph {
+  background: hsl(var(--vermillion) / 0.7);
+}
+
+.sunzi-chain__marker {
+  align-items: center;
+  display: flex;
+  gap: 0.4rem;
+  margin-bottom: 0.3rem;
+}
+
+.sunzi-chain__num {
+  align-items: center;
+  background: hsl(var(--ink));
+  border-radius: 0.5rem;
+  color: hsl(var(--paper));
+  display: inline-flex;
+  font-family: var(--font-body);
+  font-size: 0.7rem;
+  font-weight: 600;
+  height: 1.1rem;
+  justify-content: center;
+  width: 1.1rem;
+}
+
+.sunzi-chain__item[data-current="true"] .sunzi-chain__num {
+  background: hsl(var(--vermillion));
+}
+
+.sunzi-chain__role {
+  color: var(--sunzi-ink-soft);
+  font-family: var(--font-kai);
+  font-size: 0.72rem;
+}
+
+.sunzi-chain__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.5rem;
+}
+
+.sunzi-chain__title {
+  color: hsl(var(--ink));
+  font-family: var(--font-kai);
+  font-size: 0.9rem;
+}
+
+.sunzi-chain__sit {
+  color: var(--sunzi-ink-soft);
+  font-size: 0.72rem;
+}
+
+.sunzi-chain__reason,
+.sunzi-chain__result {
+  display: flex;
+  gap: 0.4rem;
+  margin-top: 0.28rem;
+}
+
+.sunzi-chain__tag {
+  align-self: start;
+  border-radius: 0.2rem;
+  font-family: var(--font-body);
+  font-size: 0.62rem;
+  line-height: 1.4;
+  padding: 0.05rem 0.3rem;
+}
+
+.sunzi-chain__reason .sunzi-chain__tag {
+  background: color-mix(in srgb, var(--sunzi-a) 18%, transparent);
+  color: var(--sunzi-a);
+}
+
+.sunzi-chain__result .sunzi-chain__tag {
+  background: color-mix(in srgb, hsl(var(--ink)) 14%, transparent);
+  color: var(--sunzi-ink-soft);
+}
+
+.sunzi-chain__text {
+  color: hsl(var(--ink) / 0.86);
+  font-size: 0.75rem;
+  line-height: 1.55;
+}
+
 .sunzi-source {
   color: var(--sunzi-ink-soft);
+}
+
+/* 生僻字注音：紧跟字后的小号斜体拼音，不重复该字本身。 */
+.sunzi-py {
+  color: var(--sunzi-ink-soft);
+  font-family: var(--font-body);
+  font-size: 0.55em;
+  font-style: italic;
+  margin-left: 0.12em;
+  vertical-align: super;
 }
 
 .sunzi-group {
