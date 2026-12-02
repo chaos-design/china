@@ -143,11 +143,12 @@ export function createSunziDiorama(
   controls.maxPolarAngle = 1.05;
   controls.target.set(0, 0.4, 0);
 
-  scene.add(new THREE.AmbientLight(0xffffff, 0.86));
-  const keyLight = new THREE.DirectionalLight(0xfff4e0, 0.95);
-  keyLight.position.set(16, 30, 14);
+  scene.add(new THREE.AmbientLight(0xffffff, 0.62));
+  const keyLight = new THREE.DirectionalLight(0xfff0d6, 1.15);
+  keyLight.position.set(18, 32, 16);
   keyLight.castShadow = true;
   keyLight.shadow.mapSize.set(2048, 2048);
+  keyLight.shadow.bias = -0.0005;
   const shadowCam = keyLight.shadow.camera;
   shadowCam.near = 1;
   shadowCam.far = 90;
@@ -166,18 +167,22 @@ export function createSunziDiorama(
 
   const palette = readPalette(document.documentElement);
   const colors = {
-    // 草地（低处）统一绿、山川（高处）统一灰、河流统一蓝——三色分区，立体感更强。
-    grassLow: new THREE.Color(0x7fa85a),
-    grassMeadow: new THREE.Color(0x86b25c),
-    rockLow: new THREE.Color(0x9a948c),
-    rockHigh: new THREE.Color(0xbcb6ac),
-    treeTrunk: new THREE.Color(0x7a5a3a),
-    treeLeaf: new THREE.Color(0x4f7a34),
-    stone: new THREE.Color(0xc8c2b4),
-    wall: new THREE.Color(0xb7ae9c),
-    roof: new THREE.Color(0x5a6470),
-    river: new THREE.Color(0x3f7fbf),
-    wood: new THREE.Color(0x9a6a3a).lerp(new THREE.Color(palette.ochre), 0.25),
+    // 草地（低处）绿、山川（高处）灰、河流蓝——三色分区；整体压暗提质感，避免发白。
+    grassLow: new THREE.Color(0x5f8a45),
+    grassMid: new THREE.Color(0x71995a),
+    grassDry: new THREE.Color(0x8a9a5b),
+    rockLow: new THREE.Color(0x8a847a),
+    rockHigh: new THREE.Color(0xa8a296),
+    rockScree: new THREE.Color(0x9aa08f),
+    treeTrunk: new THREE.Color(0x6a4d31),
+    treeLeafA: new THREE.Color(0x4a6f30),
+    treeLeafB: new THREE.Color(0x6a8f48),
+    stone: new THREE.Color(0xb8b2a4),
+    wall: new THREE.Color(0xa89f8e),
+    roof: new THREE.Color(0x505a66),
+    river: new THREE.Color(0x2f6fb0),
+    riverShore: new THREE.Color(0x7aa8cc),
+    wood: new THREE.Color(0x8a5c30).lerp(new THREE.Color(palette.ochre), 0.2),
     a: new THREE.Color(palette.vermillion),
     b: new THREE.Color(palette.blueprint),
     ink: new THREE.Color(palette.ink),
@@ -206,6 +211,7 @@ export function createSunziDiorama(
     });
   }
 
+  const TERRAIN_NOISE = makeHeight(0x5eed); // 独立噪声场，给地表加颗粒质感。
   function buildTerrain(height: (x: number, z: number) => number) {
     if (terrainHeight === height) return; // 同 battle 换幕不换地形。
     if (terrain) {
@@ -235,12 +241,15 @@ export function createSunziDiorama(
       const z = pos.getZ(i);
       const slope = 1 - normal.getY(i);
       // 低处草地绿 → 高处山川灰：以高度为界做颜色过渡，让起伏一眼看出立体。
-      const grassness = THREE.MathUtils.clamp(1 - (y + 0.6) / 1.4, 0, 1);
-      tmp.copy(colors.rockLow).lerp(colors.rockHigh, THREE.MathUtils.clamp((y + 0.6) / 1.4, 0, 1));
-      tmp.lerp(colors.grassLow, grassness);
-      tmp.lerp(colors.grassMeadow, slope * 0.45);
-      const center = 1 - THREE.MathUtils.clamp(Math.hypot(x, z) / 14, 0, 1);
-      tmp.lerp(colors.grassMeadow, center * 0.3);
+      const hNorm = THREE.MathUtils.clamp((y + 0.6) / 1.4, 0, 1);
+      const grassness = THREE.MathUtils.clamp(1 - hNorm, 0, 1);
+      // 基色：低处草绿、坡地干草、高处灰岩，按高度混合。
+      tmp.copy(colors.grassLow).lerp(colors.rockLow, hNorm);
+      tmp.lerp(colors.grassDry, slope * 0.5);
+      tmp.lerp(colors.rockScree, Math.max(0, hNorm - 0.5) * 0.6);
+      // 加一点确定性噪声颗粒，草地/岩面不再一片纯色的发白死板。
+      const n = THREE.MathUtils.clamp(0.5 + TERRAIN_NOISE(x * 1.4, z * 1.4) * 0.55, 0, 1);
+      tmp.lerp(colors.grassMid, grassness * (n - 0.5) * 0.7);
       color[i * 3] = tmp.r;
       color[i * 3 + 1] = tmp.g;
       color[i * 3 + 2] = tmp.b;
@@ -248,7 +257,7 @@ export function createSunziDiorama(
     geometry.setAttribute("color", new THREE.BufferAttribute(color, 3));
     terrain = new THREE.Mesh(
       geometry,
-      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }),
+      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0 }),
     );
     terrain.receiveShadow = true;
     terrainGroup.add(terrain);
@@ -296,27 +305,42 @@ export function createSunziDiorama(
     content = new THREE.Group();
     terrainGroup.add(content);
 
-    // 树木：散布绿坡，中央留白给战事。
-    const trunkGeo = new THREE.CylinderGeometry(0.09, 0.12, 0.5, 6);
-    const leafGeo = new THREE.ConeGeometry(0.42, 0.9, 7);
-    const trunkMat = new THREE.MeshStandardMaterial({ color: colors.treeTrunk, roughness: 0.9 });
-    const leafMat = new THREE.MeshStandardMaterial({ color: colors.treeLeaf, roughness: 0.9 });
+    // 树木：散布绿坡，中央留白给战事。每棵树两层锥体（深+浅绿）+ 干，颜色略有差异。
+    const trunkGeo = new THREE.CylinderGeometry(0.08, 0.11, 0.42, 6);
+    const leafGeo = new THREE.ConeGeometry(0.44, 0.95, 8);
+    const leafGeo2 = new THREE.ConeGeometry(0.32, 0.7, 8);
+    const trunkMat = new THREE.MeshStandardMaterial({ color: colors.treeTrunk, roughness: 0.95 });
     const random = mulberry32(hashId(battle.id));
-    for (let i = 0; i < 52; i += 1) {
+    const leafRandom = mulberry32(hashId(battle.id) ^ 0x9e37);
+    for (let i = 0; i < 54; i += 1) {
       const x = (random() - 0.5) * (WORLD_W - 2);
       const z = (random() - 0.5) * (WORLD_D - 2);
       if (Math.hypot(x, z) < 8 && i % 2 === 0) continue;
       const y = height(x, z);
-      const s = 0.7 + random() * 0.8;
+      const s = 0.7 + random() * 0.85;
+      // 每棵树叶色在深绿↔浅绿间随机取，形成疏密不一的质感。
+      const tone = leafRandom();
+      const leafMat = new THREE.MeshStandardMaterial({
+        color: colors.treeLeafA.clone().lerp(colors.treeLeafB, tone),
+        roughness: 0.88,
+      });
+      const leaf2Mat = new THREE.MeshStandardMaterial({
+        color: colors.treeLeafA.clone().lerp(colors.treeLeafB, tone * 0.6),
+        roughness: 0.85,
+      });
       const trunk = new THREE.Mesh(trunkGeo, trunkMat);
-      trunk.position.set(x, y + 0.25 * s, z);
+      trunk.position.set(x, y + 0.21 * s, z);
       trunk.scale.setScalar(s);
       trunk.castShadow = true;
       const leaf = new THREE.Mesh(leafGeo, leafMat);
-      leaf.position.set(x, y + 0.9 * s, z);
+      leaf.position.set(x, y + 0.82 * s, z);
       leaf.scale.setScalar(s);
       leaf.castShadow = true;
-      content.add(trunk, leaf);
+      const leaf2 = new THREE.Mesh(leafGeo2, leaf2Mat);
+      leaf2.position.set(x, y + 1.18 * s, z);
+      leaf2.scale.setScalar(s);
+      leaf2.castShadow = true;
+      content.add(trunk, leaf, leaf2);
     }
 
     for (const place of battle.places) {
@@ -337,13 +361,26 @@ export function createSunziDiorama(
         return new THREE.Vector3(x, height(x, z) + 0.05, z);
       });
       const curve = new THREE.CatmullRomCurve3(points);
+      // 岸边浅水带（更宽更浅，露出河床），叠上更窄的深水河道，有深浅两层质感。
+      const shore = new THREE.Mesh(
+        new THREE.TubeGeometry(curve, 48, 0.62, 10, false),
+        new THREE.MeshStandardMaterial({
+          color: colors.riverShore,
+          roughness: 0.45,
+          transparent: true,
+          opacity: 0.82,
+        }),
+      );
+      shore.position.y = -0.02;
+      content.add(shore);
       const tube = new THREE.Mesh(
-        new THREE.TubeGeometry(curve, 40, 0.34, 8, false),
+        new THREE.TubeGeometry(curve, 48, 0.34, 10, false),
         new THREE.MeshStandardMaterial({
           color: colors.river,
-          roughness: 0.5,
+          roughness: 0.35,
+          metalness: 0.1,
           transparent: true,
-          opacity: 0.9,
+          opacity: 0.95,
         }),
       );
       content.add(tube);
@@ -597,6 +634,12 @@ export function createSunziDiorama(
   // 行军补间：同 battle 换幕时，部队朝新落点滑动。
   let transition: { start: number; duration: number } | null = null;
   function startMarch(speed: number) {
+    // 每段行军都从「部队当前位置」出发，不回到初始点——一步走完接着下一步走。
+    for (const group of unitNodes.values()) {
+      const m = group as unknown as { __sx?: number; __sz?: number };
+      m.__sx = group.position.x;
+      m.__sz = group.position.z;
+    }
     if (reduceMotion) return;
     transition = { start: performance.now(), duration: 1900 / Math.max(0.5, speed) };
     if (!rafId) rafId = requestAnimationFrame(tick);
@@ -641,17 +684,30 @@ export function createSunziDiorama(
   }
   let currentData = initial;
 
+  // 沙盘适配可视区：按容器宽高比算出「恰好容纳整个沙盘」的距离，zoom=1 即全览。
+  const FOV = camera.fov * (Math.PI / 180);
+  const BOUND_R = 29; // 含木框/玻璃罩的包围球半径（世界单位）。
+  function fitDistance(view: "sand" | "top") {
+    const aspect = camera.aspect || 1.4;
+    const vFov = FOV;
+    const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
+    const minFov = view === "top" ? hFov : Math.min(vFov, hFov);
+    // 留出 8% 余量，避免贴边。
+    return (BOUND_R / Math.sin(minFov / 2)) * 1.08;
+  }
+
   function applyView(view: "sand" | "top", zoom: number) {
-    const dist = (view === "top" ? 34 : 40) / THREE.MathUtils.clamp(zoom, 0.6, 2.4);
-    const polar = view === "top" ? 0.15 : 0.62;
+    const base = fitDistance(view);
+    const dist = base / THREE.MathUtils.clamp(zoom, 0.6, 2.4);
+    const polar = view === "top" ? 0.12 : 0.62;
     const az = view === "top" ? 0.14 : 0.5;
     camera.position.set(
       controls.target.x + dist * Math.sin(az) * Math.sin(polar),
       controls.target.y + dist * Math.cos(polar),
       controls.target.z + dist * Math.cos(az) * Math.sin(polar),
     );
-    controls.minDistance = dist * 0.5;
-    controls.maxDistance = dist * 2.2;
+    controls.minDistance = dist * 0.4;
+    controls.maxDistance = base * 1.8;
     controls.update();
     appliedView = view;
   }
@@ -663,13 +719,16 @@ export function createSunziDiorama(
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    // 视口尺寸变了就重算全览距离（除非用户手动缩放过）。
+    if (lastZoom === initial.zoom && appliedView) applyView(appliedView, lastZoom);
   }
   const observer = new ResizeObserver(resize);
   observer.observe(container);
 
+  // 先按可视区定相机宽高比，再套用全览视图，保证初始就能看全整个沙盘。
+  resize();
   rebuild(initial);
   applyView(initial.view, initial.zoom);
-  resize();
   rafId = requestAnimationFrame(tick);
 
   return {
