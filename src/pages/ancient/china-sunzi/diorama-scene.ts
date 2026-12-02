@@ -494,6 +494,9 @@ export function createSunziDiorama(
           roughness: isCurrent ? 0.5 : 0.8,
           transparent: true,
           opacity: isCurrent ? 0.95 : 0.26,
+          // 行动箭是读图标注层：水面、山体、树木都不应把它盖住。
+          depthTest: false,
+          depthWrite: false,
         });
         const tube = new THREE.Mesh(
           new THREE.TubeGeometry(
@@ -505,11 +508,13 @@ export function createSunziDiorama(
           ),
           mat,
         );
+        tube.renderOrder = 2;
         dynamic?.add(tube);
         const tangent = curve.getTangent(1).normalize();
         const cone = new THREE.Mesh(new THREE.ConeGeometry(isCurrent ? 0.5 : 0.4, 1.1, 10), mat);
         cone.position.copy(curve.getPoint(1));
         cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tangent);
+        cone.renderOrder = 2;
         dynamic?.add(cone);
       }
     }

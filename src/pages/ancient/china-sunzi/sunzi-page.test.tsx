@@ -36,19 +36,24 @@ describe("SunziPage 三十六计沙盘", () => {
     expect(boardLabel()).toContain("布势");
   });
 
-  it("页面 header 常驻全宽，底部「目录」按钮可悬浮展开 / 收起目录", () => {
+  it("底部播放区按「目录 · 标题 · 上一计 / 下一计」排列，目录不带箭头", () => {
     render(<SunziPage />);
     const header = screen.getByTestId("sunzi-header");
     const bottom = screen.getByTestId("sunzi-bottom");
     const left = screen.getByTestId("sunzi-left");
     const toggle = screen.getByTestId("sunzi-menu-toggle");
+    const meta = bottom.querySelector(".sunzi-bottom__meta") as HTMLElement;
+    const prev = within(bottom).getByRole("button", { name: "上一计" });
 
-    // header 常驻；目录开关跟「上一计 / 下一计」一起落在底部播放区，默认展开叠在沙盘上。
+    // header 常驻；目录只显示文字，排在标题与上一计 / 下一计之前。
     expect(header).toHaveTextContent("孙子兵法沙盘");
     expect(bottom).toContainElement(toggle);
+    expect(toggle.querySelector("svg")).toBeNull();
+    expect(toggle.compareDocumentPosition(meta) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(meta.compareDocumentPosition(prev) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(left).toHaveAttribute("data-open", "true");
 
-    // 点收起：目录收起成底部那个按钮。
+    // 点收起：目录收起成底部那个文字按钮。
     fireEvent.click(toggle);
     expect(left).toHaveAttribute("data-open", "false");
     expect(toggle).toHaveAttribute("aria-expanded", "false");

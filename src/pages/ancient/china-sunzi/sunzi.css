@@ -95,10 +95,6 @@
   min-width: 0;
 }
 
-.sunzi-menu-toggle .lucide-chevron-left {
-  color: var(--sunzi-a);
-}
-
 .sunzi-header__meta {
   flex: none;
   min-width: 0;

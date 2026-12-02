@@ -366,6 +366,18 @@ export function SunziPage() {
       </aside>
 
       <div className="sunzi-bottom" data-testid="sunzi-bottom">
+        <button
+          aria-expanded={menuOpen}
+          aria-label={menuOpen ? "收起三十六计目录" : "展开三十六计目录"}
+          className="sunzi-chip sunzi-menu-toggle font-body text-xs"
+          data-testid="sunzi-menu-toggle"
+          onClick={() => setMenuOpen((open) => !open)}
+          title={menuOpen ? "收起目录" : "展开目录"}
+          type="button"
+        >
+          目录
+        </button>
+
         <div className="sunzi-bottom__meta">
           <p className="font-kai text-sm text-ink">{scene.name}</p>
           <p className="font-body text-muted-foreground text-xs">
@@ -381,6 +393,29 @@ export function SunziPage() {
             </span>
           </p>
         </div>
+
+        <fieldset aria-label="快速切换计谋" className="sunzi-group flex items-center gap-1">
+          <button
+            aria-label="上一计"
+            className="sunzi-chip inline-flex items-center gap-1 justify-center font-body text-xs"
+            onClick={() => stepStratagem(-1)}
+            title="上一计"
+            type="button"
+          >
+            <ChevronLeft aria-hidden="true" className="h-3.5 w-3.5" />
+            <span>上一计</span>
+          </button>
+          <button
+            aria-label="下一计"
+            className="sunzi-chip inline-flex items-center gap-1 justify-center font-body text-xs"
+            onClick={() => stepStratagem(1)}
+            title="下一计"
+            type="button"
+          >
+            <span>下一计</span>
+            <ChevronRight aria-hidden="true" className="h-3.5 w-3.5" />
+          </button>
+        </fieldset>
 
         <fieldset
           aria-label="战役四幕"
@@ -455,44 +490,6 @@ export function SunziPage() {
             type="button"
           >
             <SkipForward aria-hidden="true" className="h-3.5 w-3.5" />
-          </button>
-        </fieldset>
-
-        <fieldset aria-label="计谋切换与目录" className="sunzi-group flex items-center gap-1">
-          <button
-            aria-label="上一计"
-            className="sunzi-chip inline-flex items-center gap-1 justify-center font-body text-xs"
-            onClick={() => stepStratagem(-1)}
-            title="上一计"
-            type="button"
-          >
-            <ChevronLeft aria-hidden="true" className="h-3.5 w-3.5" />
-            <span>上一计</span>
-          </button>
-          <button
-            aria-label="下一计"
-            className="sunzi-chip inline-flex items-center gap-1 justify-center font-body text-xs"
-            onClick={() => stepStratagem(1)}
-            title="下一计"
-            type="button"
-          >
-            <span>下一计</span>
-            <ChevronRight aria-hidden="true" className="h-3.5 w-3.5" />
-          </button>
-          <button
-            aria-expanded={menuOpen}
-            aria-label={menuOpen ? "收起三十六计目录" : "展开三十六计目录"}
-            className="sunzi-chip sunzi-menu-toggle inline-flex items-center gap-1 justify-center font-body text-xs"
-            data-testid="sunzi-menu-toggle"
-            onClick={() => setMenuOpen((open) => !open)}
-            title={menuOpen ? "收起目录" : "展开目录"}
-            type="button"
-          >
-            <ChevronLeft
-              aria-hidden="true"
-              className={cn("h-3.5 w-3.5 transition-transform", !menuOpen && "-rotate-90")}
-            />
-            <span>目录</span>
           </button>
         </fieldset>
 
