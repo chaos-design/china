@@ -252,23 +252,32 @@ export function ChronicleMapPanel({
         </svg>
         <span>N</span>
       </div>
-      {/* 控制图例卡（控制条与图例合并为一枚）：年月 + 在场政权 + 各政权色块都城 + 符号说明 */}
-      <aside className="tch-map-legend" aria-label="疆域图例">
+      {/* 左上控制图例卡（原控制条 + 图例合并，保留展开/折叠）：
+          折叠 = 原「读数章」：年月 + 在场政权 chip 行水平居中；
+          展开 = 朝代标题（带年号）+ 各政权色块·都城 + 符号说明。 */}
+      <details className="tch-map-legend" aria-label="疆域图例">
+        <summary>
+          {/* chips 单独成组内部换行；箭头是它旁边的固定项，永远停在主行最右，
+              不会因 chip 过多被挤到第二行（原生 <details> 标记已用 CSS 隐藏）。 */}
+          <div className="tch-control-chips">
+            <span className="tch-control-date">{formatYearMonth(date)}</span>
+            {resolved.activePolities.map((entry) => (
+              <span key={entry.polity.id} className="tch-control-chip">
+                <i style={{ background: entry.polity.color }} />
+                {entry.polity.name}
+                {entry.absorbedNames.length > 0 ? <em>+{entry.absorbedNames.length}</em> : null}
+              </span>
+            ))}
+            {simulatingWarId ? <span className="tch-control-sim">推演中</span> : null}
+          </div>
+          <span className="tch-control-expand" aria-hidden="true">
+            ▾
+          </span>
+        </summary>
         <h3>
           {period.display ?? period.name}
           {reignEra ? ` · ${reignEra}` : ""}
         </h3>
-        <div className="tch-control-head">
-          <span className="tch-control-date">{formatYearMonth(date)}</span>
-          {resolved.activePolities.map((entry) => (
-            <span key={entry.polity.id} className="tch-control-chip">
-              <i style={{ background: entry.polity.color }} />
-              {entry.polity.name}
-              {entry.absorbedNames.length > 0 ? <em>+{entry.absorbedNames.length}</em> : null}
-            </span>
-          ))}
-          {simulatingWarId ? <span className="tch-control-sim">推演中</span> : null}
-        </div>
         <ul>
           {legendPolities.map((entry) => (
             <li key={entry.id}>
@@ -301,7 +310,7 @@ export function ChronicleMapPanel({
             <i>◌</i>羁縻
           </span>
         </div>
-      </aside>
+      </details>
       <section
         className={cn("tch-battle-inset", !insetOpen && "is-collapsed")}
         aria-label={

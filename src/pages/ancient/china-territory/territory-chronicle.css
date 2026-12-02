@@ -4064,18 +4064,48 @@
   stroke-linecap: round;
 }
 
-/* ---------- 控制图例卡（控制条 + 图例合并）：年月 + 政权行在卡内换行铺开 ---------- */
-.tch-control-head {
+/* ---------- 控制图例卡（<details> 可展开/折叠）---------- */
+/* summary 行（年月 + 在场政权 chip + 推演中 + ▾）= 原「读数章」：横向铺开、可点。
+   箭头只有一个（自定义 .tch-control-expand）；原生 <details> 折叠标记
+   （左上那个 ▼）在 Chromium 里用 -webkit 与标准两套伪元素彻底隐藏，避免「两个箭头」。 */
+.tch-map-legend > summary {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  gap: 6px;
+  list-style: none;
+  cursor: pointer;
+}
+.tch-map-legend > summary::-webkit-details-marker {
+  display: none;
+}
+/* 原生 <details> 折叠标记由上面的 ::-webkit-details-marker 隐藏，箭头只剩
+   自定义的 .tch-control-expand 一个；它沿用基础 .tch-control-expand 的
+   margin-left:auto 贴到 summary 行最右，chips 换行也不会把它挤下去。 */
+/* chips 组内部换行，吃掉 summary 除箭头外的全部宽度。 */
+.tch-map-legend > summary .tch-control-chips {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 6px;
 }
-.tch-control-head .tch-control-date {
-  flex: 0 0 auto;
+/* 折叠态：紧凑成一枚居中「读数章」——只露 summary 行、内容水平居中、
+   箭头紧跟内容（不贴卡片右缘），即原来的效果。 */
+.tch-map-legend:not([open]) {
+  padding: 4px 10px;
 }
-.tch-control-head .tch-control-chip {
-  flex: 0 0 auto;
+.tch-map-legend:not([open]) > summary {
+  justify-content: center;
+}
+.tch-map-legend:not([open]) .tch-control-chips {
+  justify-content: center;
+}
+.tch-map-legend:not([open]) .tch-control-expand {
+  margin-left: 2px;
+  padding-left: 0;
 }
 
 /* ---------- 图集风格疆域：实色面 + 外圈色带 ---------- */
