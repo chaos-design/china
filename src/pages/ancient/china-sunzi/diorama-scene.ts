@@ -556,35 +556,37 @@ export function createSunziDiorama(
 
   function makeLabelSprite(text: string, tone: THREE.Color) {
     const canvas = document.createElement("canvas");
-    canvas.width = 256;
-    canvas.height = 80;
+    canvas.width = 320;
+    canvas.height = 100;
     const ctx = canvas.getContext("2d");
     if (ctx) {
-      ctx.fillStyle = "rgba(246,243,236,0.92)";
-      ctx.fillRect(6, 12, 244, 56);
-      ctx.strokeStyle = "rgba(50,44,38,0.5)";
-      ctx.lineWidth = 3;
-      ctx.strokeRect(6, 12, 244, 56);
+      ctx.fillStyle = "rgba(246,243,236,0.94)";
+      ctx.fillRect(8, 14, 304, 72);
+      ctx.strokeStyle = "rgba(50,44,38,0.55)";
+      ctx.lineWidth = 4;
+      ctx.strokeRect(8, 14, 304, 72);
       ctx.fillStyle = `#${tone.getHexString()}`;
-      ctx.fillRect(6, 12, 10, 56);
-      ctx.fillStyle = "rgba(30,30,30,0.9)";
-      ctx.font = '600 34px "Kaiti SC","KaiTi","STKaiti","Songti SC",serif';
+      ctx.fillRect(8, 14, 14, 72);
+      ctx.fillStyle = "rgba(26,24,22,0.94)";
+      ctx.font = '700 46px "Kaiti SC","KaiTi","STKaiti","Songti SC",serif';
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(text, 136, 40, 220);
+      ctx.fillText(text, 168, 50, 288);
     }
     const texture = new THREE.CanvasTexture(canvas);
     const sprite = new THREE.Sprite(
       new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false }),
     );
-    sprite.scale.set(3.2, 1, 1);
+    sprite.scale.set(4.4, 1.375, 1);
     return sprite;
   }
 
+  // 兵力部署常驻：部队一旦布防到场上就不再被清掉，下一幕若仍在场则滑到新落点，
+  // 若本幕没提到就停在原地保持原样式——时刻显示兵力部署，不做「先隐藏再出现」。
   function upsertUnits(step: BattleStep) {
-    const seen = new Set<string>();
+    const positions = new Map<string, { x: number; y: number }>();
+    for (const unit of step.units) positions.set(unit.id, { x: unit.x, y: unit.y });
     for (const unit of step.units) {
-      seen.add(unit.id);
       let group = unitNodes.get(unit.id);
       if (!group) {
         group = buildUnitToken(unit);
@@ -607,11 +609,17 @@ export function createSunziDiorama(
         marker.__sz = group.position.z;
       }
     }
+    // 本幕未提及但此前已布防的部队：停在最后已知位置，原地保持样式、不再补间。
     for (const [id, group] of unitNodes) {
-      if (!seen.has(id)) {
-        scene.remove(group);
-        disposeGroup(group);
-        unitNodes.delete(id);
+      if (!positions.has(id)) {
+        const marker = group as unknown as {
+          __tx?: number;
+          __tz?: number;
+          __sx?: number;
+          __sz?: number;
+        };
+        marker.__tx = marker.__tx ?? marker.__sx ?? group.position.x;
+        marker.__tz = marker.__tz ?? marker.__sz ?? group.position.z;
       }
     }
   }

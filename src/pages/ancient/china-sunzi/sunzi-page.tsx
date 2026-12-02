@@ -1,5 +1,6 @@
 import {
   ChevronLeft,
+  ChevronRight,
   Pause,
   Play,
   RotateCcw,
@@ -119,6 +120,13 @@ export function SunziPage() {
   function resetView() {
     setView("sand");
     setZoom(1);
+  }
+
+  // 快速切换计谋：上一计 / 下一计（在 1–36 计内循环），切完自动从第一幕重播。
+  function stepStratagem(delta: number) {
+    const total = 36;
+    const next = ((((selectedNumber - 1 + delta) % total) + total) % total) + 1;
+    selectStratagem(next);
   }
 
   const pause = () => setPlaying(false);
@@ -460,6 +468,29 @@ export function SunziPage() {
             type="button"
           >
             <SkipForward aria-hidden="true" className="h-3.5 w-3.5" />
+          </button>
+        </fieldset>
+
+        <fieldset aria-label="快速切换计谋" className="sunzi-group flex items-center gap-1">
+          <button
+            aria-label="上一计"
+            className="sunzi-chip inline-flex items-center gap-1 justify-center font-body text-xs"
+            onClick={() => stepStratagem(-1)}
+            title="上一计"
+            type="button"
+          >
+            <ChevronLeft aria-hidden="true" className="h-3.5 w-3.5" />
+            <span>上一计</span>
+          </button>
+          <button
+            aria-label="下一计"
+            className="sunzi-chip inline-flex items-center gap-1 justify-center font-body text-xs"
+            onClick={() => stepStratagem(1)}
+            title="下一计"
+            type="button"
+          >
+            <span>下一计</span>
+            <ChevronRight aria-hidden="true" className="h-3.5 w-3.5" />
           </button>
         </fieldset>
 

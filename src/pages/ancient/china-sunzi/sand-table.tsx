@@ -3,7 +3,14 @@ import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 
 import { cn } from "../../../lib/utils";
 import { centroid, polygonPath, routePath, smoothPath } from "./board-geometry";
 import { createSunziDiorama, type DioramaHandle } from "./diorama-scene";
-import { type BattleStep, BRANCH_LABEL, type MapScene, type Move, type UnitBranch } from "./types";
+import {
+  type BattleStep,
+  BRANCH_LABEL,
+  type MapScene,
+  type Move,
+  type Unit,
+  type UnitBranch,
+} from "./types";
 
 export interface SandTableProps {
   battle: MapScene;
@@ -400,39 +407,49 @@ export function SandTable({
           })()}
         </svg>
 
-        {/* 部队：随四幕行军的军牌，阵营色圆牌 + 兵种符号 + 标签。 */}
+        {/* 部队：随四幕行军的军牌，阵营色圆牌 + 兵种符号 + 标签。
+            兵力部署常驻：按「起点 → 当前幕」累计取每个部队的最后已知位置，
+            布防过的部队不会随换幕消失，时刻显示部署情况。 */}
         <svg
           aria-hidden="true"
           className="sunzi-board__figures"
           preserveAspectRatio="xMidYMid meet"
           viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}
         >
-          {step.units.map((unit) => (
-            <g
-              className="sunzi-unit"
-              data-branch={unit.branch}
-              data-kind="army-arrow"
-              data-side={unit.side}
-              data-unit={unit.id}
-              key={unit.id}
-              style={{ transform: `translate(${unit.x}px, ${unit.y}px)` }}
-            >
-              <g className="sunzi-unit__token">
-                <circle className="sunzi-unit__disc" cx="0" cy="0" r="15" />
-                <g className="sunzi-unit__glyph" transform="translate(-8 -8)">
-                  <BranchGlyph branch={unit.branch} />
+          {(() => {
+            const stepNo = battle.steps.findIndex((current) => current.id === step.id);
+            const lastPosition = new Map<string, Unit>();
+            for (const s of battle.steps.slice(0, stepNo + 1)) {
+              for (const u of s.units) lastPosition.set(u.id, u);
+            }
+            const units = Array.from(lastPosition.values());
+            return units.map((unit) => (
+              <g
+                className="sunzi-unit"
+                data-branch={unit.branch}
+                data-kind="army-arrow"
+                data-side={unit.side}
+                data-unit={unit.id}
+                key={unit.id}
+                style={{ transform: `translate(${unit.x}px, ${unit.y}px)` }}
+              >
+                <g className="sunzi-unit__token">
+                  <circle className="sunzi-unit__disc" cx="0" cy="0" r="15" />
+                  <g className="sunzi-unit__glyph" transform="translate(-8 -8)">
+                    <BranchGlyph branch={unit.branch} />
+                  </g>
+                </g>
+                <g className="sunzi-unit__plaque">
+                  <text className="sunzi-unit__label" textAnchor="middle" x="0" y="34">
+                    {unit.label}
+                  </text>
+                  <text className="sunzi-branch-label" textAnchor="middle" x="0" y="50">
+                    {BRANCH_LABEL[unit.branch]}
+                  </text>
                 </g>
               </g>
-              <g className="sunzi-unit__plaque">
-                <text className="sunzi-unit__label" textAnchor="middle" x="0" y="34">
-                  {unit.label}
-                </text>
-                <text className="sunzi-branch-label" textAnchor="middle" x="0" y="50">
-                  {BRANCH_LABEL[unit.branch]}
-                </text>
-              </g>
-            </g>
-          ))}
+            ));
+          })()}
         </svg>
       </div>
 

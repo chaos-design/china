@@ -1011,10 +1011,12 @@
 .sunzi-chain__tag {
   align-self: start;
   border-radius: 0.2rem;
+  flex: 0 0 auto;
   font-family: var(--font-body);
   font-size: 0.62rem;
   line-height: 1.4;
-  padding: 0.05rem 0.3rem;
+  padding: 0.05rem 0.35rem;
+  white-space: nowrap;
 }
 
 .sunzi-chain__reason .sunzi-chain__tag {
@@ -1029,8 +1031,10 @@
 
 .sunzi-chain__text {
   color: hsl(var(--ink) / 0.86);
+  flex: 1 1 auto;
   font-size: 0.75rem;
   line-height: 1.55;
+  min-width: 0;
 }
 
 .sunzi-source {

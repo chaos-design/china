@@ -57,6 +57,22 @@ describe("SunziPage 三十六计沙盘", () => {
     expect(toggle).toHaveAttribute("aria-expanded", "true");
   });
 
+  it("底部可快速切换上一计 / 下一计，切完从第一幕重播", () => {
+    render(<SunziPage />);
+    const bottom = screen.getByTestId("sunzi-bottom");
+    // 默认第 2 计「围魏救赵」。
+    expect(screen.getByTestId("sunzi-stratagem-detail")).toHaveTextContent("围魏救赵");
+
+    fireEvent.click(within(bottom).getByRole("button", { name: "下一计" }));
+    expect(screen.getByTestId("sunzi-stratagem-detail")).toHaveTextContent("第 3 计");
+    fireEvent.click(within(bottom).getByRole("button", { name: "下一计" }));
+    expect(screen.getByTestId("sunzi-stratagem-detail")).toHaveTextContent("第 4 计");
+
+    // 上一计回到第 3 计。
+    fireEvent.click(within(bottom).getByRole("button", { name: "上一计" }));
+    expect(screen.getByTestId("sunzi-stratagem-detail")).toHaveTextContent("第 3 计");
+  });
+
   it("切换计谋会换沙盘、回到第一幕并更新详解", () => {
     render(<SunziPage />);
     const left = screen.getByRole("navigation", { name: "三十六计目录" });
