@@ -4063,3 +4063,163 @@
 .leaflet-interactive.tch-territory-outline {
   stroke-linecap: round;
 }
+
+/* ---------- 控制条收起态：内容在章内水平、垂直都居中 ---------- */
+/* Chromium 的 ::details-content 在收起时仍是一个 0 尺寸的 flex 项，会多占一行
+   gap；details 本身又是纵向 flex，summary 被顶到上沿。收起态改为单行横向
+   flex，summary 成为唯一可见子项，自然居中。 */
+.tch-control-strip:not([open]) {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  min-height: 30px;
+  padding: 4px 12px;
+  box-sizing: border-box;
+}
+.tch-control-strip:not([open])::details-content {
+  display: none;
+}
+.tch-control-strip:not([open]) > summary {
+  width: auto;
+  min-height: 0;
+  flex: 0 1 auto;
+  justify-content: center;
+  line-height: 16px;
+}
+.tch-control-strip:not([open]) .tch-control-expand {
+  line-height: 16px;
+}
+.tch-control-date {
+  line-height: 16px;
+}
+.tch-control-chip {
+  line-height: 14px;
+  padding: 0 6px;
+}
+.tch-control-sim {
+  line-height: 16px;
+}
+
+/* ---------- 图集风格疆域：实色面 + 外圈色带 ---------- */
+.tch-territory-band {
+  pointer-events: none;
+}
+.tch-territory.is-vassal {
+  pointer-events: none;
+}
+.tch-territory.is-sea,
+.tch-territory.is-loss {
+  pointer-events: auto;
+}
+
+/* ---------- 海域名：疏排斜体，像图集上的「东 海」 ---------- */
+.tch-sea-label {
+  display: inline-block;
+  transform: translate(-50%, -50%);
+  font-family: "Noto Serif SC", "Songti SC", "STSong", serif;
+  font-size: 12px;
+  font-style: italic;
+  letter-spacing: 0.5em;
+  color: #9cc7ee;
+  opacity: 0.8;
+  text-shadow:
+    0 0 3px rgba(0, 0, 0, 0.9),
+    0 0 6px rgba(0, 0, 0, 0.7);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* ---------- 长城墩台：略小的方形墩，不再压过垛口 ---------- */
+.tch-wall-tower {
+  width: 5px;
+  height: 5px;
+  margin: -2.5px 0 0 -2.5px;
+}
+
+/* ---------- 地图图例卡（左下）：朝代疆域图 · 年号 · 政权色 ---------- */
+/* 挂在控制条正下方：收起态的控制条高约 30px；控制条展开时（z-index 500）
+   自然盖过图例（490），不与君主谱抢位置。 */
+.tch-map-legend {
+  position: absolute;
+  left: 12px;
+  top: 54px;
+  z-index: 490;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 168px;
+  max-width: 260px;
+  padding: 10px 12px;
+  background: rgba(13, 17, 23, 0.88);
+  border: 1px solid var(--tch-border);
+  border-radius: 6px;
+  color: #c9d1d9;
+  font-size: 10px;
+  pointer-events: auto;
+}
+.tch-map-legend h3 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: #f0e2c4;
+}
+.tch-map-legend-title {
+  margin: 0;
+  font-size: 10px;
+  color: var(--tch-accent-2);
+}
+.tch-map-legend ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tch-map-legend li {
+  display: grid;
+  grid-template-columns: 14px 1fr;
+  align-items: center;
+  gap: 6px;
+}
+.tch-map-legend li i {
+  width: 14px;
+  height: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 1px;
+}
+.tch-map-legend li span em {
+  font-style: normal;
+  color: var(--tch-muted);
+}
+.tch-map-legend-symbols {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--tch-muted);
+}
+.tch-map-legend-symbols span i {
+  font-style: normal;
+  margin-right: 3px;
+}
+.tch-map-legend-symbols .is-wall {
+  display: inline-block;
+  width: 18px;
+  height: 7px;
+  margin: 0 4px 0 0;
+  vertical-align: middle;
+  background:
+    repeating-linear-gradient(90deg, #f7ecd2 0 1px, transparent 1px 4px) 0 0 / 100% 4px no-repeat,
+    #a9894f 0 4px / 100% 3px no-repeat;
+  border: 0;
+  border-radius: 1px;
+}
+@media (max-width: 900px) {
+  .tch-map-legend {
+    display: none;
+  }
+}

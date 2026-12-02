@@ -1,7 +1,13 @@
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 
-import { formatYear, monthRatio, periodEndMonth, periodStartMonth } from "./chronicle-time";
+import {
+  formatYearMonth,
+  fromMonthIndex,
+  monthRatio,
+  periodEndMonth,
+  periodStartMonth,
+} from "./chronicle-time";
 import {
   estimateLabelWidth,
   type LabelItem,
@@ -23,23 +29,50 @@ import {
   DEFENSE_ZOOM,
   DIVISION_ZOOM,
   getPeriodBounds,
+  parseWarYearRange,
 } from "./territory-overlays";
 import type { ChroniclePeriod, WarEvent } from "./types";
 
 /** 箭头双色：进攻方用淡墨色、防守方用水青色，红蓝仍用于战场与徽标。 */
 const SIDE_COLORS: Record<1 | 2, string> = { 1: "#e2563c", 2: "#3f8ecf" };
 
-/** 压暗一个 hex 颜色（0–1）：给缎带箭头描一圈深色边，像沙盘上的立体箭片。 */
-function darkenHex(hex: string, amount: number): string {
+/** 按比例混合两个 hex 颜色（amount 0–1）：疆域色带提亮 / 细线压暗都走这里。 */
+function mixHex(hex: string, target: [number, number, number], amount: number): string {
   const value = hex.replace("#", "");
   const mix = (index: number) =>
-    Math.max(0, Math.round(parseInt(value.slice(index, index + 2), 16) * (1 - amount)))
+    Math.max(
+      0,
+      Math.min(
+        255,
+        Math.round(
+          parseInt(value.slice(index, index + 2), 16) * (1 - amount) + target[index / 2] * amount,
+        ),
+      ),
+    )
       .toString(16)
       .padStart(2, "0");
   return `#${mix(0)}${mix(2)}${mix(4)}`;
 }
+
+/** 压暗一个 hex 颜色（0–1）：给缎带箭头描一圈深色边，像沙盘上的立体箭片。 */
+function darkenHex(hex: string, amount: number): string {
+  return mixHex(hex, [0, 0, 0], amount);
+}
+/** 提亮一个 hex 颜色（0–1）：疆域外圈色带用主色的提亮版，细线用压暗版。 */
+function lightenHex(hex: string, amount: number): string {
+  return mixHex(hex, [255, 255, 255], amount);
+}
 /** 羁縻 / 附属藩国的专属色（与实控疆域、进攻防守箭头均不同）。 */
 const VASSEL_COLOR = "#b58cff";
+/** 海域名标注：参考图集在海面上以疏排斜体标「渤 海」「东 海」，不画任何海域填充面。 */
+const SEA_LABELS: readonly { name: string; ll: [number, number] }[] = [
+  { name: "渤海", ll: [38.72, 119.55] },
+  { name: "黄海", ll: [36.3, 122.9] },
+  { name: "东海", ll: [29.2, 125.2] },
+  { name: "南海", ll: [16.8, 114.6] },
+  { name: "台湾海峡", ll: [24.1, 119.9] },
+  { name: "北部湾", ll: [19.6, 108.1] },
+];
 
 function prefersReducedMotion(): boolean {
   return (
@@ -274,6 +307,14 @@ function isWallKind(kind: string): boolean {
   return /长城|边墙|界壕/.test(kind);
 }
 
+/** 海域名：疏排斜体，像图集上「东 海」那样把字拉开写在海面上。 */
+function seaLabelIcon(name: string, dx = 0, dy = 0): L.DivIcon {
+  return L.divIcon({
+    className: "tch-label-anchor",
+    html: `<span class="tch-sea-label" style="${labelOffsetStyle(dx, dy)}">${escapeHtml(name)}</span>`,
+  });
+}
+
 interface DefenseLineStyle {
   weight: number;
   opacity: number;
@@ -284,10 +325,48 @@ interface DefenseLineStyle {
 }
 
 /**
- * 边防线性要素：墙体用「夯土基座 + 垛口虚线」两层，形成城墙感；
- * 其余（运河 / 驿道）单条线，主图实线、小地图虚线。tooltip 挂在顶层。
+ * 城墙符号：沿墙体按屏幕像素等距（spacingPx）生出一排朝外的短齿（垛口），
+ * 这是地图学上长城的经典画法——一条有厚度的墙体，外侧一排垂直小齿。
+ * 按屏幕像素而非经纬度取间距：任何缩放级别下齿距恒定，放大后齿数自然变多。
+ */
+function wallCrenellations(
+  map: L.Map,
+  line: Array<[number, number]>,
+  spacingPx: number,
+  tickPx: number,
+): Array<[L.LatLng, L.LatLng]> {
+  if (line.length < 2 || pxPerDegree(map) <= 0) return [];
+  const points = line.map((latlng) => map.latLngToContainerPoint(latlng));
+  const segments: Array<[L.LatLng, L.LatLng]> = [];
+  let carry = 0;
+  for (let i = 1; i < points.length; i += 1) {
+    const a = points[i - 1];
+    const b = points[i];
+    const len = a.distanceTo(b);
+    if (!len) continue;
+    const dir = b.subtract(a).divideBy(len);
+    // 齿统一朝屏幕上方（北方 / 塞外），不随线段方向来回翻转。
+    const normal = new L.Point(-dir.y, dir.x);
+    const outward = normal.y <= 0 ? normal : normal.multiplyBy(-1);
+    let d = spacingPx - carry;
+    while (d <= len) {
+      const base = a.add(dir.multiplyBy(d));
+      const tip = base.add(outward.multiplyBy(tickPx));
+      segments.push([map.containerPointToLatLng(base), map.containerPointToLatLng(tip)]);
+      d += spacingPx;
+    }
+    carry = len - (d - spacingPx);
+  }
+  return segments;
+}
+
+/**
+ * 边防线性要素：墙体画成「投影 + 夯土墙身 + 浅色墙顶 + 外侧垛口齿 + 墩台」，
+ * 远看即知是长城，而不是一条虚线；其余（运河 / 驿道）单条线，主图实线、
+ * 小地图虚线。tooltip 挂在顶层。
  */
 function drawDefenseLine(
+  map: L.Map,
   group: L.LayerGroup,
   defense: DefenseSpec,
   style: DefenseLineStyle,
@@ -296,35 +375,47 @@ function drawDefenseLine(
   const wall = isWallKind(defense.kind);
   const interactive = style.interactive ?? true;
   if (wall) {
-    // 长城墙体三层：投在地面的暗影 → 夯土墙身 → 垛口牙线。
-    // 厚度按比例叠，读起来是「一段有厚度、有垛口的墙」，而不是一条虚线。
+    // 长城墙体：投在地面的暗影 → 夯土墙身。厚度按比例叠，读起来是「一段有厚度的墙」。
     L.polyline(line, {
       color: "#2b2114",
-      weight: style.weight * 4,
-      opacity: style.opacity * 0.34,
+      weight: style.weight * 3.6,
+      opacity: style.opacity * 0.32,
       lineCap: "round",
       lineJoin: "round",
       interactive: false,
     }).addTo(group);
     L.polyline(line, {
-      color: "#9a7a45",
-      weight: style.weight * 3.1,
+      color: "#a9894f",
+      weight: style.weight * 2.6,
       opacity: Math.min(1, style.opacity * 1.05),
       lineCap: "round",
       lineJoin: "round",
       interactive: false,
     }).addTo(group);
+    // 垛口：小地图里不画（墙太短、齿距太小），主图上每 7px 一齿。
+    if (interactive) {
+      const crenels = wallCrenellations(map, line, 7, 3.6);
+      if (crenels.length > 0) {
+        L.polyline(crenels, {
+          color: "#f7ecd2",
+          weight: 1.1,
+          opacity: style.opacity * 0.9,
+          lineCap: "butt",
+          interactive: false,
+        }).addTo(group);
+      }
+    }
   }
+  // 墙顶浅色细线即交互层（tooltip 挂在这里）；运河 / 驿道只有这一条线。
   const core = L.polyline(
     line,
     wall
       ? {
-          // 垛口：短促的亮色虚线压在墙身上，间距比墙宽略大，像一排城垛。
           color: "#f7ecd2",
-          weight: Math.max(2.2, style.weight * 1.15),
+          weight: Math.max(1.6, style.weight * 0.7),
           opacity: style.opacity,
-          dashArray: "3 4",
-          lineCap: "butt",
+          lineCap: "round",
+          lineJoin: "round",
           interactive,
         }
       : {
@@ -335,29 +426,10 @@ function drawDefenseLine(
           interactive,
         },
   );
-  // 烽堠 / 关城：主图上的长城沿线每 ~3.5° 点缀一座方形墩台，远看即知是边墙。
+  // 烽堠 / 关城：主图上的长城沿线每 ~92px 点缀一座方形墩台。
   if (wall && interactive) {
-    let total = 0;
-    const cumulative: number[] = [0];
-    for (let i = 1; i < line.length; i += 1) {
-      const [aLat, aLng] = line[i - 1];
-      const [bLat, bLng] = line[i];
-      total += Math.hypot(
-        (bLng - aLng) * Math.cos((((aLat + bLat) / 2) * Math.PI) / 180),
-        bLat - aLat,
-      );
-      cumulative.push(total);
-    }
-    const towers = Math.min(16, Math.floor(total / 2.6));
-    for (let t = 1; t <= towers; t += 1) {
-      const target = (total * t) / (towers + 1);
-      let seg = 1;
-      while (seg < cumulative.length - 1 && cumulative[seg] < target) seg += 1;
-      const span = Math.max(1e-6, cumulative[seg] - cumulative[seg - 1]);
-      const ratio = (target - cumulative[seg - 1]) / span;
-      const lat = line[seg - 1][0] + (line[seg][0] - line[seg - 1][0]) * ratio;
-      const lng = line[seg - 1][1] + (line[seg][1] - line[seg - 1][1]) * ratio;
-      L.marker([lat, lng], {
+    for (const [at] of wallCrenellations(map, line, 92, 0)) {
+      L.marker(at, {
         icon: L.divIcon({
           className: "tch-label-anchor",
           html: '<span class="tch-wall-tower"></span>',
@@ -666,14 +738,20 @@ export function createTerritoryScene(
     frontAnim?.stop();
     frontAnim = null;
     warGroup.clearLayers();
-    // 历史战场：淡化圆点累积显示，标记「打过哪里」
+    // 历史战场：淡化圆点累积显示，标记「打过哪里」；但会随年代褪去——
+    // 战后 30 年内保持 0.42，之后 40 年内渐隐到 0，不让几百年前的战场永远钉在图上。
+    const yearNow = fromMonthIndex(month).year;
     for (const past of pastWars) {
+      const [, endYear] = parseWarYearRange(past.year);
+      const age = yearNow - endYear;
+      const fade = age <= 30 ? 0.42 : Math.max(0, 0.42 * (1 - (age - 30) / 40));
+      if (fade <= 0.02) continue;
       const spec = buildWarSpec(past, { pxPerDegree: pxPerDegree(map) });
       for (const battle of spec.battles) {
         if (!isFiniteLatLng(battle.latlng)) continue;
         const marker = L.marker(battle.latlng, {
           icon: battleIcon(battle.side),
-          opacity: 0.42,
+          opacity: fade,
           interactive: false,
           pane: "tchWarTopPane",
         });
@@ -700,10 +778,13 @@ export function createTerritoryScene(
       primaryWidthPx: 12,
       secondaryWidthPx: 8,
     });
+    // 战役要素按阶段逐个上场：白沟河之战要到 1400 年才亮起，而不是开战即满图。
+    const due = <T extends { sinceMonth?: number }>(item: T): boolean =>
+      item.sinceMonth == null || item.sinceMonth <= month;
     // 军事推进：细虚线只示方向沿完整路线流动，短箭头在中段指向、
     // 不落到具体城池；淡墨=进攻、水青=防守，尖端带呼吸动画便于辨认。
     const placedTips: Array<[number, number]> = [];
-    for (const arrow of spec.arrows) {
+    for (const arrow of spec.arrows.filter(due)) {
       const color = SIDE_COLORS[arrow.side];
       const primary = arrow.priority === 1;
       const sideLabel = arrow.side === 1 ? `进攻 ${spec.sideA}` : `防守 ${spec.sideB}`;
@@ -818,7 +899,7 @@ export function createTerritoryScene(
       ring.on("mouseout", () => callbacks.onWarOpHover?.(null));
       warGroup.addLayer(ring);
     }
-    for (const battle of spec.battles) {
+    for (const battle of spec.battles.filter(due)) {
       if (!isFiniteLatLng(battle.latlng)) continue;
       const marker = L.marker(battle.latlng, {
         icon: battleIcon(battle.side),
@@ -981,207 +1062,168 @@ export function createTerritoryScene(
       }
     }
 
-    // 大环先画、小环后画：相邻示意疆域重叠时，小国边界不被大国填充盖住。
+    // ── 疆域：参考《中国历史地图集》的图面结构 ───────────────────────────────
+    // 每国一整块实色面 + 粗色带外圈 + 细暗线；大国先画、小国后画。几何层面
+    // 已保证互不重叠、不越过海岸线，这里只负责图面表达。
+    const shapeArea = (ring: Array<[number, number]>): number => {
+      let sum = 0;
+      const cosLat = Math.cos(
+        ((ring.reduce((total, p) => total + p[0], 0) / Math.max(1, ring.length)) * Math.PI) / 180,
+      );
+      for (let i = 1; i < ring.length; i += 1) {
+        sum += ring[i - 1][0] * ring[i][1] - ring[i][0] * ring[i - 1][1];
+      }
+      return Math.abs((sum / 2) * cosLat);
+    };
     const politySpecs = buildPolitySpecs(period, month)
       .slice()
-      .sort((a, b) => {
-        const area = (ring: Array<[number, number]>): number => {
-          let sum = 0;
-          for (let i = 1; i < ring.length; i += 1) {
-            sum += ring[i - 1][1] * ring[i][0] - ring[i][1] * ring[i - 1][0];
-          }
-          return Math.abs(sum / 2);
-        };
-        return area(b.ring) - area(a.ring);
-      });
+      .sort(
+        (a, b) =>
+          b.polygons.reduce((sum, shape) => sum + shapeArea(shape.outer), 0) -
+          a.polygons.reduce((sum, shape) => sum + shapeArea(shape.outer), 0),
+      );
+    // 羁縻 / 藩属范围先铺在最底层：只描边不填充，实控疆域压在上面，不再叠出深色。
     for (const polity of politySpecs) {
-      // 区域时间线会把一个政权拆成多块相邻区域（原有 + 吞并 + 战争所得）。
-      // 这些块必须并成「一个整块」来画：逐块填充会在同一政权内部叠出深浅
-      // 不一的色块，读起来像几个国家压在一起。
-      const multiRegion =
-        polity.rings.filter(
-          (ring) => ring.kind === "own" || ring.kind === "absorbed" || ring.kind === "gain",
-        ).length > 1;
-      // 有圆滑合并外环时，这些块不再逐块填充：外轮廓已经包含它们。
-      const useMerged = multiRegion && Boolean(polity.mergedRings?.length);
-      for (const ring of polity.rings) {
-        if (
-          useMerged &&
-          (ring.kind === "own" || ring.kind === "absorbed" || ring.kind === "gain")
-        ) {
-          continue;
-        }
-        const absorbed = ring.kind === "absorbed";
-        const gain = ring.kind === "gain";
-        const loss = ring.kind === "loss";
-        const sea = ring.kind === "sea";
-        const island = ring.kind === "island";
-        const faded = absorbed || loss || sea;
-        const late = ring.kind === "own" && lateFade > 0;
-        const ringColor = loss
-          ? "#8b949e"
-          : sea
-            ? "#4aa3ff"
-            : late
-              ? fadeTowardLate(polity.color, lateFade * 0.65)
-              : polity.color;
-        const merged = multiRegion && ring.kind === "own";
-        const strokeOpacity = faded ? 0.55 : late ? 0.95 - lateFade * 0.25 : 0.95;
-        const fillOpacity =
-          (faded ? 0.1 : gain ? 0.2 : island ? 0.34 : 0.26) * (late ? 1 - lateFade * 0.5 : 1);
-        const polygon = L.polygon(ring.ring, {
-          color: ringColor,
-          // 多块相邻区域不描内部边，统一由合并外环画轮廓。
-          weight: merged ? 0 : faded ? 0.8 : gain || island ? 1.5 : 1.6,
-          opacity: strokeOpacity,
-          fillColor: ringColor,
-          fillOpacity,
-          // 战争增减区是「交战波及范围」，用虚线读成临时区域，不与实控疆域
-          // 的实线边界混淆（数据本身是矩形裁剪块，实线会显得像画错的分界线）。
-          dashArray: faded ? "3 5" : gain ? "8 6" : undefined,
-          className: `tch-territory is-${ring.kind}`,
+      if (!polity.looseRing) continue;
+      const loose = L.polygon(polity.looseRing, {
+        color: VASSEL_COLOR,
+        weight: 1.3,
+        opacity: 0.55,
+        fill: false,
+        dashArray: "6 6",
+        interactive: false,
+        className: "tch-territory is-vassal",
+      }).addTo(baseGroup);
+      reveal(loose, 0.55, 0);
+      const vassalText = `藩属 · ${polity.name}`;
+      addLabel(
+        baseGroup,
+        bboxCenterLatLng(polity.looseRing),
+        vassalText,
+        12,
+        3,
+        "rgba(181,140,255,.4)",
+        (dx, dy) => polityLabelIcon(vassalText, VASSEL_COLOR, true, dx, dy),
+      );
+    }
+    for (const polity of politySpecs) {
+      const late = lateFade > 0;
+      const fillColor = late ? fadeTowardLate(polity.color, lateFade * 0.65) : polity.color;
+      const bandColor = late
+        ? fadeTowardLate(lightenHex(polity.color, 0.2), lateFade * 0.65)
+        : lightenHex(polity.color, 0.2);
+      const lineColor = darkenHex(fillColor, 0.42);
+      const dim = late ? 1 - lateFade * 0.5 : 1;
+      const hoverInfo: PolityHoverInfo = {
+        polityId: polity.id,
+        name: polity.name,
+        color: fillColor,
+        note: polity.note,
+        kind: "own",
+        absorbedNames: polity.absorbedNames,
+      };
+      for (const shape of polity.polygons) {
+        const latlngs = [shape.outer, ...shape.holes];
+        // 外圈色带：主色提亮后加粗描一圈，像图集上疆域外围那道宽色带。
+        const band = L.polygon(latlngs, {
+          color: bandColor,
+          weight: 5,
+          opacity: 0.5 * dim,
+          fill: false,
+          interactive: false,
+          className: "tch-territory-band",
+        }).addTo(baseGroup);
+        const polygon = L.polygon(latlngs, {
+          color: lineColor,
+          weight: 1.4,
+          opacity: 0.95,
+          fillColor,
+          fillOpacity: 0.4 * dim,
+          className: "tch-territory is-own",
         });
-        reveal(polygon, strokeOpacity, fillOpacity, ring.ring, gain ? 0.78 : 0.85);
-        const hoverInfo: PolityHoverInfo = {
-          polityId: polity.id,
-          name:
-            (absorbed || gain || loss || island || sea) && ring.fromName
-              ? sea
-                ? ring.fromName
-                : loss
-                  ? `${ring.fromName}旧疆`
-                  : island
-                    ? ring.fromName
-                    : `${ring.fromName}故地`
-              : polity.name,
-          color: ringColor,
-          note: ring.note
-            ? ring.note
-            : absorbed
-              ? `已并入${polity.name}${ring.sinceYear ? `（${formatYear(ring.sinceYear)}）` : ""}`
-              : polity.note,
-          kind: ring.kind,
-          fromName: ring.fromName,
-          sinceYear: ring.sinceYear,
-          absorbedNames: polity.absorbedNames,
-        };
         polygon.bindTooltip(
-          tooltipHtml(
-            hoverInfo.name,
-            clampText(hoverInfo.note, 48),
-            sea
-              ? "海域示意 · 非实测边界"
-              : island
-                ? `岛屿 · 今属${polity.name}`
-                : loss
-                  ? `旧界 · ${ring.sinceYear ? formatYear(ring.sinceYear) : ""}已失`
-                  : absorbed || gain
-                    ? `战争所得 · 现属${polity.name}`
-                    : "点击右侧查看完整说明",
-          ),
-          {
-            className: "tch-tip tch-tip-polity",
-            sticky: true,
-            direction: "bottom",
-            opacity: 1,
-          },
+          tooltipHtml(polity.name, clampText(polity.note, 48), "点击右侧查看完整说明"),
+          { className: "tch-tip tch-tip-polity", sticky: true, direction: "bottom", opacity: 1 },
         );
         polygon.on("mouseover", () => callbacks.onPolityHover?.(hoverInfo));
         polygon.on("mouseout", () => callbacks.onPolityHover?.(null));
         baseGroup.addLayer(polygon);
-        // 吞并 / 战争增减的局部环在环心补一枚小号标签。
-        if (absorbed || gain || loss || island || sea) {
-          const text = ring.fromName
-            ? loss
-              ? `${ring.fromName}旧疆`
-              : island || sea
-                ? ring.fromName
-                : `${ring.fromName}故地`
-            : polity.name;
-          const color = loss ? "#8b949e" : sea ? "#4aa3ff" : polity.color;
-          addLabel(
-            baseGroup,
-            bboxCenterLatLng(ring.ring),
-            text,
-            12,
-            1,
-            "rgba(255,255,255,.35)",
-            (dx, dy) => polityLabelIcon(text, color, true, dx, dy),
-          );
-        }
+        reveal(polygon, 0.95, 0.4 * dim, shape.outer);
+        if (animate) reveal(band, 0.5 * dim, 0);
       }
-      // 合并外环：填充与描边同一条圆滑曲线，矩形裁剪的直角与内部接缝都不再露出。
-      if (useMerged) {
-        const mergedColor =
-          lateFade > 0 ? fadeTowardLate(polity.color, lateFade * 0.65) : polity.color;
-        const strokeOpacity = lateFade > 0 ? 0.95 - lateFade * 0.25 : 0.95;
-        const fillOpacity = 0.26 * (lateFade > 0 ? 1 - lateFade * 0.5 : 1);
-        for (const mergedRing of polity.mergedRings ?? []) {
-          const polygon = L.polygon(mergedRing, {
-            color: mergedColor,
-            weight: 1.9,
-            opacity: strokeOpacity,
-            fillColor: mergedColor,
-            fillOpacity,
-            className: "tch-territory is-own tch-territory-outline",
-          });
-          polygon.bindTooltip(
-            tooltipHtml(polity.name, clampText(polity.note, 48), "点击右侧查看完整说明"),
-            { className: "tch-tip tch-tip-polity", sticky: true, direction: "bottom", opacity: 1 },
-          );
-          polygon.on("mouseover", () =>
+      // 附加环：岛屿 = 实色小面；海域示意 = 只描边；战争所失 = 虚线旧疆（不填充）。
+      // 吞并 / 战争所得已并入 polygons，这里只留「故地」文字。
+      for (const ring of polity.rings) {
+        const text = ring.fromName
+          ? ring.kind === "loss"
+            ? `${ring.fromName}旧疆`
+            : ring.kind === "island" || ring.kind === "sea"
+              ? ring.fromName
+              : `${ring.fromName}故地`
+          : polity.name;
+        if (ring.kind === "absorbed" || ring.kind === "gain" || ring.kind === "own") {
+          if (ring.kind !== "own") {
+            addLabel(
+              baseGroup,
+              bboxCenterLatLng(ring.ring),
+              text,
+              12,
+              1,
+              "rgba(255,255,255,.35)",
+              (dx, dy) => polityLabelIcon(text, polity.color, true, dx, dy),
+            );
+          }
+          continue;
+        }
+        const color =
+          ring.kind === "loss" ? "#8b949e" : ring.kind === "sea" ? "#4aa3ff" : polity.color;
+        const filled = ring.kind === "island";
+        const extra = L.polygon(ring.ring, {
+          color,
+          weight: filled ? 1.5 : 1.2,
+          opacity: filled ? 0.95 : 0.6,
+          fillColor: color,
+          fillOpacity: filled ? 0.34 : 0,
+          dashArray: filled ? undefined : ring.kind === "sea" ? "4 5" : "3 5",
+          className: `tch-territory is-${ring.kind}`,
+        });
+        extra.bindTooltip(
+          tooltipHtml(
+            text,
+            ring.note ? clampText(ring.note, 48) : undefined,
+            ring.kind === "sea"
+              ? "海域示意 · 非实测边界"
+              : ring.kind === "island"
+                ? `岛屿 · 今属${polity.name}`
+                : `旧界 · ${ring.sinceYear ? formatYearMonth({ year: ring.sinceYear, month: 1 }) : ""}已失`,
+          ),
+          { className: "tch-tip", sticky: true, direction: "bottom", opacity: 1 },
+        );
+        if (ring.kind === "island" || ring.kind === "loss") {
+          extra.on("mouseover", () =>
             callbacks.onPolityHover?.({
               polityId: polity.id,
-              name: polity.name,
-              color: mergedColor,
-              note: polity.note,
-              kind: "own",
+              name: text,
+              color,
+              note: ring.note ?? polity.note,
+              kind: ring.kind,
+              fromName: ring.fromName,
+              sinceYear: ring.sinceYear,
               absorbedNames: polity.absorbedNames,
             }),
           );
-          polygon.on("mouseout", () => callbacks.onPolityHover?.(null));
-          polygon.addTo(baseGroup);
-          reveal(polygon, strokeOpacity, fillOpacity, mergedRing, 0.85);
+          extra.on("mouseout", () => callbacks.onPolityHover?.(null));
         }
-      } else if (polity.outline?.length) {
-        // 没有成环的圆滑外轮廓（降级路径）：仍按线段描边。
-        for (const segment of polity.outline) {
-          const line = L.polyline([segment.from, segment.to], {
-            color: polity.color,
-            weight: 1.9,
-            opacity: 0.95,
-            interactive: false,
-            className: "tch-territory-outline",
-          }).addTo(baseGroup);
-          reveal(line, 0.95, 0);
-        }
-      }
-      if (polity.looseRing) {
-        // 羁縻 / 附属藩国用专属紫色虚线，和实控疆域一眼分开。
-        const loose = L.polygon(polity.looseRing, {
-          color: VASSEL_COLOR,
-          weight: 1.5,
-          opacity: 0.75,
-          fillColor: VASSEL_COLOR,
-          fillOpacity: 0.06,
-          dashArray: "6 6",
-          interactive: false,
-          className: "tch-territory is-vassal",
-        });
-        loose.bindTooltip(
-          tooltipHtml(`${polity.name} · 羁縻 / 藩属`, "非实控，示意范围", "附属藩国"),
-          { className: "tch-tip", direction: "bottom", opacity: 1 },
-        );
-        baseGroup.addLayer(loose);
-        const vassalText = `藩属 · ${polity.name}`;
+        baseGroup.addLayer(extra);
+        reveal(extra, filled ? 0.95 : 0.6, filled ? 0.34 : 0, filled ? ring.ring : undefined);
         addLabel(
           baseGroup,
-          bboxCenterLatLng(polity.looseRing),
-          vassalText,
+          bboxCenterLatLng(ring.ring),
+          text,
           12,
           1,
-          "rgba(181,140,255,.4)",
-          (dx, dy) => polityLabelIcon(vassalText, VASSEL_COLOR, true, dx, dy),
+          "rgba(255,255,255,.35)",
+          (dx, dy) => polityLabelIcon(text, color, true, dx, dy),
         );
       }
       const labelText = polity.regional ? `${polity.name}（割据）` : polity.name;
@@ -1190,64 +1232,30 @@ export function createTerritoryScene(
       );
     }
     previousRings = politySpecs.flatMap((polity) =>
-      polity.rings.map((ring) => ({
-        ring: ring.ring,
-        color: ring.kind === "loss" ? "#8b949e" : polity.color,
-        kind: ring.kind,
+      polity.polygons.map((shape) => ({
+        ring: shape.outer,
+        color: polity.color,
+        kind: "own" as const,
       })),
     );
 
-    // 起义军 / 割据势力地盘：朱色（起义）或紫色（割据）虚线环，
-    // 在主图上与王朝疆域并列展示，表达「国与国、起义军、藩王割据」的军事冲突。
+    // 起义军 / 割据势力地盘：朱色（起义）或紫色（割据）虚线环。几何上已从各政权
+    // 疆域中挖出，所以它压在图面上时不会与任何政权的填充叠色。
     for (const zone of buildZoneSpecs(period, month)) {
       const color = zone.kind === "uprising" ? "#e0533f" : "#b58cff";
-      // 起义地盘可能同时保有多块区域：相邻的合并成一条外轮廓，
-      // 飞地仍各自闭合；内部不再画虚线接缝。
-      const merged = Boolean(zone.outline?.length);
-      const useMerged = Boolean(zone.mergedRings?.length);
-      if (!useMerged) {
-        for (const shape of zone.rings.length > 0 ? zone.rings : [{ ring: zone.ring }]) {
-          const polygon = L.polygon(shape.ring, {
-            pane: "tchWarPane",
-            color,
-            weight: merged ? 0 : 1.4,
-            opacity: merged ? 0 : 0.85,
-            fillColor: color,
-            fillOpacity: 0.13,
-            dashArray: merged ? undefined : "5 4",
-            interactive: false,
-            className: "tch-territory is-uprising-zone",
-          }).addTo(baseGroup);
-          reveal(polygon, merged ? 0 : 0.85, 0.13, shape.ring, 0.8);
-        }
-        for (const segment of zone.outline ?? []) {
-          const line = L.polyline([segment.from, segment.to], {
-            pane: "tchWarPane",
-            color,
-            weight: 1.8,
-            opacity: 0.9,
-            dashArray: "5 4",
-            interactive: false,
-            className: "tch-territory-outline",
-          }).addTo(baseGroup);
-          reveal(line, 0.9, 0);
-        }
-      } else {
-        // 圆滑后的外环直接画成填充 + 虚线描边， roadmap 上不再出现矩形缺口。
-        for (const mergedRing of zone.mergedRings ?? []) {
-          const polygon = L.polygon(mergedRing, {
-            pane: "tchWarPane",
-            color,
-            weight: 1.8,
-            opacity: 0.9,
-            fillColor: color,
-            fillOpacity: 0.13,
-            dashArray: "5 4",
-            interactive: false,
-            className: "tch-territory is-uprising-zone tch-territory-outline",
-          }).addTo(baseGroup);
-          reveal(polygon, 0.9, 0.13, mergedRing, 0.9);
-        }
+      for (const shape of zone.polygons) {
+        const polygon = L.polygon([shape.outer, ...shape.holes], {
+          pane: "tchWarPane",
+          color,
+          weight: 1.8,
+          opacity: 0.9,
+          fillColor: color,
+          fillOpacity: 0.18,
+          dashArray: "5 4",
+          interactive: false,
+          className: "tch-territory is-uprising-zone",
+        }).addTo(baseGroup);
+        reveal(polygon, 0.9, 0.18, shape.outer, 0.9);
       }
       const zoneText = zone.kind === "uprising" ? `▲ ${zone.name}` : `割据 · ${zone.name}`;
       addLabel(
@@ -1258,6 +1266,13 @@ export function createTerritoryScene(
         1,
         "rgba(224,83,63,.45)",
         (dx, dy) => polityLabelIcon(zoneText, color, true, dx, dy),
+      );
+    }
+
+    // 海域名：只写字、不画面——海域保持卫星底图的本色，与图集一致。
+    for (const sea of SEA_LABELS) {
+      addLabel(baseGroup, sea.ll, sea.name, 12, 7, "rgba(74,163,255,.4)", (dx, dy) =>
+        seaLabelIcon(sea.name, dx, dy),
       );
     }
 
@@ -1313,7 +1328,7 @@ export function createTerritoryScene(
 
     for (const defense of buildDefenseSpecs(period, month)) {
       if (defense.line) {
-        drawDefenseLine(defenseGroup, defense, { weight: 2.2, opacity: 0.8 });
+        drawDefenseLine(map, defenseGroup, defense, { weight: 2.2, opacity: 0.8 });
       } else if (defense.point) {
         const marker = addLabel(
           defenseGroup,
@@ -1332,7 +1347,8 @@ export function createTerritoryScene(
       }
     }
 
-    for (const uprising of buildUprisingSpecs(period)) {
+    // 起义策源地：只标本月仍在进行中的起义，随时间轴出现与消失。
+    for (const uprising of buildUprisingSpecs(period, month)) {
       const marker = addLabel(
         defenseGroup,
         uprising.ll,
@@ -1693,91 +1709,45 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
       finishInsetLabels();
       return;
     }
+    // 与主图同一口径：一政权一整块、互不重叠、不越过海岸线；小地图只淡化填充。
     for (const polity of buildPolitySpecs(currentPeriod, currentMonth)) {
-      // 与主图同一口径：一个政权只画一整块（并集外轮廓），不逐块叠色。
-      const multiRegion =
-        polity.rings.filter(
-          (ring) => ring.kind === "own" || ring.kind === "absorbed" || ring.kind === "gain",
-        ).length > 1;
-      const useMerged = multiRegion && Boolean(polity.mergedRings?.length);
-      for (const ring of polity.rings) {
-        if (
-          useMerged &&
-          (ring.kind === "own" || ring.kind === "absorbed" || ring.kind === "gain")
-        ) {
-          continue;
-        }
-        const faded = ring.kind === "absorbed" || ring.kind === "loss" || ring.kind === "sea";
-        const merged = multiRegion && ring.kind === "own";
-        L.polygon(ring.ring, {
-          color: ring.kind === "loss" ? "#8b949e" : polity.color,
-          weight: merged ? 0 : faded ? 1 : 1.2,
-          opacity: merged ? 0 : faded ? 0.45 : 0.85,
-          fillColor: ring.kind === "loss" ? "#8b949e" : polity.color,
-          fillOpacity: 0.12,
-          dashArray: faded ? "3 4" : undefined,
+      for (const shape of polity.polygons) {
+        L.polygon([shape.outer, ...shape.holes], {
+          color: polity.color,
+          weight: 1.2,
+          opacity: 0.85,
+          fillColor: polity.color,
+          fillOpacity: 0.16,
           interactive: false,
         }).addTo(contextGroup);
       }
-      if (useMerged) {
-        for (const mergedRing of polity.mergedRings ?? []) {
-          L.polygon(mergedRing, {
-            color: polity.color,
-            weight: 1.2,
-            opacity: 0.85,
-            fillColor: polity.color,
-            fillOpacity: 0.12,
-            interactive: false,
-          }).addTo(contextGroup);
-        }
-      } else {
-        for (const segment of polity.outline ?? []) {
-          L.polyline([segment.from, segment.to], {
-            color: polity.color,
-            weight: 1.2,
-            opacity: 0.85,
-            interactive: false,
-          }).addTo(contextGroup);
-        }
+      for (const ring of polity.rings) {
+        if (ring.kind !== "loss" && ring.kind !== "island" && ring.kind !== "sea") continue;
+        const color =
+          ring.kind === "loss" ? "#8b949e" : ring.kind === "sea" ? "#4aa3ff" : polity.color;
+        L.polygon(ring.ring, {
+          color,
+          weight: 1,
+          opacity: ring.kind === "island" ? 0.85 : 0.5,
+          fillColor: color,
+          fillOpacity: ring.kind === "island" ? 0.14 : 0,
+          dashArray: ring.kind === "island" ? undefined : "3 4",
+          interactive: false,
+        }).addTo(contextGroup);
       }
     }
     for (const zone of buildZoneSpecs(currentPeriod, currentMonth)) {
-      const color = zone.kind === "uprising" ? "#e0533f" : zone.color;
-      const merged = Boolean(zone.outline?.length);
-      const useMerged = Boolean(zone.mergedRings?.length);
-      if (!useMerged) {
-        for (const shape of zone.rings.length > 0 ? zone.rings : [{ ring: zone.ring }]) {
-          L.polygon(shape.ring, {
-            color,
-            weight: merged ? 0 : 1.4,
-            opacity: merged ? 0 : 0.85,
-            fillColor: color,
-            fillOpacity: 0.16,
-            dashArray: merged ? undefined : "4 4",
-            interactive: false,
-          }).addTo(contextGroup);
-        }
-        for (const segment of zone.outline ?? []) {
-          L.polyline([segment.from, segment.to], {
-            color,
-            weight: 1.2,
-            opacity: 0.9,
-            dashArray: "4 4",
-            interactive: false,
-          }).addTo(contextGroup);
-        }
-      } else {
-        for (const mergedRing of zone.mergedRings ?? []) {
-          L.polygon(mergedRing, {
-            color,
-            weight: 1.2,
-            opacity: 0.9,
-            fillColor: color,
-            fillOpacity: 0.16,
-            dashArray: "4 4",
-            interactive: false,
-          }).addTo(contextGroup);
-        }
+      const color = zone.kind === "uprising" ? "#e0533f" : "#b58cff";
+      for (const shape of zone.polygons) {
+        L.polygon([shape.outer, ...shape.holes], {
+          color,
+          weight: 1.2,
+          opacity: 0.9,
+          fillColor: color,
+          fillOpacity: 0.16,
+          dashArray: "4 4",
+          interactive: false,
+        }).addTo(contextGroup);
       }
     }
     for (const capital of buildCapitalSpecs(currentPeriod, currentMonth)) {
@@ -1799,7 +1769,7 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
     }
     for (const defense of buildDefenseSpecs(currentPeriod, currentMonth)) {
       if (defense.line) {
-        drawDefenseLine(contextGroup, defense, {
+        drawDefenseLine(map, contextGroup, defense, {
           weight: 1.4,
           opacity: 0.65,
           dashed: true,
@@ -1885,7 +1855,7 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
     const spec = buildWarSpec(war, {});
     for (const arrow of spec.arrows) {
       const color = SIDE_COLORS[arrow.side];
-      if (arrow.ring && arrow.ring.every((p) => isFiniteLatLng(p))) {
+      if (arrow.ring?.every((p) => isFiniteLatLng(p))) {
         L.polygon(arrow.ring, {
           color,
           weight: 1.5,

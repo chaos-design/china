@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { cn } from "../../../lib/utils";
 import { controlSignature, type ResolvedPeriod } from "./chronicle-control";
-import { monarchGroups, monarchKindLabel } from "./chronicle-stages";
+import { monarchGroups, monarchKindLabel, monarchsAt, warPhaseAt } from "./chronicle-stages";
 import { formatYearMonth, fromMonthIndex, warStartMonth } from "./chronicle-time";
 import {
   type BattleInsetScene,
@@ -180,8 +180,12 @@ export function ChronicleMapPanel({
   }, [scene, period, month, signature]);
 
   // 年度推进的战争层：部署箭头随月份上线，历史战场累积保留。
-  // 只有 activeWar / 历史战场集合变化时才重建（月份推进本身不重绘图层）。
-  const warSignature = `${activeWar?.id ?? ""}|${pastWars.map((war) => war.id).join(",")}`;
+  // 只有 activeWar / 历史战场集合 / 当前战役阶段变化时才重建（月份推进本身不重绘图层）。
+  // 阶段变化要重建：战场与次要箭头按阶段逐个上场，白沟河要到 1400 年才亮起。
+  const phaseMonth = activeWar ? (warPhaseAt(activeWar, month)?.month ?? -1) : -1;
+  // 历史战场随年代褪去（战后 30 年起 40 年内渐隐），按年重建一次淡出程度即可。
+  const fadeYear = pastWars.length > 0 ? fromMonthIndex(month).year : 0;
+  const warSignature = `${activeWar?.id ?? ""}|${pastWars.map((war) => war.id).join(",")}|${phaseMonth}|${fadeYear}`;
   const lastWarSignatureRef = useRef<string | null>(null);
   useEffect(() => {
     if (!scene) return;
@@ -211,6 +215,27 @@ export function ChronicleMapPanel({
   const briefingOpen = !forceBriefingClosed && closedBriefingFor !== (activeWar?.id ?? null);
   // 左侧只显示「此刻在位」的君主，按政权分组、主朝在前；完整世系在右栏。
   const reigningGroups = monarchGroups(period, month).filter((group) => group.reigning.length > 0);
+  // 图例卡的年号：主朝当月在位君主的第一个年号，只写「某年间」——改元多在次年，
+  // 以即位年推算年数会差一年，不补造具体年数。
+  const reignEra = useMemo(() => {
+    const primary = period.context?.primaryPolityId ?? period.polities[0]?.id;
+    const monarch = monarchsAt(period.context, month).find(
+      (entry) => (entry.polityId ?? primary) === primary && entry.reignTitle,
+    );
+    const title = monarch?.reignTitle?.split(" / ")[0];
+    return title ? `${title}年间` : "";
+  }, [period, month]);
+  const legendPolities = useMemo(() => {
+    const capitals = buildCapitalSpecs(period, month);
+    return resolved.activePolities.map((entry) => ({
+      id: entry.polity.id,
+      name: entry.polity.name,
+      color: entry.polity.color,
+      capital: capitals.find(
+        (city) => city.polityName === entry.polity.name && city.kind === "main",
+      )?.name,
+    }));
+  }, [period, month, resolved]);
   return (
     <section className="tch-map-panel" aria-label="疆域沙盘地图">
       <div ref={containerRef} className="tch-map-container" />
@@ -277,6 +302,46 @@ export function ChronicleMapPanel({
           ) : null}
         </div>
       </details>
+      {/* 图例卡（参考图集角图例）：朝代疆域图 · 年号 · 各政权色块与都城 · 符号说明 */}
+      <aside className="tch-map-legend" aria-label="疆域图例">
+        <h3>
+          {period.display ?? period.name}
+          {reignEra ? ` · ${reignEra}` : ""}
+        </h3>
+        <p className="tch-map-legend-title">{formatYearMonth(date)} · 边界示意</p>
+        <ul>
+          {legendPolities.map((entry) => (
+            <li key={entry.id}>
+              <i style={{ background: entry.color }} aria-hidden="true" />
+              <span>
+                <RareName name={entry.name} />
+                {entry.capital ? <em> · {entry.capital}</em> : null}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <div className="tch-map-legend-symbols">
+          <span>
+            <i>★</i>都城
+          </span>
+          <span>
+            <i>○</i>州府
+          </span>
+          <span>
+            <i>▲</i>起义
+          </span>
+          <span>
+            <i>⚔</i>战场
+          </span>
+          <span title="夯土墙身 + 外侧垛口">
+            <i className="is-wall" />
+            长城
+          </span>
+          <span>
+            <i>◌</i>羁縻
+          </span>
+        </div>
+      </aside>
       <section
         className={cn("tch-battle-inset", !insetOpen && "is-collapsed")}
         aria-label={

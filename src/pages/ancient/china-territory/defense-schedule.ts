@@ -123,7 +123,11 @@ export const DEFENSE_SCHEDULE: Record<string, Record<string, Partial<DefenseFeat
     "ex-yashan": { sinceYear: 1279 },
   },
   ming: {
-    "ming-changcheng": { sinceYear: 1368 },
+    // 明初北疆防线（河套北线）景泰后随河套失守而废；河套南缘的延绥边墙
+    // 成化九年（1473）由余子俊筑成，两条线先后接力。
+    "ming-changcheng": { sinceYear: 1368, untilYear: 1449 },
+    "ming-changcheng-east": { sinceYear: 1368 },
+    "ming-yulin-wall": { sinceYear: 1473 },
     "jiubian-liaodong": { sinceYear: 1375 },
     "jiubian-jizhou": { sinceYear: 1368 },
     "jiubian-xuanfu": { sinceYear: 1370 },

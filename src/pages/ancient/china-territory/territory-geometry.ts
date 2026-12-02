@@ -1,0 +1,261 @@
+import polygonClipping from "polygon-clipping";
+
+/**
+ * 疆域布尔几何：并集 / 差集 / 交集统一走 polygon-clipping（扫线算法，结果确定）。
+ *
+ * 过去靠「矩形裁剪块拼缝 + 各自圆滑」拼疆域：相邻块、相邻政权各自起伏，边界
+ * 互相压叠；战争「所失」只是贴一块虚线，疆域并不会真的缩小。这里把所有
+ * 「一政权一整块」「互不重叠」「割让后真的变小」「不越过海岸线」的规则都
+ * 落到真正的多边形布尔运算上——结果保证简单闭合，可直接交给 Leaflet。
+ *
+ * 约定：环为 [lng, lat] 闭合折线（首尾重合）；多边形 = [外环, ...洞]。
+ */
+
+export type Ring = Array<[number, number]>;
+export type Polygon = Ring[];
+
+/**
+ * polygon-clipping 的调用面：它的类型声明以 ambient module 形式给出，和本页的
+ * Ring / Polygon 同名不同形，直接对齐会被 DOM 全局的 Polygon 类型搅乱；
+ * 这里只声明用到的三个运算，输入输出都按本页约定在运行时转换。
+ */
+interface Clipping {
+  union(geom: unknown, ...more: unknown[]): unknown;
+  difference(subject: unknown, ...clips: unknown[]): unknown;
+  intersection(geom: unknown, ...more: unknown[]): unknown;
+}
+const clipping = polygonClipping as unknown as Clipping;
+
+export interface BBox {
+  w: number;
+  s: number;
+  e: number;
+  n: number;
+}
+
+export function ringBBox(ring: readonly (readonly [number, number])[]): BBox {
+  let w = 180;
+  let s = 90;
+  let e = -180;
+  let n = -90;
+  for (const [lng, lat] of ring) {
+    if (lng < w) w = lng;
+    if (lng > e) e = lng;
+    if (lat < s) s = lat;
+    if (lat > n) n = lat;
+  }
+  return { w, s, e, n };
+}
+
+export function polygonsBBox(polygons: readonly Polygon[]): BBox {
+  const box = { w: 180, s: 90, e: -180, n: -90 };
+  for (const polygon of polygons) {
+    for (const ring of polygon) {
+      const b = ringBBox(ring);
+      if (b.w < box.w) box.w = b.w;
+      if (b.s < box.s) box.s = b.s;
+      if (b.e > box.e) box.e = b.e;
+      if (b.n > box.n) box.n = b.n;
+    }
+  }
+  return box;
+}
+
+/** 两个包围盒（各向外扩 margin 度）是否相交；不相交可跳过昂贵的布尔运算。 */
+export function bboxOverlaps(a: BBox, b: BBox, margin = 0): boolean {
+  return a.w - margin <= b.e && b.w - margin <= a.e && a.s - margin <= b.n && b.s - margin <= a.n;
+}
+
+/** 球面近似面积（经度按 cos(lat) 校正），单位「平方度」。 */
+export function ringArea(ring: readonly (readonly [number, number])[]): number {
+  if (ring.length < 3) return 0;
+  let sum = 0;
+  let latSum = 0;
+  for (const point of ring) {
+    latSum += point[1];
+  }
+  const cosLat = Math.cos(((latSum / ring.length) * Math.PI) / 180);
+  for (let i = 1; i < ring.length; i += 1) {
+    sum += ring[i - 1][0] * ring[i][1] - ring[i][0] * ring[i - 1][1];
+  }
+  return Math.abs((sum / 2) * cosLat);
+}
+
+/** 去掉几乎重合与共线的顶点（布尔运算会在交点处留下大量近似点）。 */
+export function simplifyRing(ring: Ring, tolerance = 1e-4): Ring {
+  const distinct: Ring = [];
+  for (const point of ring) {
+    const last = distinct[distinct.length - 1];
+    if (
+      last &&
+      Math.abs(last[0] - point[0]) < tolerance &&
+      Math.abs(last[1] - point[1]) < tolerance
+    ) {
+      continue;
+    }
+    distinct.push([point[0], point[1]]);
+  }
+  // 共线点：相邻三点在同一直线（叉积 ≈ 0）且同向时去掉中间点。
+  const result: Ring = [];
+  const count = distinct.length;
+  for (let i = 0; i < count; i += 1) {
+    const prev = distinct[(i - 1 + count) % count];
+    const current = distinct[i];
+    const next = distinct[(i + 1) % count];
+    const cross =
+      (current[0] - prev[0]) * (next[1] - current[1]) -
+      (current[1] - prev[1]) * (next[0] - current[0]);
+    const dot =
+      (current[0] - prev[0]) * (next[0] - current[0]) +
+      (current[1] - prev[1]) * (next[1] - current[1]);
+    if (Math.abs(cross) < 1e-7 && dot >= 0) continue;
+    result.push(current);
+  }
+  if (result.length >= 2) {
+    const first = result[0];
+    const last = result[result.length - 1];
+    if (Math.abs(first[0] - last[0]) < tolerance && Math.abs(first[1] - last[1]) < tolerance) {
+      result.pop();
+    }
+  }
+  if (result.length < 3) return [];
+  result.push([result[0][0], result[0][1]]);
+  return result;
+}
+
+function fromClipping(result: unknown): Polygon[] {
+  return (result as Polygon[]).map((polygon) =>
+    polygon.map((ring) => simplifyRing(ring.map(([x, y]) => [x, y] as [number, number]))),
+  );
+}
+
+/** 去掉面积过小的碎片（< minArea 平方度，默认 0.02 ≈ 5 km 见方）。 */
+export function dropSlivers(polygons: Polygon[], minArea = 0.02): Polygon[] {
+  return polygons.filter((polygon) => Boolean(polygon[0]) && ringArea(polygon[0]) >= minArea);
+}
+
+export function unionPolygons(polygons: readonly Polygon[]): Polygon[] {
+  const usable = polygons.filter((polygon) => (polygon[0]?.length ?? 0) >= 4);
+  if (usable.length === 0) return [];
+  if (usable.length === 1) return [[...usable[0]]];
+  try {
+    return fromClipping(clipping.union(usable[0], ...usable.slice(1)));
+  } catch {
+    // 自交等退化输入：逐个并集，至少保住能算的那部分。
+    let acc: Polygon[] = [];
+    for (const polygon of usable) {
+      try {
+        acc = acc.length === 0 ? [[...polygon]] : fromClipping(clipping.union(acc, polygon));
+      } catch {}
+    }
+    return acc;
+  }
+}
+
+/** subject − cutters（差集）。cutters 为空或与 subject 不相交时原样返回。 */
+export function subtractPolygons(subject: Polygon[], cutters: readonly Polygon[]): Polygon[] {
+  if (subject.length === 0 || cutters.length === 0) return subject;
+  const box = polygonsBBox(subject);
+  const relevant = cutters.filter((cutter) => bboxOverlaps(box, polygonsBBox([cutter])));
+  if (relevant.length === 0) return subject;
+  try {
+    return fromClipping(clipping.difference(subject, ...relevant));
+  } catch {
+    return subject;
+  }
+}
+
+/** subject ∩ masks（交集）；失败时原样返回（宁可多画也不丢疆域）。 */
+export function intersectPolygons(subject: Polygon[], masks: readonly Polygon[]): Polygon[] {
+  if (subject.length === 0 || masks.length === 0) return subject;
+  const box = polygonsBBox(subject);
+  if (!masks.some((mask) => bboxOverlaps(box, polygonsBBox([mask])))) return [];
+  try {
+    return fromClipping(clipping.intersection(subject, ...masks));
+  } catch {
+    return subject;
+  }
+}
+
+/** 每个环视为独立多边形（布尔运算的输入形态）。 */
+export function ringsToPolygons(rings: readonly Ring[]): Polygon[] {
+  return rings.map((ring) => [[...ring] as Ring]);
+}
+
+/** 射线法：点是否落在多边形（外环内且不在洞里）。 */
+export function pointInPolygon(point: readonly [number, number], polygon: Polygon): boolean {
+  const inside = (ring: Ring): boolean => {
+    let hit = false;
+    for (let i = 1, j = 0; i < ring.length; j = i, i += 1) {
+      const [xi, yi] = ring[i];
+      const [xj, yj] = ring[j];
+      if (
+        yi > point[1] !== yj > point[1] &&
+        point[0] < ((xj - xi) * (point[1] - yi)) / (yj - yi) + xi
+      ) {
+        hit = !hit;
+      }
+    }
+    return hit;
+  };
+  if (!inside(polygon[0])) return false;
+  for (let i = 1; i < polygon.length; i += 1) {
+    if (inside(polygon[i])) return false;
+  }
+  return true;
+}
+
+/**
+ * 标签锚点：取最大闭合面的包围盒中心；若中心落在多边形外（凹形 / 环状疆域），
+ * 依次尝试内缩的包围盒角点，再退回顶点重心与第一个顶点。
+ */
+export function labelAnchor(polygons: Polygon[]): [number, number] {
+  if (polygons.length === 0) return [0, 0];
+  const largest = polygons.slice().sort((a, b) => ringArea(b[0]) - ringArea(a[0]))[0];
+  const box = ringBBox(largest[0]);
+  const width = box.e - box.w;
+  const height = box.n - box.s;
+  const candidates: Array<[number, number]> = [];
+  for (const shrink of [0, 0.18, 0.34]) {
+    candidates.push(
+      [box.w + width / 2, box.s + height / 2],
+      [box.w + width * shrink, box.s + height * shrink],
+      [box.e - width * shrink, box.s + height * shrink],
+      [box.w + width * shrink, box.n - height * shrink],
+      [box.e - width * shrink, box.n - height * shrink],
+    );
+  }
+  const outer = largest[0];
+  const n = outer.length - 1;
+  if (n > 0) {
+    let sx = 0;
+    let sy = 0;
+    for (let i = 0; i < n; i += 1) {
+      sx += outer[i][0];
+      sy += outer[i][1];
+    }
+    candidates.push([sx / n, sy / n]);
+  }
+  for (const candidate of candidates) {
+    if (pointInPolygon(candidate, largest)) return candidate;
+  }
+  return outer[0];
+}
+
+/** Chaikin 切角（闭合环）：切角只收不放，简单多边形切角后仍简单。 */
+export function chaikinClosed(ring: Ring, iterations = 1): Ring {
+  let current = ring.slice(0, -1);
+  for (let k = 0; k < iterations; k += 1) {
+    const n = current.length;
+    const out: Ring = [];
+    for (let i = 0; i < n; i += 1) {
+      const a = current[i];
+      const b = current[(i + 1) % n];
+      out.push([0.75 * a[0] + 0.25 * b[0], 0.75 * a[1] + 0.25 * b[1]]);
+      out.push([0.25 * a[0] + 0.75 * b[0], 0.25 * a[1] + 0.75 * b[1]]);
+    }
+    current = out;
+  }
+  current.push([current[0][0], current[0][1]]);
+  return current;
+}
