@@ -582,20 +582,20 @@ export function createSunziDiorama(
   }
 
   // 兵力部署常驻：部队一旦布防到场上就不再被清掉，下一幕若仍在场则滑到新落点，
-  // 若本幕没提到就停在原地保持原样式——时刻显示兵力部署，不做「先隐藏再出现」。
+  // 若本幕没提到就停在原地保持原样式。新部队直接落在目标点、不再从 0.01 缩放入场——
+  // 任何一步都不做「先隐藏再显示」，兵力部署始终可见。
   function upsertUnits(step: BattleStep) {
-    const positions = new Map<string, { x: number; y: number }>();
-    for (const unit of step.units) positions.set(unit.id, { x: unit.x, y: unit.y });
+    const present = new Set(step.units.map((unit) => unit.id));
     for (const unit of step.units) {
       let group = unitNodes.get(unit.id);
-      if (!group) {
-        group = buildUnitToken(unit);
-        unitNodes.set(unit.id, group);
-        scene.add(group);
-        group.scale.setScalar(0.01); // 首次出现淡入。
-      }
       const targetX = toX(unit.x);
       const targetZ = toZ(unit.y);
+      if (!group) {
+        group = buildUnitToken(unit);
+        group.position.set(targetX, terrainHeight(targetX, targetZ), targetZ);
+        unitNodes.set(unit.id, group);
+        scene.add(group);
+      }
       const marker = group as unknown as {
         __tx?: number;
         __tz?: number;
@@ -611,16 +611,15 @@ export function createSunziDiorama(
     }
     // 本幕未提及但此前已布防的部队：停在最后已知位置，原地保持样式、不再补间。
     for (const [id, group] of unitNodes) {
-      if (!positions.has(id)) {
-        const marker = group as unknown as {
-          __tx?: number;
-          __tz?: number;
-          __sx?: number;
-          __sz?: number;
-        };
-        marker.__tx = marker.__tx ?? marker.__sx ?? group.position.x;
-        marker.__tz = marker.__tz ?? marker.__sz ?? group.position.z;
-      }
+      if (present.has(id)) continue;
+      const marker = group as unknown as {
+        __tx?: number;
+        __tz?: number;
+        __sx?: number;
+        __sz?: number;
+      };
+      marker.__tx = marker.__tx ?? marker.__sx ?? group.position.x;
+      marker.__tz = marker.__tz ?? marker.__sz ?? group.position.z;
     }
   }
 
@@ -687,7 +686,6 @@ export function createSunziDiorama(
         group.position.x = sx + (tx - sx) * e;
         group.position.z = sz + (tz - sz) * e;
         group.position.y = terrainHeight(group.position.x, group.position.z);
-        group.scale.setScalar(0.01 + 0.99 * e);
       }
       if (t >= 1) transition = null;
     }

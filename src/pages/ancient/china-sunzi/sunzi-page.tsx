@@ -29,6 +29,8 @@ const SPEED_OPTIONS = [0.5, 1, 2] as const;
 const VIEW_LABEL = { sand: "沙盘", top: "俯视" } as const;
 const ZOOM_MIN = 0.7;
 const ZOOM_MAX = 2.2;
+/** 默认略放大：全览距离下沙盘四周留白偏多，120% 让战场主体占满可视区。 */
+const ZOOM_DEFAULT = 1.2;
 
 /** 三十六计沙盘：四周是目录、详解与操作，中间始终是同一张可缩放的 3D 沙盘。 */
 export function SunziPage() {
@@ -39,7 +41,7 @@ export function SunziPage() {
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState<(typeof SPEED_OPTIONS)[number]>(1);
   const [view, setView] = useState<"sand" | "top">("sand");
-  const [zoom, setZoom] = useState(1);
+  const [zoom, setZoom] = useState(ZOOM_DEFAULT);
   // 左侧目录悬浮在沙盘上，可收起成一个按钮，给战场让出空间。
   const [menuOpen, setMenuOpen] = useState(true);
 
@@ -119,7 +121,7 @@ export function SunziPage() {
 
   function resetView() {
     setView("sand");
-    setZoom(1);
+    setZoom(ZOOM_DEFAULT);
   }
 
   // 快速切换计谋：上一计 / 下一计（在 1–36 计内循环），切完自动从第一幕重播。
@@ -134,24 +136,9 @@ export function SunziPage() {
 
   return (
     <article className="sunzi-page" data-testid="sunzi-page">
-      {/* 页面 header：占满可视区宽度；左侧标题 + 目录开关，右侧当前计谋/战役要点。 */}
+      {/* 页面 header：占满可视区宽度；左侧标题，右侧当前计谋/战役要点。 */}
       <header className="sunzi-header" data-testid="sunzi-header">
         <div className="sunzi-header__left">
-          <button
-            aria-expanded={menuOpen}
-            aria-label={menuOpen ? "收起三十六计目录" : "展开三十六计目录"}
-            className="sunzi-chip sunzi-header__toggle"
-            data-testid="sunzi-menu-toggle"
-            onClick={() => setMenuOpen((open) => !open)}
-            title={menuOpen ? "收起目录" : "展开目录"}
-            type="button"
-          >
-            <ChevronLeft
-              aria-hidden="true"
-              className={cn("h-4 w-4 transition-transform", !menuOpen && "-rotate-90")}
-            />
-            <span className="font-body text-xs">目录</span>
-          </button>
           <div>
             <h1 className="font-brush text-xl leading-none text-ink">孙子兵法沙盘</h1>
             <p className="mt-1 font-body text-muted-foreground text-xs">六套三十六计，逐计一盘</p>
@@ -471,7 +458,7 @@ export function SunziPage() {
           </button>
         </fieldset>
 
-        <fieldset aria-label="快速切换计谋" className="sunzi-group flex items-center gap-1">
+        <fieldset aria-label="计谋切换与目录" className="sunzi-group flex items-center gap-1">
           <button
             aria-label="上一计"
             className="sunzi-chip inline-flex items-center gap-1 justify-center font-body text-xs"
@@ -491,6 +478,21 @@ export function SunziPage() {
           >
             <span>下一计</span>
             <ChevronRight aria-hidden="true" className="h-3.5 w-3.5" />
+          </button>
+          <button
+            aria-expanded={menuOpen}
+            aria-label={menuOpen ? "收起三十六计目录" : "展开三十六计目录"}
+            className="sunzi-chip sunzi-menu-toggle inline-flex items-center gap-1 justify-center font-body text-xs"
+            data-testid="sunzi-menu-toggle"
+            onClick={() => setMenuOpen((open) => !open)}
+            title={menuOpen ? "收起目录" : "展开目录"}
+            type="button"
+          >
+            <ChevronLeft
+              aria-hidden="true"
+              className={cn("h-3.5 w-3.5 transition-transform", !menuOpen && "-rotate-90")}
+            />
+            <span>目录</span>
           </button>
         </fieldset>
 

@@ -40,7 +40,7 @@
   position: relative;
 }
 
-/* 悬浮目录：展开时滑出叠在棋盘左上，收起时只留 header 里那个按钮。 */
+/* 悬浮目录：展开时滑出叠在棋盘左上，收起后由底部播放区的「目录」按钮唤出。 */
 .sunzi-left {
   background: color-mix(in srgb, var(--sunzi-panel) 82%, transparent);
   border-right: 1px solid var(--sunzi-line);
@@ -77,7 +77,7 @@
   padding: 0.6rem 0.9rem 1rem;
 }
 
-/* 页面 header：占满可视区宽度，左侧标题 + 目录开关，右侧当前计谋 / 战役要点。 */
+/* 页面 header：占满可视区宽度，左侧标题，右侧当前计谋 / 战役要点。 */
 .sunzi-header {
   align-items: center;
   background: var(--sunzi-panel);
@@ -95,7 +95,7 @@
   min-width: 0;
 }
 
-.sunzi-header__toggle .lucide-chevron-left {
+.sunzi-menu-toggle .lucide-chevron-left {
   color: var(--sunzi-a);
 }
 

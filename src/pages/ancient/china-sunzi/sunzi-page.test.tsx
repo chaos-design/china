@@ -36,17 +36,19 @@ describe("SunziPage 三十六计沙盘", () => {
     expect(boardLabel()).toContain("布势");
   });
 
-  it("页面 header 常驻全宽，左侧目录可悬浮展开 / 收起成一个按钮", () => {
+  it("页面 header 常驻全宽，底部「目录」按钮可悬浮展开 / 收起目录", () => {
     render(<SunziPage />);
     const header = screen.getByTestId("sunzi-header");
+    const bottom = screen.getByTestId("sunzi-bottom");
     const left = screen.getByTestId("sunzi-left");
     const toggle = screen.getByTestId("sunzi-menu-toggle");
 
-    // header 常驻；目录默认展开叠在沙盘上。
+    // header 常驻；目录开关跟「上一计 / 下一计」一起落在底部播放区，默认展开叠在沙盘上。
     expect(header).toHaveTextContent("孙子兵法沙盘");
+    expect(bottom).toContainElement(toggle);
     expect(left).toHaveAttribute("data-open", "true");
 
-    // 点收起：目录收起成 header 里那个按钮。
+    // 点收起：目录收起成底部那个按钮。
     fireEvent.click(toggle);
     expect(left).toHaveAttribute("data-open", "false");
     expect(toggle).toHaveAttribute("aria-expanded", "false");
@@ -167,19 +169,20 @@ describe("SunziPage 三十六计沙盘", () => {
     expect(readout.textContent).toMatch(/推进|迂回|佯动|追击/);
   });
 
-  it("中央沙盘支持按钮与滚轮缩放，并有边界与复位", () => {
+  it("中央沙盘默认 120%，支持按钮与滚轮缩放，并有边界与复位", () => {
     render(<SunziPage />);
     const bottom = screen.getByTestId("sunzi-bottom");
     const enlarge = within(bottom).getByRole("button", { name: "放大沙盘" });
     const shrink = within(bottom).getByRole("button", { name: "缩小沙盘" });
 
-    expect(sceneStyle().style.getPropertyValue("--sunzi-zoom")).toBe("1");
+    expect(sceneStyle().style.getPropertyValue("--sunzi-zoom")).toBe("1.2");
+    expect(bottom).toHaveTextContent("120%");
     fireEvent.click(enlarge);
-    expect(sceneStyle().style.getPropertyValue("--sunzi-zoom")).toBe("1.1");
-    expect(bottom).toHaveTextContent("110%");
+    expect(sceneStyle().style.getPropertyValue("--sunzi-zoom")).toBe("1.3");
+    expect(bottom).toHaveTextContent("130%");
 
     fireEvent.wheel(screen.getByTestId("sunzi-center"), { deltaY: -100 });
-    expect(sceneStyle().style.getPropertyValue("--sunzi-zoom")).toBe("1.2");
+    expect(sceneStyle().style.getPropertyValue("--sunzi-zoom")).toBe("1.4");
 
     for (let index = 0; index < 12; index += 1) fireEvent.click(enlarge);
     expect(sceneStyle().style.getPropertyValue("--sunzi-zoom")).toBe("2.2");
@@ -190,7 +193,7 @@ describe("SunziPage 三十六计沙盘", () => {
     expect(shrink).toBeDisabled();
 
     fireEvent.click(within(bottom).getByRole("button", { name: "复位" }));
-    expect(sceneStyle().style.getPropertyValue("--sunzi-zoom")).toBe("1");
+    expect(sceneStyle().style.getPropertyValue("--sunzi-zoom")).toBe("1.2");
   });
 
   it("部队以令箭表示并按军种加注，视角可切换", () => {
@@ -226,6 +229,10 @@ describe("SunziPage 三十六计沙盘", () => {
     const after = mover()!.style.transform;
     expect(before).toContain("translate");
     expect(after).not.toBe(before);
+    // 四支部队跨幕常驻：换幕只移动、不减少，兵力部署不会先隐藏再出现。
+    expect(board.querySelectorAll('[data-kind="army-arrow"]')).toHaveLength(4);
+    fireEvent.click(within(bottom).getByRole("button", { name: "下一步" }));
+    expect(board.querySelectorAll('[data-kind="army-arrow"]')).toHaveLength(4);
   });
 
   it("计谋详解以完整推演链呈现，环环相扣而非碎片", () => {
