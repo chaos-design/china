@@ -1,4 +1,6 @@
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
+
+import { cn } from "../../../lib/utils";
 import { centroid, polygonPath, routePath, smoothPath } from "./board-geometry";
 import { createSunziDiorama, type DioramaHandle } from "./diorama-scene";
 import { type BattleStep, BRANCH_LABEL, type MapScene, type Move, type UnitBranch } from "./types";
@@ -362,29 +364,40 @@ export function SandTable({
               <path className="sunzi-arrowhead" data-side="b" d="M0 0 L14 7 L0 14 L4 7 Z" />
             </marker>
           </defs>
-          {step.moves.map((move) => {
-            const path = routePath(move.from, move.to, MOVE_BEND[move.kind]);
-            const arrow = (offset: number, key: string) => (
-              <path
-                className="sunzi-arrow"
-                d={path}
-                data-kind={move.kind}
-                data-side={move.side}
-                key={key}
-                markerEnd={offset === 0 ? `url(#sunzi-head-${move.side})` : undefined}
-                transform={offset === 0 ? undefined : `translate(0 ${offset})`}
-              />
-            );
-            return move.kind === "pursuit" ? (
-              <g key={move.id}>
-                {arrow(-4, `${move.id}-upper`)}
-                {arrow(4, `${move.id}-lower`)}
-                {arrow(0, `${move.id}-head`)}
-              </g>
-            ) : (
-              arrow(0, move.id)
-            );
-          })}
+          {/* 行动箭按「起点 → 当前幕」累计呈现：历史箭做暗、当前箭做亮，
+              布防与前一幕的机动都留在图上，不随换幕消失。 */}
+          {(() => {
+            const stepNo = battle.steps.findIndex((current) => current.id === step.id);
+            const cumulative = battle.steps
+              .slice(0, stepNo + 1)
+              .flatMap((s, i) =>
+                s.moves.map((move) => ({ move, isCurrent: i === stepNo, stepIndex: i })),
+              );
+            return cumulative.map(({ move, isCurrent, stepIndex }) => {
+              const path = routePath(move.from, move.to, MOVE_BEND[move.kind]);
+              const key = `${stepIndex}-${move.id}`;
+              const arrow = (offset: number, part: string) => (
+                <path
+                  className={cn("sunzi-arrow", !isCurrent && "sunzi-arrow--history")}
+                  d={path}
+                  data-kind={move.kind}
+                  data-side={move.side}
+                  key={`${key}-${part}`}
+                  markerEnd={offset === 0 ? `url(#sunzi-head-${move.side})` : undefined}
+                  transform={offset === 0 ? undefined : `translate(0 ${offset})`}
+                />
+              );
+              return move.kind === "pursuit" ? (
+                <g key={key}>
+                  {arrow(-4, "upper")}
+                  {arrow(4, "lower")}
+                  {arrow(0, "head")}
+                </g>
+              ) : (
+                arrow(0, "head")
+              );
+            });
+          })()}
         </svg>
 
         {/* 部队：随四幕行军的军牌，阵营色圆牌 + 兵种符号 + 标签。 */}

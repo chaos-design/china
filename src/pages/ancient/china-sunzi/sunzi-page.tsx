@@ -1,4 +1,13 @@
-import { Pause, Play, RotateCcw, SkipBack, SkipForward, ZoomIn, ZoomOut } from "lucide-react";
+import {
+  ChevronLeft,
+  Pause,
+  Play,
+  RotateCcw,
+  SkipBack,
+  SkipForward,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
 import { type CSSProperties, useEffect, useState, type WheelEvent } from "react";
 
 import { SITE_TITLE, setDocumentTitle } from "../../../lib/page-title";
@@ -30,6 +39,8 @@ export function SunziPage() {
   const [speed, setSpeed] = useState<(typeof SPEED_OPTIONS)[number]>(1);
   const [view, setView] = useState<"sand" | "top">("sand");
   const [zoom, setZoom] = useState(1);
+  // 左侧目录悬浮在沙盘上，可收起成一个按钮，给战场让出空间。
+  const [menuOpen, setMenuOpen] = useState(true);
 
   const selected = STRATAGEM_BY_NUMBER[selectedNumber];
   const scene =
@@ -115,82 +126,131 @@ export function SunziPage() {
 
   return (
     <article className="sunzi-page" data-testid="sunzi-page">
-      <fieldset
-        aria-label="沙盘舞台"
-        className="sunzi-group sunzi-center"
-        data-testid="sunzi-center"
-        onMouseEnter={pause}
-        onWheel={handleWheel}
-      >
-        <SandTable
-          battle={scene}
-          playing={playing}
-          speed={speed}
-          step={step}
-          stepIndex={stepIndex + 1}
-          totalSteps={scene.steps.length}
-          view={view}
-          zoom={zoom}
-        />
-      </fieldset>
-
-      <nav aria-label="三十六计目录" className="sunzi-left" data-testid="sunzi-left">
-        <div className="sunzi-left__head">
-          <h1 className="font-brush text-2xl text-ink">孙子兵法沙盘</h1>
-          <p className="font-body text-muted-foreground text-xs">六套三十六计，逐计一盘</p>
+      {/* 页面 header：占满可视区宽度；左侧标题 + 目录开关，右侧当前计谋/战役要点。 */}
+      <header className="sunzi-header" data-testid="sunzi-header">
+        <div className="sunzi-header__left">
+          <button
+            aria-expanded={menuOpen}
+            aria-label={menuOpen ? "收起三十六计目录" : "展开三十六计目录"}
+            className="sunzi-chip sunzi-header__toggle"
+            data-testid="sunzi-menu-toggle"
+            onClick={() => setMenuOpen((open) => !open)}
+            title={menuOpen ? "收起目录" : "展开目录"}
+            type="button"
+          >
+            <ChevronLeft
+              aria-hidden="true"
+              className={cn("h-4 w-4 transition-transform", !menuOpen && "-rotate-90")}
+            />
+            <span className="font-body text-xs">目录</span>
+          </button>
+          <div>
+            <h1 className="font-brush text-xl leading-none text-ink">孙子兵法沙盘</h1>
+            <p className="mt-1 font-body text-muted-foreground text-xs">六套三十六计，逐计一盘</p>
+          </div>
         </div>
-        <div className="sunzi-left__scroll">
-          {STRATAGEM_SETS.map((group) => (
-            <fieldset aria-label={group.label} className="sunzi-group sunzi-set" key={group.id}>
-              <legend className="sunzi-set__head font-kai text-sm text-ink">
-                {group.label}
-                <span className="ml-2 font-body text-xs text-muted-foreground">{group.scope}</span>
-              </legend>
-              <ol className="grid grid-cols-2 gap-1">
-                {STRATAGEMS.filter((item) => item.set === group.id).map((item) => (
-                  <li key={item.id}>
-                    <button
-                      aria-current={
-                        kind === "stratagem" && item.number === selectedNumber ? "true" : undefined
-                      }
-                      className={cn(
-                        "sunzi-step w-full text-left",
-                        kind === "stratagem" && item.number === selectedNumber && "is-active",
-                      )}
-                      onClick={() => selectStratagem(item.number)}
-                      type="button"
-                    >
-                      <span className="block truncate font-kai text-xs text-ink">
-                        {item.number}. {annotatePinyin(item.name)}
-                      </span>
-                    </button>
-                  </li>
+
+        {kind === "stratagem" ? (
+          <div className="sunzi-header__meta">
+            <p className="font-body text-muted-foreground text-xs">
+              第 {selected.number} 计 · {selected.set} · {pattern}
+            </p>
+            <p className="font-brush text-lg leading-tight text-ink">
+              {annotatePinyin(selected.name)}
+            </p>
+          </div>
+        ) : (
+          <div className="sunzi-header__meta">
+            <p className="font-body text-muted-foreground text-xs">史籍三役 · 可考战史复原</p>
+            <p className="font-brush text-lg leading-tight text-ink">{scene.name}</p>
+          </div>
+        )}
+      </header>
+
+      {/* 沙盘主区：棋盘铺满；左侧目录以悬浮面板叠在棋盘上。 */}
+      <div className="sunzi-stage">
+        <fieldset
+          aria-label="沙盘舞台"
+          className="sunzi-group sunzi-center"
+          data-testid="sunzi-center"
+          onMouseEnter={pause}
+          onWheel={handleWheel}
+        >
+          <SandTable
+            battle={scene}
+            playing={playing}
+            speed={speed}
+            step={step}
+            stepIndex={stepIndex + 1}
+            totalSteps={scene.steps.length}
+            view={view}
+            zoom={zoom}
+          />
+        </fieldset>
+
+        <nav
+          aria-label="三十六计目录"
+          className={cn("sunzi-left", menuOpen && "is-open")}
+          data-open={menuOpen}
+          data-testid="sunzi-left"
+        >
+          <div className="sunzi-left__scroll">
+            {STRATAGEM_SETS.map((group) => (
+              <fieldset aria-label={group.label} className="sunzi-group sunzi-set" key={group.id}>
+                <legend className="sunzi-set__head font-kai text-sm text-ink">
+                  {group.label}
+                  <span className="ml-2 font-body text-xs text-muted-foreground">
+                    {group.scope}
+                  </span>
+                </legend>
+                <ol className="grid grid-cols-2 gap-1">
+                  {STRATAGEMS.filter((item) => item.set === group.id).map((item) => (
+                    <li key={item.id}>
+                      <button
+                        aria-current={
+                          kind === "stratagem" && item.number === selectedNumber
+                            ? "true"
+                            : undefined
+                        }
+                        className={cn(
+                          "sunzi-step w-full text-left",
+                          kind === "stratagem" && item.number === selectedNumber && "is-active",
+                        )}
+                        onClick={() => selectStratagem(item.number)}
+                        type="button"
+                      >
+                        <span className="block truncate font-kai text-xs text-ink">
+                          {item.number}. {annotatePinyin(item.name)}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              </fieldset>
+            ))}
+
+            <fieldset aria-label="史籍三役" className="sunzi-group sunzi-set">
+              <legend className="sunzi-set__head font-kai text-sm text-ink">史籍三役</legend>
+              <nav aria-label="战役选择" className="flex flex-col gap-1">
+                {BATTLES.map((item, index) => (
+                  <button
+                    aria-pressed={kind === "battle" && index === battleIndex}
+                    className={cn(
+                      "sunzi-step w-full text-left",
+                      kind === "battle" && index === battleIndex && "is-active",
+                    )}
+                    key={item.id}
+                    onClick={() => selectBattle(index)}
+                    type="button"
+                  >
+                    <span className="block truncate font-kai text-xs text-ink">{item.name}</span>
+                  </button>
                 ))}
-              </ol>
+              </nav>
             </fieldset>
-          ))}
-
-          <fieldset aria-label="史籍三役" className="sunzi-group sunzi-set">
-            <legend className="sunzi-set__head font-kai text-sm text-ink">史籍三役</legend>
-            <nav aria-label="战役选择" className="flex flex-col gap-1">
-              {BATTLES.map((item, index) => (
-                <button
-                  aria-pressed={kind === "battle" && index === battleIndex}
-                  className={cn(
-                    "sunzi-step w-full text-left",
-                    kind === "battle" && index === battleIndex && "is-active",
-                  )}
-                  key={item.id}
-                  onClick={() => selectBattle(index)}
-                  type="button"
-                >
-                  <span className="block truncate font-kai text-xs text-ink">{item.name}</span>
-                </button>
-              ))}
-            </nav>
-          </fieldset>
-        </div>
-      </nav>
+          </div>
+        </nav>
+      </div>
 
       <aside aria-label="计谋详解" className="sunzi-right" data-testid="sunzi-right">
         {kind === "stratagem" ? (

@@ -19,6 +19,7 @@ describe("SunziPage 三十六计沙盘", () => {
   it("四周布局齐备，默认打开围魏救赵的机理沙盘", () => {
     render(<SunziPage />);
 
+    expect(screen.getByTestId("sunzi-header")).toBeInTheDocument();
     expect(screen.getByTestId("sunzi-left")).toBeInTheDocument();
     expect(screen.getByTestId("sunzi-center")).toBeInTheDocument();
     expect(screen.getByTestId("sunzi-right")).toBeInTheDocument();
@@ -33,6 +34,27 @@ describe("SunziPage 三十六计沙盘", () => {
     expect(detail).toHaveTextContent("攻其必救");
     expect(boardLabel()).toContain("围魏救赵");
     expect(boardLabel()).toContain("布势");
+  });
+
+  it("页面 header 常驻全宽，左侧目录可悬浮展开 / 收起成一个按钮", () => {
+    render(<SunziPage />);
+    const header = screen.getByTestId("sunzi-header");
+    const left = screen.getByTestId("sunzi-left");
+    const toggle = screen.getByTestId("sunzi-menu-toggle");
+
+    // header 常驻；目录默认展开叠在沙盘上。
+    expect(header).toHaveTextContent("孙子兵法沙盘");
+    expect(left).toHaveAttribute("data-open", "true");
+
+    // 点收起：目录收起成 header 里那个按钮。
+    fireEvent.click(toggle);
+    expect(left).toHaveAttribute("data-open", "false");
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+    // 再点展开：目录恢复。
+    fireEvent.click(toggle);
+    expect(left).toHaveAttribute("data-open", "true");
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
   });
 
   it("切换计谋会换沙盘、回到第一幕并更新详解", () => {
@@ -208,6 +230,25 @@ describe("SunziPage 三十六计沙盘", () => {
     fireEvent.click(nodes[2]);
     expect(chain.querySelector(".sunzi-progress, [data-current='true']")).toBeTruthy();
     expect(screen.getByTestId("sunzi-bottom").textContent).toMatch(/第 3 幕/);
+  });
+
+  it("行动箭按起点到当前幕累计呈现，前序部署不随换幕消失", () => {
+    render(<SunziPage />);
+    const board = screen.getByTestId("sunzi-board");
+    const bottom = screen.getByTestId("sunzi-bottom");
+
+    // 第 1 幕（布势）无机动：没有历史箭，也没有当前箭。
+    expect(board.querySelectorAll(".sunzi-arrow")).toHaveLength(0);
+
+    // 第 2 幕（示形）出现 1 条当前箭；历史仍为 0。
+    fireEvent.click(within(bottom).getByRole("button", { name: "下一步" }));
+    expect(board.querySelectorAll(".sunzi-arrow--history")).toHaveLength(0);
+    expect(board.querySelectorAll(".sunzi-arrow:not(.sunzi-arrow--history)")).toHaveLength(1);
+
+    // 第 3 幕（决胜）出现 2 条当前箭，且前序示形的 1 条降级为历史箭（仍留在图上）。
+    fireEvent.click(within(bottom).getByRole("button", { name: "下一步" }));
+    expect(board.querySelectorAll(".sunzi-arrow--history")).toHaveLength(1);
+    expect(board.querySelectorAll(".sunzi-arrow:not(.sunzi-arrow--history)")).toHaveLength(2);
   });
 
   it("生僻字在字后直接补拼音（不重复该字）", () => {

@@ -467,39 +467,51 @@ export function createSunziDiorama(
     }
   }
 
-  function buildMoves(step: BattleStep) {
-    for (const move of step.moves) {
-      const from = new THREE.Vector3(toX(move.from[0]), 0, toZ(move.from[1]));
-      const to = new THREE.Vector3(toX(move.to[0]), 0, toZ(move.to[1]));
-      from.y = terrainHeight(from.x, from.z) + 0.15;
-      to.y = terrainHeight(to.x, to.z) + 0.15;
-      const dir = to.clone().sub(from);
-      const len = Math.max(1e-3, dir.length());
-      const mid = from.clone().add(to).multiplyScalar(0.5);
-      const bendFactor = move.kind === "flank" ? 1.4 : move.kind === "feint" ? 0.7 : 0.4;
-      const perp = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
-      mid.add(perp.multiplyScalar(len * 0.22 * bendFactor));
-      mid.y = Math.max(from.y, to.y) + 0.5;
-      const curve = new THREE.QuadraticBezierCurve3(from, mid, to);
-      const color = move.side === "a" ? colors.a : colors.b;
-      const mat = new THREE.MeshStandardMaterial({
-        color,
-        emissive: color,
-        emissiveIntensity: 0.35,
-        roughness: 0.5,
-        transparent: true,
-        opacity: 0.95,
-      });
-      const tube = new THREE.Mesh(
-        new THREE.TubeGeometry(curve, 32, move.kind === "advance" ? 0.32 : 0.22, 8, false),
-        mat,
-      );
-      dynamic?.add(tube);
-      const tangent = curve.getTangent(1).normalize();
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.1, 10), mat);
-      cone.position.copy(curve.getPoint(1));
-      cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tangent);
-      dynamic?.add(cone);
+  function buildMovesUpTo(step: BattleStep, battle: MapScene) {
+    // 从起点到当前幕的**全部**行动箭：历史箭做暗、当前箭做亮——一条完整推演链，
+    // 而不是每换一幕就把上一幕的箭清掉（布防/前序机动始终留在图上）。
+    const index = battle.steps.findIndex((current) => current.id === step.id);
+    for (let i = 0; i <= index; i += 1) {
+      const isCurrent = i === index;
+      for (const move of battle.steps[i].moves) {
+        const from = new THREE.Vector3(toX(move.from[0]), 0, toZ(move.from[1]));
+        const to = new THREE.Vector3(toX(move.to[0]), 0, toZ(move.to[1]));
+        from.y = terrainHeight(from.x, from.z) + 0.15;
+        to.y = terrainHeight(to.x, to.z) + 0.15;
+        const dir = to.clone().sub(from);
+        const len = Math.max(1e-3, dir.length());
+        const mid = from.clone().add(to).multiplyScalar(0.5);
+        const bendFactor = move.kind === "flank" ? 1.4 : move.kind === "feint" ? 0.7 : 0.4;
+        const perp = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
+        mid.add(perp.multiplyScalar(len * 0.22 * bendFactor));
+        mid.y = Math.max(from.y, to.y) + 0.5;
+        const curve = new THREE.QuadraticBezierCurve3(from, mid, to);
+        const color = move.side === "a" ? colors.a : colors.b;
+        const mat = new THREE.MeshStandardMaterial({
+          color,
+          emissive: color,
+          emissiveIntensity: isCurrent ? 0.35 : 0,
+          roughness: isCurrent ? 0.5 : 0.8,
+          transparent: true,
+          opacity: isCurrent ? 0.95 : 0.26,
+        });
+        const tube = new THREE.Mesh(
+          new THREE.TubeGeometry(
+            curve,
+            32,
+            move.kind === "advance" ? (isCurrent ? 0.32 : 0.22) : isCurrent ? 0.22 : 0.16,
+            8,
+            false,
+          ),
+          mat,
+        );
+        dynamic?.add(tube);
+        const tangent = curve.getTangent(1).normalize();
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(isCurrent ? 0.5 : 0.4, 1.1, 10), mat);
+        cone.position.copy(curve.getPoint(1));
+        cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tangent);
+        dynamic?.add(cone);
+      }
     }
   }
 
@@ -626,7 +638,7 @@ export function createSunziDiorama(
     dynamic = new THREE.Group();
     scene.add(dynamic);
     buildRegions(next.step, next.battle);
-    buildMoves(next.step);
+    buildMovesUpTo(next.step, next.battle);
     upsertUnits(next.step);
     startMarch(next.speed);
   }
@@ -696,6 +708,7 @@ export function createSunziDiorama(
     return (BOUND_R / Math.sin(minFov / 2)) * 1.08;
   }
 
+  /** 切视角（沙盘 / 俯视）时回到该视角的标准角度。 */
   function applyView(view: "sand" | "top", zoom: number) {
     const base = fitDistance(view);
     const dist = base / THREE.MathUtils.clamp(zoom, 0.6, 2.4);
@@ -706,12 +719,27 @@ export function createSunziDiorama(
       controls.target.y + dist * Math.cos(polar),
       controls.target.z + dist * Math.cos(az) * Math.sin(polar),
     );
-    controls.minDistance = dist * 0.4;
-    controls.maxDistance = base * 1.8;
+    controls.minDistance = base * 0.25;
+    controls.maxDistance = base * 2.6;
     controls.update();
     appliedView = view;
   }
   let appliedView: "sand" | "top" | null = null;
+
+  /**
+   * 缩放基于**相机当前位置**做径向推拉（到目标的距离按比例变化），
+   * 不重置角度——用户拖到哪个角度，放大缩小都保持那个角度。
+   */
+  function adjustZoom(zoom: number) {
+    const base = fitDistance(appliedView ?? initial.view);
+    const target = controls.target;
+    const offset = camera.position.clone().sub(target);
+    const currentDist = Math.max(1e-3, offset.length());
+    const desiredDist = base / THREE.MathUtils.clamp(zoom, 0.6, 2.4);
+    offset.multiplyScalar(desiredDist / currentDist);
+    camera.position.copy(target).add(offset);
+    controls.update();
+  }
 
   function resize() {
     const w = container.clientWidth || 640;
@@ -745,12 +773,16 @@ export function createSunziDiorama(
         dynamic = new THREE.Group();
         scene.add(dynamic);
         buildRegions(next.step, next.battle);
-        buildMoves(next.step);
+        buildMovesUpTo(next.step, next.battle);
         upsertUnits(next.step);
         startMarch(next.speed);
       }
-      if (appliedView !== next.view || next.zoom !== lastZoom) {
+      if (appliedView !== next.view) {
         applyView(next.view, next.zoom);
+        lastZoom = next.zoom;
+      } else if (next.zoom !== lastZoom) {
+        // 视角不变、只缩放：在当前位置径向推拉，保持用户拖出的角度。
+        adjustZoom(next.zoom);
         lastZoom = next.zoom;
       }
       if (!rafId) rafId = requestAnimationFrame(tick);
