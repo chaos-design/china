@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { cn } from "../../../lib/utils";
 import { controlSignature, type ResolvedPeriod } from "./chronicle-control";
-import { monarchGroups, monarchKindLabel, monarchsAt, warPhaseAt } from "./chronicle-stages";
+import { monarchsAt, warPhaseAt } from "./chronicle-stages";
 import { formatYearMonth, fromMonthIndex, warStartMonth } from "./chronicle-time";
 import {
   type BattleInsetScene,
@@ -213,8 +213,6 @@ export function ChronicleMapPanel({
     typeof window !== "undefined" &&
     new URLSearchParams(window.location.search).get("briefing") === "0";
   const briefingOpen = !forceBriefingClosed && closedBriefingFor !== (activeWar?.id ?? null);
-  // 左侧只显示「此刻在位」的君主，按政权分组、主朝在前；完整世系在右栏。
-  const reigningGroups = monarchGroups(period, month).filter((group) => group.reigning.length > 0);
   // 图例卡的年号：主朝当月在位君主的第一个年号，只写「某年间」——改元多在次年，
   // 以即位年推算年数会差一年，不补造具体年数。
   const reignEra = useMemo(() => {
@@ -254,8 +252,13 @@ export function ChronicleMapPanel({
         </svg>
         <span>N</span>
       </div>
-      <details className="tch-control-strip">
-        <summary>
+      {/* 控制图例卡（控制条与图例合并为一枚）：年月 + 在场政权 + 各政权色块都城 + 符号说明 */}
+      <aside className="tch-map-legend" aria-label="疆域图例">
+        <h3>
+          {period.display ?? period.name}
+          {reignEra ? ` · ${reignEra}` : ""}
+        </h3>
+        <div className="tch-control-head">
           <span className="tch-control-date">{formatYearMonth(date)}</span>
           {resolved.activePolities.map((entry) => (
             <span key={entry.polity.id} className="tch-control-chip">
@@ -265,50 +268,7 @@ export function ChronicleMapPanel({
             </span>
           ))}
           {simulatingWarId ? <span className="tch-control-sim">推演中</span> : null}
-          <span className="tch-control-expand" aria-hidden="true">
-            ▾
-          </span>
-        </summary>
-        <div className="tch-control-body">
-          <h4>当朝君主 / 大汗</h4>
-          {reigningGroups.length > 0 ? (
-            <ul className="tch-control-reigning" aria-label="本月在位君主">
-              {reigningGroups.map((group, index) =>
-                group.reigning.map((monarch) => (
-                  <li key={`now-${group.polityId ?? "other"}-${monarch.name}-${monarch.startYear}`}>
-                    <i style={{ background: group.color }} aria-hidden="true" />
-                    <b>
-                      {group.polityName}
-                      {index === 0 ? <em className="tch-primary-tag">主朝</em> : null}
-                    </b>
-                    <span
-                      title={`${monarch.title}${monarch.reignTitle ? ` · ${monarch.reignTitle}` : ""}`}
-                    >
-                      {monarch.name} · {monarchKindLabel(monarch, group.polityName)}
-                    </span>
-                  </li>
-                )),
-              )}
-            </ul>
-          ) : (
-            <p className="is-empty">此月无明确在位君主记载</p>
-          )}
-          <p className="tch-control-note">仅列本月在位者；主朝在前，并立政权随后。</p>
-          {activeWar ? (
-            <p className="tch-control-war">
-              当前战役：{activeWar.name} · 小地图时间{" "}
-              <b>{formatYearMonth(fromMonthIndex(insetMonth))}</b>
-            </p>
-          ) : null}
         </div>
-      </details>
-      {/* 图例卡（参考图集角图例）：朝代疆域图 · 年号 · 各政权色块与都城 · 符号说明 */}
-      <aside className="tch-map-legend" aria-label="疆域图例">
-        <h3>
-          {period.display ?? period.name}
-          {reignEra ? ` · ${reignEra}` : ""}
-        </h3>
-        <p className="tch-map-legend-title">{formatYearMonth(date)} · 边界示意</p>
         <ul>
           {legendPolities.map((entry) => (
             <li key={entry.id}>

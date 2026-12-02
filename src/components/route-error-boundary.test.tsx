@@ -13,12 +13,12 @@ function ExplodingComponent({ boom }: { boom: boolean }) {
   return <p>all good</p>;
 }
 
-// 抛出非 Error 值（字符串）：触发 getDerivedStateFromError 里 `String(error)` 兜底路径。
+// 抛出非 Error 值（字符串）：边界只在控制台打印，UI 上不出专业错误解释。
 function StringBoom(): ReactElement {
   throw "字符串错误";
 }
 
-// 抛出空字符串：`String("")` 为空、message 为 falsy，走详情行的 `: null` 分支。
+// 抛出空字符串：同样只进控制台，UI 不区分具体 message。
 function EmptyStringBoom(): ReactElement {
   throw "";
 }
@@ -50,19 +50,26 @@ describe("<RouteErrorBoundary />", () => {
     expect(screen.getByRole("link", { name: /返回首页/ })).toBeInTheDocument();
   });
 
-  it("shows the error detail when the thrown value is an Error", () => {
+  it("never shows the raw/technical error text on screen (only logs to console)", () => {
     renderWith(<ExplodingComponent boom={true} />);
-    expect(screen.getByTestId("route-error-message")).toHaveTextContent("kaboom");
+    // 边界仍降级，但专业错误解释（堆栈 / 原始信息）只进控制台，不在 UI 暴露
+    expect(screen.getByTestId("route-error-boundary")).toBeInTheDocument();
+    expect(screen.queryByTestId("route-error-message")).not.toBeInTheDocument();
+    expect(screen.queryByText("kaboom")).not.toBeInTheDocument();
+    // 可恢复操作仍然在
+    expect(screen.getByRole("button", { name: /重新加载/ })).toBeInTheDocument();
   });
 
-  it("coerces non-Error throw values into the detail line", () => {
+  it("does not coerce non-Error throw values into the UI either", () => {
     renderWith(<StringBoom />);
-    expect(screen.getByTestId("route-error-message")).toHaveTextContent("字符串错误");
+    // 即便抛出字符串，UI 也不展示其技术文本，只保留降级卡片
+    expect(screen.getByTestId("route-error-boundary")).toBeInTheDocument();
+    expect(screen.queryByText("字符串错误")).not.toBeInTheDocument();
   });
 
-  it("omits the detail line when the message is empty", () => {
+  it("omits any detail line regardless of the thrown value", () => {
     renderWith(<EmptyStringBoom />);
-    // 边界仍降级（hasError 为真），但 message 为空 → 详情行不渲染
+    // 边界仍降级（hasError 为真），但任何 message 都不渲染
     expect(screen.getByTestId("route-error-boundary")).toBeInTheDocument();
     expect(screen.queryByTestId("route-error-message")).not.toBeInTheDocument();
   });

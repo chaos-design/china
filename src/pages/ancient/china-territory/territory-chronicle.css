@@ -4064,42 +4064,18 @@
   stroke-linecap: round;
 }
 
-/* ---------- 控制条收起态：内容在章内水平、垂直都居中 ---------- */
-/* Chromium 的 ::details-content 在收起时仍是一个 0 尺寸的 flex 项，会多占一行
-   gap；details 本身又是纵向 flex，summary 被顶到上沿。收起态改为单行横向
-   flex，summary 成为唯一可见子项，自然居中。 */
-.tch-control-strip:not([open]) {
+/* ---------- 控制图例卡（控制条 + 图例合并）：年月 + 政权行在卡内换行铺开 ---------- */
+.tch-control-head {
   display: flex;
-  flex-direction: row;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 0;
-  min-height: 30px;
-  padding: 4px 12px;
-  box-sizing: border-box;
+  gap: 4px 6px;
 }
-.tch-control-strip:not([open])::details-content {
-  display: none;
+.tch-control-head .tch-control-date {
+  flex: 0 0 auto;
 }
-.tch-control-strip:not([open]) > summary {
-  width: auto;
-  min-height: 0;
-  flex: 0 1 auto;
-  justify-content: center;
-  line-height: 16px;
-}
-.tch-control-strip:not([open]) .tch-control-expand {
-  line-height: 16px;
-}
-.tch-control-date {
-  line-height: 16px;
-}
-.tch-control-chip {
-  line-height: 14px;
-  padding: 0 6px;
-}
-.tch-control-sim {
-  line-height: 16px;
+.tch-control-head .tch-control-chip {
+  flex: 0 0 auto;
 }
 
 /* ---------- 图集风格疆域：实色面 + 外圈色带 ---------- */
@@ -4138,13 +4114,12 @@
   margin: -2.5px 0 0 -2.5px;
 }
 
-/* ---------- 地图图例卡（左下）：朝代疆域图 · 年号 · 政权色 ---------- */
-/* 挂在控制条正下方：收起态的控制条高约 30px；控制条展开时（z-index 500）
-   自然盖过图例（490），不与君主谱抢位置。 */
+/* ---------- 地图图例卡（左上）：控制条 + 图例合并为一枚 ---------- */
+/* 占据原控制条的左上角位置（top/left 12px）；与右上「复位视角」「北」保持距离。 */
 .tch-map-legend {
   position: absolute;
   left: 12px;
-  top: 54px;
+  top: 12px;
   z-index: 490;
   display: flex;
   flex-direction: column;

@@ -9,7 +9,6 @@ interface RouteErrorBoundaryProps {
 
 interface RouteErrorBoundaryState {
   hasError: boolean;
-  message: string;
 }
 
 /**
@@ -28,14 +27,16 @@ export class RouteErrorBoundary extends Component<
   RouteErrorBoundaryProps,
   RouteErrorBoundaryState
 > {
-  state: RouteErrorBoundaryState = { hasError: false, message: "" };
+  state: RouteErrorBoundaryState = { hasError: false };
 
-  static getDerivedStateFromError(error: unknown): RouteErrorBoundaryState {
-    return { hasError: true, message: error instanceof Error ? error.message : String(error) };
+  static getDerivedStateFromError(): RouteErrorBoundaryState {
+    // 技术细节（堆栈 / 原始信息）只进控制台，不在页面上展示；这里只标记进入降级态。
+    return { hasError: true };
   }
 
   componentDidCatch(error: unknown, info: ErrorInfo) {
-    // 留一份服务端可读的日志（预览/生产排障用），但绝不因为打日志再次抛错。
+    // 技术错误只在控制台打印（预览/生产排障用），不在 UI 上暴露专业错误解释；
+    // 页面上只留「重新加载 / 返回首页」的可恢复操作。绝不因打日志再次抛错。
     try {
       console.error("[RouteErrorBoundary] 路由内容渲染失败：", error, info.componentStack);
     } catch {
@@ -86,14 +87,6 @@ export class RouteErrorBoundary extends Component<
               资源加载或页面渲染中断了，可能是网络波动或当前版本的一部分资源未就绪。
               重新加载通常即可恢复；若仍打不开，请返回首页后再次进入。
             </p>
-            {this.state.message ? (
-              <p
-                data-testid="route-error-message"
-                className="max-w-xl break-all font-mono-tech text-muted-foreground/70 text-xs"
-              >
-                {this.state.message}
-              </p>
-            ) : null}
           </div>
 
           <div className="flex flex-wrap gap-4">

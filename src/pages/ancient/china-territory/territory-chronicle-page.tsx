@@ -74,7 +74,7 @@ export function TerritoryChroniclePage() {
   const [month, setMonth] = useState(() => readInitialMonth(minMonth, maxMonth));
   const [selectedWarId, setSelectedWarId] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
-  const [speed, setSpeed] = useState<PlaySpeed>(12);
+  const [speed, setSpeed] = useState<PlaySpeed>(48);
   /** 播放中正在小地图里模拟的战役；模拟结束前时间轴停在本月。 */
   const [simulatingWarId, setSimulatingWarId] = useState<string | null>(null);
   const [hover, setHover] = useState<ChronicleHover | null>(null);

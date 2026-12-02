@@ -301,7 +301,7 @@ describe("TerritoryChroniclePage", () => {
       // 长平之年（BC 260）按 2 月/步推演，并显示「推演中」。
       expect(Number((slider as HTMLInputElement).value)).toBe(before + 2);
       expect(screen.getByText("推演中")).toBeInTheDocument();
-      // 推进出战争年份后恢复用户原速度（12 月/步）。
+      // 推进出战争年份后恢复用户原速度（默认 48 月/步）。
       await act(async () => {
         await vi.advanceTimersByTimeAsync(1500);
       });
@@ -310,7 +310,7 @@ describe("TerritoryChroniclePage", () => {
       await act(async () => {
         await vi.advanceTimersByTimeAsync(250);
       });
-      expect(Number((slider as HTMLInputElement).value) - afterWar).toBe(12);
+      expect(Number((slider as HTMLInputElement).value) - afterWar).toBe(48);
     } finally {
       vi.useRealTimers();
       window.history.replaceState({}, "", "/");
