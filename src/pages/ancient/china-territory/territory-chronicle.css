@@ -4092,15 +4092,18 @@
   align-items: center;
   gap: 4px 6px;
 }
-/* 折叠态：紧凑成一枚居中「读数章」——只露 summary 行、内容水平居中、
-   箭头紧跟内容（不贴卡片右缘），即原来的效果。 */
+/* 折叠态：紧凑成一枚居中「读数章」——单行、不换行、内容水平居中、
+   箭头紧跟内容，即原来的效果。 */
 .tch-map-legend:not([open]) {
   padding: 4px 10px;
+  /* 折叠态宽度由内容撑开（chips 多时比展开态宽），但不过右侧「复位视角」按钮。 */
+  max-width: calc(100% - 140px);
 }
 .tch-map-legend:not([open]) > summary {
   justify-content: center;
 }
 .tch-map-legend:not([open]) .tch-control-chips {
+  flex-wrap: nowrap;
   justify-content: center;
 }
 .tch-map-legend:not([open]) .tch-control-expand {
