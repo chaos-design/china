@@ -10,6 +10,7 @@ import {
   ZoomOut,
 } from "lucide-react";
 import { type CSSProperties, useEffect, useState, type WheelEvent } from "react";
+import { useSearchParams } from "react-router-dom";
 
 import { SITE_TITLE, setDocumentTitle } from "../../../lib/page-title";
 import { cn } from "../../../lib/utils";
@@ -34,16 +35,27 @@ const ZOOM_DEFAULT = 1.2;
 
 /** 三十六计沙盘：四周是目录、详解与操作，中间始终是同一张可缩放的 3D 沙盘。 */
 export function SunziPage() {
+  // 当前预览计谋由 URL ?ji=N 驱动，可分享 / 直接定位到某计。
+  const [searchParams, setSearchParams] = useSearchParams();
+  const jiParam = Number(searchParams.get("ji"));
+  const initialNumber = Number.isInteger(jiParam) && jiParam >= 1 && jiParam <= 36 ? jiParam : 2;
+
   const [kind, setKind] = useState<"stratagem" | "battle">("stratagem");
-  const [selectedNumber, setSelectedNumber] = useState(2);
+  const [selectedNumber, setSelectedNumber] = useState(initialNumber);
   const [battleIndex, setBattleIndex] = useState(0);
   const [stepIndex, setStepIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState<(typeof SPEED_OPTIONS)[number]>(1);
   const [view, setView] = useState<"sand" | "top">("sand");
   const [zoom, setZoom] = useState(ZOOM_DEFAULT);
-  // 左侧目录悬浮在沙盘上，可收起成一个按钮，给战场让出空间。
-  const [menuOpen, setMenuOpen] = useState(true);
+  // 左侧目录悬浮在沙盘上，可收起成一个按钮；展开状态存 localStorage 跨会话保留。
+  const [menuOpen, setMenuOpen] = useState(() => {
+    try {
+      return localStorage.getItem("sunzi-menu-open") !== "false";
+    } catch {
+      return true;
+    }
+  });
 
   const selected = STRATAGEM_BY_NUMBER[selectedNumber];
   const scene =
@@ -95,6 +107,10 @@ export function SunziPage() {
     setKind("stratagem");
     setStepIndex(0);
     setPlaying(true);
+    // 同步到 URL：把当前预览计谋写进 ?ji=N，可分享 / 定位。
+    const next = new URLSearchParams(searchParams);
+    next.set("ji", String(number));
+    setSearchParams(next, { replace: true });
   }
 
   function selectBattle(index: number) {
@@ -102,7 +118,22 @@ export function SunziPage() {
     setKind("battle");
     setStepIndex(0);
     setPlaying(true);
+    // 切到史籍战役时去掉 ?ji，避免 URL 仍指向某计。
+    if (searchParams.get("ji")) {
+      const next = new URLSearchParams(searchParams);
+      next.delete("ji");
+      setSearchParams(next, { replace: true });
+    }
   }
+
+  // 目录展开状态跨会话保留：切「收起 / 展开」时写回 localStorage。
+  useEffect(() => {
+    try {
+      localStorage.setItem("sunzi-menu-open", String(menuOpen));
+    } catch {
+      // 隐私模式等写入失败时静默忽略。
+    }
+  }, [menuOpen]);
 
   function goToStep(index: number) {
     setStepIndex(index);
@@ -145,21 +176,12 @@ export function SunziPage() {
           </div>
         </div>
 
-        {kind === "stratagem" ? (
-          <div className="sunzi-header__meta">
-            <p className="font-body text-muted-foreground text-xs">
-              第 {selected.number} 计 · {selected.set} · {pattern}
-            </p>
-            <p className="font-brush text-lg leading-tight text-ink">
-              {annotatePinyin(selected.name)}
-            </p>
-          </div>
-        ) : (
+        {kind === "battle" ? (
           <div className="sunzi-header__meta">
             <p className="font-body text-muted-foreground text-xs">史籍三役 · 可考战史复原</p>
             <p className="font-brush text-lg leading-tight text-ink">{scene.name}</p>
           </div>
-        )}
+        ) : null}
       </header>
 
       {/* 沙盘主区：棋盘铺满；左侧目录以悬浮面板叠在棋盘上。 */}
@@ -250,14 +272,17 @@ export function SunziPage() {
       <aside aria-label="计谋详解" className="sunzi-right" data-testid="sunzi-right">
         {kind === "stratagem" ? (
           <div className="sunzi-detail" data-testid="sunzi-stratagem-detail">
-            <p className="font-body text-muted-foreground text-xs">
-              第 {selected.number} 计 · {selected.set} · {pattern}
-            </p>
-            <h2 className="mt-1 font-brush text-3xl text-ink">{annotatePinyin(selected.name)}</h2>
-            <blockquote className="sunzi-quote mt-4 font-kai text-lg leading-relaxed text-ink">
-              {annotatePinyin(selected.verse)}
-            </blockquote>
-            <p className="mt-4 font-body text-ink/85 text-sm leading-relaxed">{selected.plain}</p>
+            {/* 计名 / 原文 / 白话 是核心要义：滚轮下沿右栏吸顶常驻，推演链与案例往下滑。 */}
+            <div className="sunzi-detail__keyinfo">
+              <p className="font-body text-muted-foreground text-xs">
+                第 {selected.number} 计 · {selected.set} · {pattern}
+              </p>
+              <h2 className="mt-1 font-brush text-3xl text-ink">{annotatePinyin(selected.name)}</h2>
+              <blockquote className="sunzi-quote mt-4 font-kai text-lg leading-relaxed text-ink">
+                {annotatePinyin(selected.verse)}
+              </blockquote>
+              <p className="mt-4 font-body text-ink/85 text-sm leading-relaxed">{selected.plain}</p>
+            </div>
 
             <section className="sunzi-note mt-5" data-testid="sunzi-strategy-chain">
               <h3 className="sunzi-note__head">完整推演链</h3>

@@ -1,7 +1,22 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SunziPage } from "./sunzi-page";
+
+/** useSearchParams 需要 Router 上下文：统一包一层 MemoryRouter。 */
+function renderPage(entry = "/china/sunzi-bingfa") {
+  return render(
+    <MemoryRouter initialEntries={[entry]}>
+      <SunziPage />
+    </MemoryRouter>,
+  );
+}
+
+beforeEach(() => {
+  // 每例重置目录展开状态，避免 localStorage 跨例泄漏。
+  localStorage.removeItem("sunzi-menu-open");
+});
 
 function boardLabel() {
   return screen.getByTestId("sunzi-board").getAttribute("aria-label") ?? "";
@@ -17,7 +32,7 @@ afterEach(() => {
 
 describe("SunziPage 三十六计沙盘", () => {
   it("四周布局齐备，默认打开围魏救赵的机理沙盘", () => {
-    render(<SunziPage />);
+    renderPage();
 
     expect(screen.getByTestId("sunzi-header")).toBeInTheDocument();
     expect(screen.getByTestId("sunzi-left")).toBeInTheDocument();
@@ -37,7 +52,7 @@ describe("SunziPage 三十六计沙盘", () => {
   });
 
   it("底部播放区按「目录 · 标题 · 上一计 / 下一计」排列，目录不带箭头", () => {
-    render(<SunziPage />);
+    renderPage();
     const header = screen.getByTestId("sunzi-header");
     const bottom = screen.getByTestId("sunzi-bottom");
     const left = screen.getByTestId("sunzi-left");
@@ -65,7 +80,7 @@ describe("SunziPage 三十六计沙盘", () => {
   });
 
   it("底部可快速切换上一计 / 下一计，切完从第一幕重播", () => {
-    render(<SunziPage />);
+    renderPage();
     const bottom = screen.getByTestId("sunzi-bottom");
     // 默认第 2 计「围魏救赵」。
     expect(screen.getByTestId("sunzi-stratagem-detail")).toHaveTextContent("围魏救赵");
@@ -80,8 +95,29 @@ describe("SunziPage 三十六计沙盘", () => {
     expect(screen.getByTestId("sunzi-stratagem-detail")).toHaveTextContent("第 3 计");
   });
 
+  it("URL ?ji=N 直接定位到某计预览", () => {
+    // 第 24 计「假道伐虢」。
+    renderPage("/china/sunzi-bingfa?ji=24");
+    expect(screen.getByTestId("sunzi-stratagem-detail")).toHaveTextContent("第 24 计");
+    expect(screen.getByTestId("sunzi-stratagem-detail")).toHaveTextContent("假道伐虢");
+  });
+
+  it("目录展开状态保存到 localStorage，重新进入沿用", () => {
+    const first = renderPage();
+    const toggle = screen.getByTestId("sunzi-menu-toggle");
+
+    // 收起目录：状态写进 localStorage。
+    fireEvent.click(toggle);
+    expect(localStorage.getItem("sunzi-menu-open")).toBe("false");
+
+    // 卸载后重新进入：沿用「收起」状态。
+    first.unmount();
+    renderPage();
+    expect(screen.getByTestId("sunzi-left")).toHaveAttribute("data-open", "false");
+  });
+
   it("切换计谋会换沙盘、回到第一幕并更新详解", () => {
-    render(<SunziPage />);
+    renderPage();
     const left = screen.getByRole("navigation", { name: "三十六计目录" });
     const bottom = screen.getByTestId("sunzi-bottom");
 
@@ -100,7 +136,7 @@ describe("SunziPage 三十六计沙盘", () => {
   });
 
   it("史籍三役仍是真实战史沙盘，并能由计谋跳回对应一幕", () => {
-    render(<SunziPage />);
+    renderPage();
     const detail = screen.getByTestId("sunzi-stratagem-detail");
     fireEvent.click(within(detail).getByRole("button", { name: "看对应战役的史籍沙盘" }));
 
@@ -116,7 +152,7 @@ describe("SunziPage 三十六计沙盘", () => {
 
   it("底部操作可逐幕推进，播放到末幕自动停止", () => {
     vi.useFakeTimers();
-    render(<SunziPage />);
+    renderPage();
     const bottom = screen.getByTestId("sunzi-bottom");
     const previous = within(bottom).getByRole("button", { name: "上一步" });
     const next = within(bottom).getByRole("button", { name: "下一步" });
@@ -137,7 +173,7 @@ describe("SunziPage 三十六计沙盘", () => {
 
   it("播放速度可调，进度条跟随当前幕次", () => {
     vi.useFakeTimers();
-    render(<SunziPage />);
+    renderPage();
     const bottom = screen.getByTestId("sunzi-bottom");
     const progress = within(bottom).getByRole("progressbar");
 
@@ -158,7 +194,7 @@ describe("SunziPage 三十六计沙盘", () => {
   });
 
   it("阵营图例常驻，本幕机动判读只在有数据时展示", () => {
-    render(<SunziPage />);
+    renderPage();
     const board = screen.getByTestId("sunzi-board");
     const bottom = screen.getByTestId("sunzi-bottom");
 
@@ -175,7 +211,7 @@ describe("SunziPage 三十六计沙盘", () => {
   });
 
   it("中央沙盘默认 120%，支持按钮与滚轮缩放，并有边界与复位", () => {
-    render(<SunziPage />);
+    renderPage();
     const bottom = screen.getByTestId("sunzi-bottom");
     const enlarge = within(bottom).getByRole("button", { name: "放大沙盘" });
     const shrink = within(bottom).getByRole("button", { name: "缩小沙盘" });
@@ -202,7 +238,7 @@ describe("SunziPage 三十六计沙盘", () => {
   });
 
   it("部队以令箭表示并按军种加注，视角可切换", () => {
-    render(<SunziPage />);
+    renderPage();
     const board = screen.getByTestId("sunzi-board");
     const bottom = screen.getByTestId("sunzi-bottom");
 
@@ -217,7 +253,7 @@ describe("SunziPage 三十六计沙盘", () => {
   });
 
   it("横幅标出当前幕次与手名，行军部队可随幕移动", () => {
-    render(<SunziPage />);
+    renderPage();
     const board = screen.getByTestId("sunzi-board");
     const bottom = screen.getByTestId("sunzi-bottom");
 
@@ -241,7 +277,7 @@ describe("SunziPage 三十六计沙盘", () => {
   });
 
   it("计谋详解以完整推演链呈现，环环相扣而非碎片", () => {
-    render(<SunziPage />);
+    renderPage();
     const chain = screen.getByTestId("sunzi-deduction-chain");
     const nodes = chain.querySelectorAll(".sunzi-chain__node");
 
@@ -261,7 +297,7 @@ describe("SunziPage 三十六计沙盘", () => {
   });
 
   it("行动箭按起点到当前幕累计呈现，前序部署不随换幕消失", () => {
-    render(<SunziPage />);
+    renderPage();
     const board = screen.getByTestId("sunzi-board");
     const bottom = screen.getByTestId("sunzi-bottom");
 
@@ -280,7 +316,7 @@ describe("SunziPage 三十六计沙盘", () => {
   });
 
   it("生僻字在字后直接补拼音（不重复该字）", () => {
-    render(<SunziPage />);
+    renderPage();
     const left = screen.getByRole("navigation", { name: "三十六计目录" });
 
     // 第 24 计「假道伐虢」含生僻字「虢」，点开应在字后附拼音 guó。
@@ -294,7 +330,7 @@ describe("SunziPage 三十六计沙盘", () => {
   });
 
   it("右侧给出有正史出处的案例，并说明史籍三役与三十六计的关系", () => {
-    render(<SunziPage />);
+    renderPage();
     const left = screen.getByRole("navigation", { name: "三十六计目录" });
 
     const caseBlock = screen.getByTestId("sunzi-historical-case");
@@ -317,7 +353,7 @@ describe("SunziPage 三十六计沙盘", () => {
 
   it("悬停沙盘会停止自动播放", () => {
     vi.useFakeTimers();
-    render(<SunziPage />);
+    renderPage();
     const bottom = screen.getByTestId("sunzi-bottom");
 
     fireEvent.click(within(bottom).getByRole("button", { name: "播放" }));

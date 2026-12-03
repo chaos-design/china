@@ -182,7 +182,6 @@ export function createSunziDiorama(
     roof: new THREE.Color(0x505a66),
     river: new THREE.Color(0x2f6fb0),
     riverShore: new THREE.Color(0x7aa8cc),
-    wood: new THREE.Color(0x8a5c30).lerp(new THREE.Color(palette.ochre), 0.2),
     a: new THREE.Color(palette.vermillion),
     b: new THREE.Color(palette.blueprint),
     ink: new THREE.Color(palette.ink),
@@ -265,35 +264,10 @@ export function createSunziDiorama(
   }
   let terrain: THREE.Mesh | null = null;
 
+  // 最外圈木框 + 玻璃罩已去掉：地形直接铺在台面上，画面更干净。
+  // 保留占位以维持调用点语义。
   function buildFrame() {
-    const woodMat = new THREE.MeshStandardMaterial({ color: colors.wood, roughness: 0.85 });
-    const addBar = (w: number, d: number, x: number, z: number) => {
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(w, 1.1, d), woodMat);
-      bar.position.set(x, 0.55, z);
-      bar.castShadow = bar.receiveShadow = true;
-      terrainGroup.add(bar);
-    };
-    const hw = WORLD_W / 2 + 0.6;
-    const hd = WORLD_D / 2 + 0.6;
-    addBar(WORLD_W + 1.2, 0.5, 0, -hd);
-    addBar(WORLD_W + 1.2, 0.5, 0, hd);
-    addBar(0.5, WORLD_D + 1.2, -hw, 0);
-    addBar(0.5, WORLD_D + 1.2, hw, 0);
-    // 玻璃罩。
-    const glassGeo = new THREE.BoxGeometry(WORLD_W + 0.4, 5.5, WORLD_D + 0.4);
-    const glassMat = new THREE.MeshPhysicalMaterial({
-      color: 0xffffff,
-      transparent: true,
-      opacity: 0.08,
-      roughness: 0.1,
-      metalness: 0,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    });
-    const glass = new THREE.Mesh(glassGeo, glassMat);
-    glass.position.set(0, 3.2, 0);
-    glass.renderOrder = 5;
-    terrainGroup.add(glass);
+    return;
   }
 
   function buildStatic(battle: MapScene, height: (x: number, z: number) => number) {
@@ -361,30 +335,65 @@ export function createSunziDiorama(
         return new THREE.Vector3(x, height(x, z) + 0.05, z);
       });
       const curve = new THREE.CatmullRomCurve3(points);
-      // 岸边浅水带（更宽更浅，露出河床），叠上更窄的深水河道，有深浅两层质感。
-      const shore = new THREE.Mesh(
-        new THREE.TubeGeometry(curve, 48, 0.62, 10, false),
-        new THREE.MeshStandardMaterial({
-          color: colors.riverShore,
-          roughness: 0.45,
-          transparent: true,
-          opacity: 0.82,
-        }),
+      // 河岸 + 深水河道都做贴地的 2D 平面丝带（不再用立体管体）：
+      // 岸边浅水带更宽、河道更窄，两条平铺在地表上，读作「画在地上的水系」。
+      content.add(
+        buildFlatRibbon(curve, 1.5, colors.riverShore, 0.06, 0.8, height),
+        buildFlatRibbon(curve, 0.8, colors.river, 0.1, 0.95, height),
       );
-      shore.position.y = -0.02;
-      content.add(shore);
-      const tube = new THREE.Mesh(
-        new THREE.TubeGeometry(curve, 48, 0.34, 10, false),
-        new THREE.MeshStandardMaterial({
-          color: colors.river,
-          roughness: 0.35,
-          metalness: 0.1,
-          transparent: true,
-          opacity: 0.95,
-        }),
-      );
-      content.add(tube);
     }
+  }
+
+  /**
+   * 贴地 2D 丝带：沿曲线采样，按曲线的切线方向在 XZ 平面展开一条宽度 `width`
+   * 的扁平色带，顶点抬到地形高度上方 `lift`，形成「画在地面上」的平面效果
+   * （用于把河流 / 行动箭做成 2D，而非立体管体）。
+   * `height` 为该场景对应的高度场，保证丝带严格贴地。
+   */
+  function buildFlatRibbon(
+    curve: THREE.Curve<THREE.Vector3>,
+    width: number,
+    color: THREE.Color,
+    lift: number,
+    opacity: number,
+    height: (x: number, z: number) => number,
+  ) {
+    const samples = 40;
+    const positions: number[] = [];
+    const indices: number[] = [];
+    for (let i = 0; i <= samples; i += 1) {
+      const t = i / samples;
+      const point = curve.getPoint(t);
+      const tangent = curve.getTangent(t).normalize();
+      // 垂直于切线、且在 XZ 平面上的法线方向（±width/2）。
+      const normal = new THREE.Vector3(-tangent.z, 0, tangent.x).multiplyScalar(width / 2);
+      const left = point.clone().add(normal);
+      const right = point.clone().sub(normal);
+      left.y = height(left.x, left.z) + lift;
+      right.y = height(right.x, right.z) + lift;
+      positions.push(left.x, left.y, left.z, right.x, right.y, right.z);
+      if (i < samples) {
+        const base = i * 2;
+        indices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+      }
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+    const mesh = new THREE.Mesh(
+      geometry,
+      new THREE.MeshStandardMaterial({
+        color,
+        roughness: 0.5,
+        transparent: true,
+        opacity,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
+    );
+    mesh.renderOrder = 1;
+    return mesh;
   }
 
   function buildFortress(group: THREE.Group, size: number) {
@@ -476,46 +485,54 @@ export function createSunziDiorama(
       for (const move of battle.steps[i].moves) {
         const from = new THREE.Vector3(toX(move.from[0]), 0, toZ(move.from[1]));
         const to = new THREE.Vector3(toX(move.to[0]), 0, toZ(move.to[1]));
-        from.y = terrainHeight(from.x, from.z) + 0.15;
-        to.y = terrainHeight(to.x, to.z) + 0.15;
+        from.y = terrainHeight(from.x, from.z) + 0.12;
+        to.y = terrainHeight(to.x, to.z) + 0.12;
         const dir = to.clone().sub(from);
         const len = Math.max(1e-3, dir.length());
         const mid = from.clone().add(to).multiplyScalar(0.5);
+        // 轻微拱起让箭头顺着山势，但整体仍贴地读作 2D 标注。
         const bendFactor = move.kind === "flank" ? 1.4 : move.kind === "feint" ? 0.7 : 0.4;
         const perp = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
-        mid.add(perp.multiplyScalar(len * 0.22 * bendFactor));
-        mid.y = Math.max(from.y, to.y) + 0.5;
+        mid.add(perp.multiplyScalar(len * 0.14 * bendFactor));
+        mid.y = Math.max(from.y, to.y) + 0.12;
         const curve = new THREE.QuadraticBezierCurve3(from, mid, to);
         const color = move.side === "a" ? colors.a : colors.b;
-        const mat = new THREE.MeshStandardMaterial({
+        // 箭身改成贴地 2D 平面丝带（宽条），不再是立体管。
+        const width = move.kind === "advance" ? (isCurrent ? 0.62 : 0.42) : isCurrent ? 0.42 : 0.3;
+        const ribbon = buildFlatRibbon(
+          curve,
+          width,
           color,
-          emissive: color,
-          emissiveIntensity: isCurrent ? 0.35 : 0,
-          roughness: isCurrent ? 0.5 : 0.8,
-          transparent: true,
-          opacity: isCurrent ? 0.95 : 0.26,
-          // 行动箭是读图标注层：水面、山体、树木都不应把它盖住。
-          depthTest: false,
-          depthWrite: false,
-        });
-        const tube = new THREE.Mesh(
-          new THREE.TubeGeometry(
-            curve,
-            32,
-            move.kind === "advance" ? (isCurrent ? 0.32 : 0.22) : isCurrent ? 0.22 : 0.16,
-            8,
-            false,
-          ),
-          mat,
+          isCurrent ? 0.16 : 0.12,
+          isCurrent ? 0.92 : 0.3,
+          terrainHeight,
         );
-        tube.renderOrder = 2;
-        dynamic?.add(tube);
+        ribbon.renderOrder = isCurrent ? 3 : 2;
+        (ribbon.material as THREE.Material).opacity = isCurrent ? 0.92 : 0.3;
+        dynamic?.add(ribbon);
+        // 箭头：贴地 2D 三角头，朝向切线。
         const tangent = curve.getTangent(1).normalize();
-        const cone = new THREE.Mesh(new THREE.ConeGeometry(isCurrent ? 0.5 : 0.4, 1.1, 10), mat);
-        cone.position.copy(curve.getPoint(1));
-        cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tangent);
-        cone.renderOrder = 2;
-        dynamic?.add(cone);
+        const head = new THREE.Mesh(
+          new THREE.ConeGeometry(isCurrent ? 0.55 : 0.4, 0.9, 4),
+          new THREE.MeshStandardMaterial({
+            color,
+            emissive: color,
+            emissiveIntensity: isCurrent ? 0.3 : 0,
+            roughness: 0.6,
+            transparent: true,
+            opacity: isCurrent ? 0.95 : 0.34,
+            depthWrite: false,
+          }),
+        );
+        head.position.copy(curve.getPoint(1));
+        head.position.y = terrainHeight(head.position.x, head.position.z) + 0.16;
+        // 让锥体横向躺下指向切线方向（2D 箭头），而非立体竖立。
+        const up = new THREE.Vector3(0, 1, 0);
+        const dir3 = new THREE.Vector3(tangent.x, 0, tangent.z).normalize();
+        head.quaternion.setFromUnitVectors(up, dir3);
+        head.scale.set(1, 1, 0.4); // 压扁成扁平箭头。
+        head.renderOrder = isCurrent ? 3 : 2;
+        dynamic?.add(head);
       }
     }
   }

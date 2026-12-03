@@ -119,6 +119,16 @@
   overflow-y: auto;
 }
 
+/* 右栏核心要义吸顶：在 .sunzi-right 滚动容器内 sticky，推演链 / 案例往下滚时
+   计名 · 原文 · 白话 常驻顶部，方便随时对照当前推演。 */
+.sunzi-detail__keyinfo {
+  background: var(--sunzi-panel);
+  padding-bottom: 0.5rem;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
 /* 底部播放区：整条横贯可视区宽度，是当前幕的完整「复盘控制条」。 */
 .sunzi-bottom {
   align-items: center;
@@ -319,24 +329,38 @@
   overflow: hidden;
 }
 
-/* 幕次横幅：随播放推进，告诉读者现在打到哪一步、这一手是第几幕。 */
-.sunzi-board__phase {
-  align-items: center;
-  background: color-mix(in srgb, var(--sunzi-ink-soft) 8%, hsl(var(--paper) / 0.92));
+/* 读图区：右上角一个卡片，合并 幕次 + 阵营口径 + 本幕机动判读 三层，
+   不再让三张浮层散落在画面四处。 */
+.sunzi-board__hud {
+  background: color-mix(in srgb, var(--sunzi-ink-soft) 7%, hsl(var(--paper) / 0.94));
   border: 1px solid var(--sunzi-line);
-  border-left: 3px solid var(--sunzi-a);
-  border-radius: 0.35rem;
-  box-shadow: 0 6px 18px hsl(var(--ink) / 0.08);
+  border-radius: 0.4rem;
+  box-shadow:
+    0 6px 18px hsl(var(--ink) / 0.08),
+    inset 0 0 0 1px hsl(var(--paper));
   display: flex;
-  gap: 0.75rem;
-  left: 50%;
-  padding: 0.5rem 0.9rem;
+  flex-direction: column;
+  gap: 0.55rem;
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  max-width: min(19rem, 42%);
+  padding: 0.55rem 0.7rem;
   pointer-events: none;
   position: absolute;
+  right: 1rem;
   top: 0.9rem;
-  transform: translateX(-50%);
-  white-space: nowrap;
-  z-index: 5;
+  z-index: 4;
+}
+
+/* 幕次：作为读图区第一块，常驻。 */
+.sunzi-board__phase {
+  align-items: center;
+  border-left: 3px solid var(--sunzi-a);
+  border-radius: 0.3rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.7rem;
+  padding: 0.35rem 0.55rem;
 }
 
 .sunzi-board__phase-step {
@@ -360,28 +384,23 @@
   margin-left: 0.5rem;
 }
 
-/* 画面内的军语读图条：阵营口径、军标画法常驻角落，不遮 3D 沙盘中央战事。 */
+/* 图例 / 机动判读：作为读图区内嵌块，只画一条上分隔线，不再自带卡片定位。 */
 .sunzi-board__legend,
 .sunzi-board__readout {
-  background: hsl(var(--paper) / 0.9);
-  border: 1px solid var(--sunzi-line);
-  border-radius: 0.3rem;
-  box-shadow:
-    0 6px 18px hsl(var(--ink) / 0.08),
-    inset 0 0 0 1px hsl(var(--paper));
   font-family: var(--font-body);
   font-size: 0.82rem;
-  max-width: min(18rem, 42%);
-  padding: 0.5rem 0.65rem;
-  pointer-events: none;
-  position: absolute;
-  z-index: 4;
 }
 
-/* 阵营图例：右上角，紧凑一块，不横跨整幅画面。 */
 .sunzi-board__legend {
-  right: 1rem;
-  top: 1rem;
+  border-top: 1px dashed var(--sunzi-line);
+  display: flex;
+  flex-direction: column;
+  padding-top: 0.5rem;
+}
+
+.sunzi-board__readout {
+  border-top: 1px dashed var(--sunzi-line);
+  padding-top: 0.5rem;
 }
 
 .sunzi-board__force {
@@ -427,11 +446,9 @@
   padding-top: 0.4rem;
 }
 
-/* 本幕机动判读：左下角，只在本幕有机动时出现，与右上图例对角分布，避开 3D 中央。 */
-.sunzi-board__readout {
-  bottom: 1rem;
-  left: 1rem;
-  max-width: min(20rem, 46%);
+/* 本幕机动判读：作为读图区内嵌第三块，仅在 data-has-moves 时渲染。 */
+.sunzi-board__hud:not([data-has-moves="true"]) .sunzi-board__readout {
+  display: none;
 }
 
 .sunzi-board__readout-head {
@@ -1129,15 +1146,11 @@
     height: 62svh;
     min-height: 360px;
   }
-  .sunzi-board__legend,
-  .sunzi-board__readout {
+  .sunzi-board__hud {
     font-size: 0.72rem;
-    left: 0.5rem;
+    right: 0.5rem;
+    max-width: 70%;
     padding: 0.4rem 0.5rem;
-  }
-  .sunzi-board__readout {
-    bottom: 2.4rem;
-    max-width: 60%;
   }
   .sunzi-left__scroll {
     max-height: 24rem;
