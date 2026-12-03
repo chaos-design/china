@@ -124,9 +124,16 @@ export function simplifyRing(ring: Ring, tolerance = 1e-4): Ring {
 }
 
 function fromClipping(result: unknown): Polygon[] {
-  return (result as Polygon[]).map((polygon) =>
-    polygon.map((ring) => simplifyRing(ring.map(([x, y]) => [x, y] as [number, number]))),
-  );
+  // simplifyRing 会把「几乎重合 + 共线」的退化环（布尔运算在交点处留下的
+  // 碎片）清成空数组；空环既不是合法多边形、喂给 smoothRing 又会让
+  // subdivideLoop 读 loop[0][0] 崩掉，这里统一过滤掉，空多边形一并丢弃。
+  return (result as Polygon[])
+    .map((polygon) =>
+      polygon
+        .map((ring) => simplifyRing(ring.map(([x, y]) => [x, y] as [number, number])))
+        .filter((ring) => ring.length >= 3),
+    )
+    .filter((polygon) => polygon.length > 0);
 }
 
 /** 去掉面积过小的碎片（< minArea 平方度，默认 0.02 ≈ 5 km 见方）。 */

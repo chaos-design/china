@@ -1150,6 +1150,11 @@ export function smoothRing(
   ring: readonly LngLat[],
   options: SmoothOptions,
 ): Array<[number, number]> {
+  // 防御：退化/空环（布尔运算偶发的碎片）没有可磨的折线，原样返回即可，
+  // 否则 subdivideLoop 会去读 loop[0][0] 直接崩。
+  if (ring.length < 4) {
+    return ring.map((ll) => [ll[0], ll[1]] as [number, number]);
+  }
   const samples = options.samplesPerSegment ?? 7;
   const wobbleAmp = options.wobble ?? 0.18;
   // 细分步长收到 0.8°：数据里的长直段（如辽的北界）先被拆成足够多的顶点，

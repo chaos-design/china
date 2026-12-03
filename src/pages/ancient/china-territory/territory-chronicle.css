@@ -4083,7 +4083,8 @@
 /* 原生 <details> 折叠标记由上面的 ::-webkit-details-marker 隐藏，箭头只剩
    自定义的 .tch-control-expand 一个；它沿用基础 .tch-control-expand 的
    margin-left:auto 贴到 summary 行最右，chips 换行也不会把它挤下去。 */
-/* chips 组内部换行，吃掉 summary 除箭头外的全部宽度。 */
+/* chips 组：默认内部换行（展开态保持原样——chips 多时可折到第二行）。
+   吃掉 summary 除箭头外的全部宽度，箭头（.tch-control-expand）永远贴最右。 */
 .tch-map-legend > summary .tch-control-chips {
   flex: 1 1 auto;
   min-width: 0;
@@ -4092,19 +4093,22 @@
   align-items: center;
   gap: 4px 6px;
 }
-/* 折叠态：紧凑成一枚居中「读数章」——单行、不换行、内容水平居中、
-   箭头紧跟内容，即原来的效果。 */
+/* 折叠态：紧凑成一枚「读数章」——单行 nowrap 不换行、内容组（chips + 箭头）
+   整体水平居中。chips 用自动宽（flex:0 0 auto）不占满，summary 的
+   justify-content:center 把整组推到卡片中央，箭头紧跟内容而非贴卡片右缘。 */
 .tch-map-legend:not([open]) {
   padding: 4px 10px;
-  /* 折叠态宽度由内容撑开（chips 多时比展开态宽），但不过右侧「复位视角」按钮。 */
+  /* 折叠读数章按内容收缩（不继承展开图例卡的 min-width 168px），
+     否则卡片被撑到 168px 宽、内容靠左，居中效果就看不出来。 */
+  min-width: 0;
   max-width: calc(100% - 140px);
 }
 .tch-map-legend:not([open]) > summary {
   justify-content: center;
 }
 .tch-map-legend:not([open]) .tch-control-chips {
+  flex: 0 0 auto;
   flex-wrap: nowrap;
-  justify-content: center;
 }
 .tch-map-legend:not([open]) .tch-control-expand {
   margin-left: 2px;
