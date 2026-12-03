@@ -23,6 +23,7 @@ import { PRINCIPLE_BY_ID } from "./principles";
 import { SandTable } from "./sand-table";
 import { STRATAGEM_BY_NUMBER, STRATAGEM_SETS, STRATAGEM_SOURCES, STRATAGEMS } from "./stratagems";
 import { PATTERN_LABEL, patternOf, stratagemScene } from "./tactical-scenes";
+import { BRANCH_LABEL, type Unit } from "./types";
 import "./sunzi.css";
 
 const STEP_INTERVAL_MS = 2600;
@@ -62,6 +63,16 @@ export function SunziPage() {
     kind === "battle" ? BATTLES[battleIndex] : stratagemScene(selectedNumber, selected.name);
   const step = scene.steps[stepIndex];
   const lastStep = scene.steps.length - 1;
+
+  // 军阵部署：按「起点 → 当前幕」累计取每支部队最后已知落点，与 3D / SVG 的
+  // 兵力常驻一致——布防过的部队不随换幕消失，逐幕只增不删。按 id 去重取最后一幕。
+  const deployedUnits = (() => {
+    const last = new Map<string, Unit>();
+    for (const unit of scene.steps.slice(0, stepIndex + 1).flatMap((s) => s.units)) {
+      last.set(unit.id, unit);
+    }
+    return Array.from(last.values());
+  })();
 
   // 页内切换计谋 / 战役 / 幕时，标签标题跟上当前读图焦点。
   useEffect(() => {
@@ -181,7 +192,16 @@ export function SunziPage() {
             <p className="font-body text-muted-foreground text-xs">史籍三役 · 可考战史复原</p>
             <p className="font-brush text-lg leading-tight text-ink">{scene.name}</p>
           </div>
-        ) : null}
+        ) : (
+          <div className="sunzi-header__meta">
+            <p className="font-body text-muted-foreground text-xs">
+              第 {selected.number} 计 · {selected.set} · {pattern}
+            </p>
+            <p className="font-brush text-lg leading-tight text-ink">
+              {annotatePinyin(selected.name)}
+            </p>
+          </div>
+        )}
       </header>
 
       {/* 沙盘主区：棋盘铺满；左侧目录以悬浮面板叠在棋盘上。 */}
@@ -272,13 +292,9 @@ export function SunziPage() {
       <aside aria-label="计谋详解" className="sunzi-right" data-testid="sunzi-right">
         {kind === "stratagem" ? (
           <div className="sunzi-detail" data-testid="sunzi-stratagem-detail">
-            {/* 计名 / 原文 / 白话 是核心要义：滚轮下沿右栏吸顶常驻，推演链与案例往下滑。 */}
+            {/* 原文 / 白话 是核心要义：滚轮下沿右栏吸顶常驻（计名已上移到页面 header）。 */}
             <div className="sunzi-detail__keyinfo">
-              <p className="font-body text-muted-foreground text-xs">
-                第 {selected.number} 计 · {selected.set} · {pattern}
-              </p>
-              <h2 className="mt-1 font-brush text-3xl text-ink">{annotatePinyin(selected.name)}</h2>
-              <blockquote className="sunzi-quote mt-4 font-kai text-lg leading-relaxed text-ink">
+              <blockquote className="sunzi-quote font-kai text-lg leading-relaxed text-ink">
                 {annotatePinyin(selected.verse)}
               </blockquote>
               <p className="mt-4 font-body text-ink/85 text-sm leading-relaxed">{selected.plain}</p>
@@ -294,6 +310,28 @@ export function SunziPage() {
                 }}
                 scene={scene}
               />
+            </section>
+
+            <section className="sunzi-note mt-5" data-testid="sunzi-deployment">
+              <h3 className="sunzi-note__head">军阵部署</h3>
+              <p className="sunzi-note__body">
+                本幕双方兵力部署（兵种 + 落点），随推演累计保留、不随换幕消失：
+              </p>
+              {scene.forces.map((force) => {
+                const units = deployedUnits.filter((unit) => unit.side === force.side);
+                return (
+                  <p className="sunzi-deployment__row" data-side={force.side} key={force.id}>
+                    <strong>{force.name}</strong>
+                    <span className="sunzi-deployment__list">
+                      {units.length > 0
+                        ? units
+                            .map((unit) => `${unit.label}（${BRANCH_LABEL[unit.branch]}）`)
+                            .join(" · ")
+                        : "未投入"}
+                    </span>
+                  </p>
+                );
+              })}
             </section>
 
             {selected.link ? (

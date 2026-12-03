@@ -82,24 +82,26 @@ describe("SunziPage 三十六计沙盘", () => {
   it("底部可快速切换上一计 / 下一计，切完从第一幕重播", () => {
     renderPage();
     const bottom = screen.getByTestId("sunzi-bottom");
-    // 默认第 2 计「围魏救赵」。
-    expect(screen.getByTestId("sunzi-stratagem-detail")).toHaveTextContent("围魏救赵");
+    const header = screen.getByTestId("sunzi-header");
+    // 默认第 2 计「围魏救赵」（计名在页面 header）。
+    expect(header).toHaveTextContent("围魏救赵");
 
     fireEvent.click(within(bottom).getByRole("button", { name: "下一计" }));
-    expect(screen.getByTestId("sunzi-stratagem-detail")).toHaveTextContent("第 3 计");
+    expect(header).toHaveTextContent("第 3 计");
     fireEvent.click(within(bottom).getByRole("button", { name: "下一计" }));
-    expect(screen.getByTestId("sunzi-stratagem-detail")).toHaveTextContent("第 4 计");
+    expect(header).toHaveTextContent("第 4 计");
 
     // 上一计回到第 3 计。
     fireEvent.click(within(bottom).getByRole("button", { name: "上一计" }));
-    expect(screen.getByTestId("sunzi-stratagem-detail")).toHaveTextContent("第 3 计");
+    expect(header).toHaveTextContent("第 3 计");
   });
 
   it("URL ?ji=N 直接定位到某计预览", () => {
     // 第 24 计「假道伐虢」。
     renderPage("/china/sunzi-bingfa?ji=24");
-    expect(screen.getByTestId("sunzi-stratagem-detail")).toHaveTextContent("第 24 计");
-    expect(screen.getByTestId("sunzi-stratagem-detail")).toHaveTextContent("假道伐虢");
+    const header = screen.getByTestId("sunzi-header");
+    expect(header).toHaveTextContent("第 24 计");
+    expect(header).toHaveTextContent("假道伐虢");
   });
 
   it("目录展开状态保存到 localStorage，重新进入沿用", () => {
@@ -321,12 +323,24 @@ describe("SunziPage 三十六计沙盘", () => {
 
     // 第 24 计「假道伐虢」含生僻字「虢」，点开应在字后附拼音 guó。
     fireEvent.click(within(left).getByRole("button", { name: /24\. 假道伐虢/ }));
-    const detail = screen.getByTestId("sunzi-stratagem-detail");
-    const py = detail.querySelector(".sunzi-py");
+    // 计名已上移到页面 header：header 里的「假道伐虢」字后附拼音 guó。
+    const header = screen.getByTestId("sunzi-header");
+    const py = header.querySelector(".sunzi-py");
     expect(py).toBeTruthy();
     expect(py?.textContent).toBe("guó");
     // 注音紧跟在「虢」后：DOM 里是 虢 + <i class=sunzi-py>guó</i>，不重复写一个「虢」。
-    expect(detail.textContent).toContain("假道伐虢guó");
+    expect(header.textContent).toContain("假道伐虢guó");
+  });
+
+  it("右侧给出军阵部署，累计展示双方兵力（兵种 + 落点）", () => {
+    renderPage();
+    const deploy = screen.getByTestId("sunzi-deployment");
+    // 第 2 计「围魏救赵」第 1 幕：我军 / 敌军各列出部队兵种。
+    expect(deploy).toHaveTextContent("军阵部署");
+    expect(deploy).toHaveTextContent("我军");
+    expect(deploy).toHaveTextContent("敌军");
+    // 兵种标签可见（骑兵 / 车兵 / 弩手 / 步卒 / 水师 之一）。
+    expect(deploy.textContent).toMatch(/（(骑兵|车兵|弩手|步卒|水师)）/);
   });
 
   it("右侧给出有正史出处的案例，并说明史籍三役与三十六计的关系", () => {

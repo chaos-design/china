@@ -120,13 +120,13 @@
 }
 
 /* 右栏核心要义吸顶：在 .sunzi-right 滚动容器内 sticky，推演链 / 案例往下滚时
-   计名 · 原文 · 白话 常驻顶部，方便随时对照当前推演。 */
+   原文 · 白话 常驻顶部（计名已上移到页面 header）。实底 + 下投影遮住下滑内容。 */
 .sunzi-detail__keyinfo {
   background: var(--sunzi-panel);
-  padding-bottom: 0.5rem;
+  box-shadow: 0 6px 10px -6px hsl(var(--ink) / 0.18);
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: 2;
 }
 
 /* 底部播放区：整条横贯可视区宽度，是当前幕的完整「复盘控制条」。 */
@@ -886,6 +886,32 @@
   border: 1px solid var(--sunzi-line);
   border-radius: 0.25rem;
   padding: 0.9rem 1rem;
+}
+
+/* 军阵部署：按阵营列出本幕累计的部队（兵种 + 落点名），阵营色标识。 */
+.sunzi-deployment__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.6rem;
+  margin: 0.3rem 0 0;
+}
+
+.sunzi-deployment__row strong {
+  color: hsl(var(--ink));
+  font-weight: 600;
+}
+
+.sunzi-deployment__row[data-side="a"] strong {
+  color: var(--sunzi-a);
+}
+
+.sunzi-deployment__row[data-side="b"] strong {
+  color: var(--sunzi-b);
+}
+
+.sunzi-deployment__list {
+  color: var(--sunzi-ink-soft);
+  font-size: 0.8rem;
 }
 
 .sunzi-thread-row {
