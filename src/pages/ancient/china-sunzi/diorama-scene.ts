@@ -21,6 +21,8 @@ export interface DioramaData {
   view: "sand" | "top";
   zoom: number;
   speed: number;
+  /** 首帧真正画到画布后回调一次，供上层撤掉「沙盘生成中」占位。 */
+  onFirstFrame?: () => void;
 }
 
 export interface DioramaHandle {
@@ -690,6 +692,7 @@ export function createSunziDiorama(
     return t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
   }
 
+  let firstFrameDone = false;
   function tick() {
     if (transition) {
       const t = Math.min(1, (performance.now() - transition.start) / transition.duration);
@@ -720,6 +723,11 @@ export function createSunziDiorama(
     }
     controls.update();
     renderer.render(scene, camera);
+    // 首帧真正画完后通知上层撤掉加载占位（只触发一次）。
+    if (!firstFrameDone) {
+      firstFrameDone = true;
+      initial.onFirstFrame?.();
+    }
     rafId = requestAnimationFrame(tick);
   }
   let currentData = initial;

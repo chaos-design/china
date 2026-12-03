@@ -124,20 +124,22 @@ export function SandTable({
     }, null)?.name ?? null;
 
   // 有 WebGL 时挂 3D 立体沙盘，SVG 平面作为无 WebGL / jsdom 的回落。
-  const [three, setThree] = useState(false);
+  // WebGL 探测放到 useState 惰性初始化里**同步**完成：首帧就决定是否隐藏 2D 底图，
+  // 避免「3D 加载中」先闪一下被 150% 放大的错乱 2D 平面底图（改由 __loading 占位承接）。
+  const [three, setThree] = useState(() => {
+    if (typeof document === "undefined" || typeof WebGLRenderingContext === "undefined") {
+      return false;
+    }
+    try {
+      const probe = document.createElement("canvas");
+      return Boolean(probe.getContext("webgl2") ?? probe.getContext("webgl"));
+    } catch {
+      return false;
+    }
+  });
   const [ready, setReady] = useState(false);
   const mountRef = useRef<HTMLDivElement>(null);
   const handleRef = useRef<DioramaHandle | null>(null);
-
-  useEffect(() => {
-    if (typeof WebGLRenderingContext === "undefined") return;
-    try {
-      const probe = document.createElement("canvas");
-      setThree(Boolean(probe.getContext("webgl2") ?? probe.getContext("webgl")));
-    } catch {
-      setThree(false);
-    }
-  }, []);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: 场景建一次，后续全走 update()
   useEffect(() => {
@@ -149,9 +151,15 @@ export function SandTable({
       view,
       zoom,
       speed,
+      // 首帧真正画完才撤占位：避免「空画布 + 3D 还没画」的割裂闪现。
+      onFirstFrame: () => setReady(true),
     });
     handleRef.current = handle;
-    setReady(Boolean(handle));
+    if (!handle) {
+      // 探测说有 WebGL 但实际建 3D 失败：回落到 2D 平面底图，不空着。
+      setThree(false);
+      setReady(true);
+    }
     return () => {
       handle?.dispose();
       handleRef.current = null;
@@ -174,10 +182,11 @@ export function SandTable({
       role="img"
     >
       {three ? <div aria-hidden="true" className="sunzi-board__diorama" ref={mountRef} /> : null}
+      {/* WebGL 可用（three）时，SVG 平面底图立即隐藏，交给 3D；否则才渲染 SVG 回落。
+          加载中（three 且 !ready）给一块干净占位，替代过去「被 150% 放大的错乱 2D 底图」闪现。 */}
       <div
-        className={
-          three && ready ? "sunzi-board__scene sunzi-board__scene--hidden" : "sunzi-board__scene"
-        }
+        aria-hidden={three}
+        className={cn("sunzi-board__scene", three && "sunzi-board__scene--hidden")}
         style={sceneStyle}
       >
         {/* 底图：纸面、地形、控区、水系、要地。 */}
@@ -453,6 +462,15 @@ export function SandTable({
           })()}
         </svg>
       </div>
+
+      {/* WebGL 加载中：3D 沙盘尚未就绪时给一块干净占位（纸面底色 + 中央呼吸提示），
+          替代过去「被放大错乱的 2D 平面底图」先闪一下；ready 后随即淡出。 */}
+      {three && !ready ? (
+        <div aria-hidden="true" className="sunzi-board__loading" data-testid="sunzi-board-loading">
+          <span className="sunzi-board__loading-pulse" />
+          <p className="sunzi-board__loading-text">沙盘生成中…</p>
+        </div>
+      ) : null}
 
       {/* 读图区：右上角只留 幕次 + 本幕机动判读（阵营图例已上移到页面 header）。
           机动判读仅在「本幕确实执行了军令（有 moves）」时出现。 */}

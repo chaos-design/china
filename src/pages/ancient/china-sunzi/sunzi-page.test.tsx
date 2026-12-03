@@ -2,7 +2,14 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { createSunziDiorama } from "./diorama-scene";
 import { SunziPage } from "./sunzi-page";
+
+// 3D 渲染层在 jsdom 里无法真正建 WebGL renderer：统一 mock 成可控 handle，
+// 用 onFirstFrame 回调模拟「首帧画完」，从而覆盖加载占位 → 3D 的完整时序。
+vi.mock("./diorama-scene", () => ({
+  createSunziDiorama: vi.fn(() => ({ update: vi.fn(), dispose: vi.fn() })),
+}));
 
 /** useSearchParams 需要 Router 上下文：统一包一层 MemoryRouter。 */
 function renderPage(entry = "/china/sunzi-bingfa") {
@@ -238,6 +245,51 @@ describe("SunziPage 三十六计沙盘", () => {
 
     fireEvent.click(within(bottom).getByRole("button", { name: "复位" }));
     expect(sceneStyle().style.getPropertyValue("--sunzi-zoom")).toBe("1.5");
+  });
+
+  it("无 WebGL 时直接显示 SVG 平面底图，不出现「沙盘生成中」占位", () => {
+    renderPage();
+    const board = screen.getByTestId("sunzi-board");
+    // jsdom 无 WebGL → three=false：加载占位不渲染，SVG 场景可见（不隐藏）。
+    expect(board.querySelector(".sunzi-board__loading")).toBeNull();
+    expect(sceneStyle().classList.contains("sunzi-board__scene--hidden")).toBe(false);
+    expect(board).toHaveAttribute("data-three", "false");
+  });
+
+  it("WebGL 可用时：3D 首帧画完前先出干净占位，不闪被放大的错乱 2D 底图", () => {
+    // 模拟「有 WebGL」：让 canvas.getContext('webgl2') 返回真值、WebGLRenderingContext 存在。
+    const glStub = {};
+    const origCreate = document.createElement.bind(document);
+    vi.spyOn(document, "createElement").mockImplementation((tag: string, ...rest) => {
+      const el = origCreate(tag, ...rest);
+      if (el instanceof HTMLCanvasElement) {
+        (el as { getContext: unknown }).getContext = () => glStub;
+      }
+      return el;
+    });
+    Object.defineProperty(window, "WebGLRenderingContext", { value: class {}, configurable: true });
+    vi.mocked(createSunziDiorama).mockClear();
+
+    try {
+      renderPage();
+      const board = screen.getByTestId("sunzi-board");
+
+      // 首帧之前：干净占位出现（条件 three && !ready），错乱的 2D SVG 场景被隐藏。
+      const loading = board.querySelector(".sunzi-board__loading");
+      expect(loading).not.toBeNull();
+      expect(loading).toHaveTextContent("沙盘生成中");
+      expect(sceneStyle().classList.contains("sunzi-board__scene--hidden")).toBe(true);
+
+      // 首帧真正画完 → 回调 onFirstFrame → 占位撤掉、3D 场景接管（仍隐藏 2D）。
+      const opts = vi.mocked(createSunziDiorama).mock.calls[0]?.[1];
+      expect(opts?.onFirstFrame).toBeTypeOf("function");
+      act(() => opts?.onFirstFrame?.());
+      expect(board.querySelector(".sunzi-board__loading")).toBeNull();
+      expect(sceneStyle().classList.contains("sunzi-board__scene--hidden")).toBe(true);
+    } finally {
+      vi.restoreAllMocks();
+      delete (window as unknown as { WebGLRenderingContext?: unknown }).WebGLRenderingContext;
+    }
   });
 
   it("部队以令箭表示并按军种加注，视角可切换", () => {

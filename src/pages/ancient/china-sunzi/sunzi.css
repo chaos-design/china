@@ -546,12 +546,66 @@
   color: hsl(var(--ink));
 }
 
-/* 3D 立体沙盘层：铺满舞台的 WebGL 画布，玻璃罩里的浮雕地形。 */
+/* 3D 立体沙盘层：铺满舞台的 WebGL 画布，玻璃罩里的浮雕地形。
+   就绪前从透明淡入，配合加载占位一起消除「闪现」的割裂感。 */
 .sunzi-board__diorama {
+  animation: sunzi-diorama-in 480ms ease both;
   inset: 0;
   overflow: hidden;
   position: absolute;
   touch-action: none;
+  z-index: 5;
+}
+
+/* WebGL 加载中：一块与舞台同色的干净占位，中央柔和呼吸 + 一行小字。
+   替代过去「被 150% 放大的错乱 2D 平面底图」先闪一下。
+   静态铺满即可：3D 首帧就绪后该元素直接卸载，交给 __diorama 淡入承接过渡。 */
+.sunzi-board__loading {
+  align-items: center;
+  background: hsl(var(--paper));
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  inset: 0;
+  justify-content: center;
+  position: absolute;
+  z-index: 4;
+}
+
+.sunzi-board__loading-pulse {
+  animation: sunzi-pulse 1.4s ease-in-out infinite;
+  background: hsl(var(--vermillion) / 0.55);
+  border-radius: 50%;
+  height: 0.9rem;
+  width: 0.9rem;
+}
+
+@keyframes sunzi-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.1);
+  }
+}
+
+.sunzi-board__loading-text {
+  color: color-mix(in srgb, hsl(var(--ink)) 55%, transparent);
+  font-family: var(--font-body);
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+}
+
+@keyframes sunzi-diorama-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 /* 挂上 3D 后隐藏 2D 平面底图（保留在 DOM 里供无 WebGL / jsdom 回落，测试仍可选中）。 */
