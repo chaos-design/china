@@ -1193,8 +1193,14 @@
     max-width: 70%;
     padding: 0.4rem 0.5rem;
   }
+  /* 窄屏：目录只叠在「舞台」上（= 3D 板 / 右栏 上沿），到舞台底就结束，
+     不再继续向下盖到右栏 / 3D 板。36 计在面板内自己滚动，不撑破整页。 */
+  .sunzi-left {
+    bottom: auto;
+    height: 100%;
+  }
   .sunzi-left__scroll {
-    max-height: 24rem;
+    padding: 0.5rem 0.7rem 0.75rem;
   }
   .sunzi-right {
     max-height: 34rem;

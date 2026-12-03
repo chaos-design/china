@@ -740,8 +740,9 @@ export function createSunziDiorama(
   function applyView(view: "sand" | "top", zoom: number) {
     const base = fitDistance(view);
     const dist = base / THREE.MathUtils.clamp(zoom, 0.6, 2.4);
-    const polar = view === "top" ? 0.12 : 0.62;
-    const az = view === "top" ? 0.14 : 0.5;
+    // 沙盘默认更偏俯视（polar 0.30 ≈ 17°），河道近水平、沙盘铺满；俯视 0.12。
+    const polar = view === "top" ? 0.12 : 0.3;
+    const az = view === "top" ? 0.14 : -0.08;
     camera.position.set(
       controls.target.x + dist * Math.sin(az) * Math.sin(polar),
       controls.target.y + dist * Math.cos(polar),

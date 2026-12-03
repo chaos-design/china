@@ -31,8 +31,8 @@ const SPEED_OPTIONS = [0.5, 1, 2] as const;
 const VIEW_LABEL = { sand: "沙盘", top: "俯视" } as const;
 const ZOOM_MIN = 0.7;
 const ZOOM_MAX = 2.2;
-/** 默认略放大：全览距离下沙盘四周留白偏多，120% 让战场主体占满可视区。 */
-const ZOOM_DEFAULT = 1.2;
+/** 默认略放大：全览距离下沙盘四周留白偏多，150% 让战场主体（河道、阵线）铺满可视区。 */
+const ZOOM_DEFAULT = 1.5;
 
 /** 三十六计沙盘：四周是目录、详解与操作，中间始终是同一张可缩放的 3D 沙盘。 */
 export function SunziPage() {

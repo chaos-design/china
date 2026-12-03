@@ -213,20 +213,20 @@ describe("SunziPage 三十六计沙盘", () => {
     expect(readout.textContent).toMatch(/推进|迂回|佯动|追击/);
   });
 
-  it("中央沙盘默认 120%，支持按钮与滚轮缩放，并有边界与复位", () => {
+  it("中央沙盘默认 150%，支持按钮与滚轮缩放，并有边界与复位", () => {
     renderPage();
     const bottom = screen.getByTestId("sunzi-bottom");
     const enlarge = within(bottom).getByRole("button", { name: "放大沙盘" });
     const shrink = within(bottom).getByRole("button", { name: "缩小沙盘" });
 
-    expect(sceneStyle().style.getPropertyValue("--sunzi-zoom")).toBe("1.2");
-    expect(bottom).toHaveTextContent("120%");
+    expect(sceneStyle().style.getPropertyValue("--sunzi-zoom")).toBe("1.5");
+    expect(bottom).toHaveTextContent("150%");
     fireEvent.click(enlarge);
-    expect(sceneStyle().style.getPropertyValue("--sunzi-zoom")).toBe("1.3");
-    expect(bottom).toHaveTextContent("130%");
+    expect(sceneStyle().style.getPropertyValue("--sunzi-zoom")).toBe("1.6");
+    expect(bottom).toHaveTextContent("160%");
 
     fireEvent.wheel(screen.getByTestId("sunzi-center"), { deltaY: -100 });
-    expect(sceneStyle().style.getPropertyValue("--sunzi-zoom")).toBe("1.4");
+    expect(sceneStyle().style.getPropertyValue("--sunzi-zoom")).toBe("1.7");
 
     for (let index = 0; index < 12; index += 1) fireEvent.click(enlarge);
     expect(sceneStyle().style.getPropertyValue("--sunzi-zoom")).toBe("2.2");
@@ -237,7 +237,7 @@ describe("SunziPage 三十六计沙盘", () => {
     expect(shrink).toBeDisabled();
 
     fireEvent.click(within(bottom).getByRole("button", { name: "复位" }));
-    expect(sceneStyle().style.getPropertyValue("--sunzi-zoom")).toBe("1.2");
+    expect(sceneStyle().style.getPropertyValue("--sunzi-zoom")).toBe("1.5");
   });
 
   it("部队以令箭表示并按军种加注，视角可切换", () => {

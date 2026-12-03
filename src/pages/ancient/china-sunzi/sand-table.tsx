@@ -68,8 +68,9 @@ function KindGlyph({ kind }: { kind: keyof typeof MOVE_KIND_LABEL }) {
   }
   return (
     <svg aria-hidden="true" className="sunzi-kind-glyph" viewBox="0 0 18 12">
-      <path d="M1 4 H12 M1 8.5 H12" />
-      <path d="M11 1 L16 4.5 L11 8 Z" />
+      {/* 追击：双线平行 + 箭尖同时夹住两条线（箭头居中于双线中缝），避免箭尖只咬住上沿。 */}
+      <path d="M1 4 H12 M1 8 H12" />
+      <path d="M11 1.5 L16 6 L11 10.5 Z" />
     </svg>
   );
 }
