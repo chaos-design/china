@@ -198,10 +198,11 @@ describe("SunziPage 三十六计沙盘", () => {
   it("阵营图例常驻，本幕机动判读只在有数据时展示", () => {
     renderPage();
     const board = screen.getByTestId("sunzi-board");
+    const header = screen.getByTestId("sunzi-header");
     const bottom = screen.getByTestId("sunzi-bottom");
 
-    // 两方阵营常驻图例。
-    expect(board.querySelectorAll(".sunzi-board__force[data-side]")).toHaveLength(2);
+    // 两方阵营图例常驻 header（一行铺开）。
+    expect(header.querySelectorAll(".sunzi-board__force[data-side]")).toHaveLength(2);
     // 第 1 幕（布势）尚无进攻箭：本幕机动判读不渲染，避免空卡。
     expect(board.querySelector('[data-testid="sunzi-board-readout"]')).toBeNull();
 

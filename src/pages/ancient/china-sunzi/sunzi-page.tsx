@@ -178,13 +178,24 @@ export function SunziPage() {
 
   return (
     <article className="sunzi-page" data-testid="sunzi-page">
-      {/* 页面 header：占满可视区宽度；左侧标题，右侧当前计谋/战役要点。 */}
+      {/* 页面 header：占满可视区宽度；左侧标题，中间阵营图例（一行），右侧当前计谋/战役要点。 */}
       <header className="sunzi-header" data-testid="sunzi-header">
         <div className="sunzi-header__left">
           <div>
             <h1 className="font-brush text-xl leading-none text-ink">孙子兵法沙盘</h1>
             <p className="mt-1 font-body text-muted-foreground text-xs">六套三十六计，逐计一盘</p>
           </div>
+        </div>
+
+        {/* 阵营图例常驻 header，一行铺开：朱为我军、黛青为敌军 + 各自口径。 */}
+        <div aria-hidden="true" className="sunzi-header__legend" data-testid="sunzi-header-legend">
+          {scene.forces.map((force) => (
+            <span className="sunzi-board__force" data-side={force.side} key={force.id}>
+              <span className="sunzi-board__force-mark" />
+              <strong>{force.name}</strong>
+              <span>{force.hint}</span>
+            </span>
+          ))}
         </div>
 
         {kind === "battle" ? (
@@ -292,7 +303,7 @@ export function SunziPage() {
       <aside aria-label="计谋详解" className="sunzi-right" data-testid="sunzi-right">
         {kind === "stratagem" ? (
           <div className="sunzi-detail" data-testid="sunzi-stratagem-detail">
-            {/* 原文 / 白话 是核心要义：滚轮下沿右栏吸顶常驻（计名已上移到页面 header）。 */}
+            {/* 原文 / 白话 是核心要义：作为右栏「钉住的头部」常驻，下方内容独立滚动（计名在页面 header）。 */}
             <div className="sunzi-detail__keyinfo">
               <blockquote className="sunzi-quote font-kai text-lg leading-relaxed text-ink">
                 {annotatePinyin(selected.verse)}
@@ -300,130 +311,134 @@ export function SunziPage() {
               <p className="mt-4 font-body text-ink/85 text-sm leading-relaxed">{selected.plain}</p>
             </div>
 
-            <section className="sunzi-note mt-5" data-testid="sunzi-strategy-chain">
-              <h3 className="sunzi-note__head">完整推演链</h3>
-              <p className="sunzi-note__body">从起点态势一路推到终点结果，环环相扣：</p>
-              <DeductionChain
-                currentStep={stepIndex}
-                onSelectStep={(index) => {
-                  goToStep(index);
-                }}
-                scene={scene}
-              />
-            </section>
+            <div className="sunzi-detail__body">
+              <section className="sunzi-note" data-testid="sunzi-strategy-chain">
+                <h3 className="sunzi-note__head">完整推演链</h3>
+                <p className="sunzi-note__body">从起点态势一路推到终点结果，环环相扣：</p>
+                <DeductionChain
+                  currentStep={stepIndex}
+                  onSelectStep={(index) => {
+                    goToStep(index);
+                  }}
+                  scene={scene}
+                />
+              </section>
 
-            <section className="sunzi-note mt-5" data-testid="sunzi-deployment">
-              <h3 className="sunzi-note__head">军阵部署</h3>
-              <p className="sunzi-note__body">
-                本幕双方兵力部署（兵种 + 落点），随推演累计保留、不随换幕消失：
-              </p>
-              {scene.forces.map((force) => {
-                const units = deployedUnits.filter((unit) => unit.side === force.side);
-                return (
-                  <p className="sunzi-deployment__row" data-side={force.side} key={force.id}>
-                    <strong>{force.name}</strong>
-                    <span className="sunzi-deployment__list">
-                      {units.length > 0
-                        ? units
-                            .map((unit) => `${unit.label}（${BRANCH_LABEL[unit.branch]}）`)
-                            .join(" · ")
-                        : "未投入"}
+              <section className="sunzi-note mt-5" data-testid="sunzi-deployment">
+                <h3 className="sunzi-note__head">军阵部署</h3>
+                <p className="sunzi-note__body">
+                  本幕双方兵力部署（兵种 + 落点），随推演累计保留、不随换幕消失：
+                </p>
+                {scene.forces.map((force) => {
+                  const units = deployedUnits.filter((unit) => unit.side === force.side);
+                  return (
+                    <p className="sunzi-deployment__row" data-side={force.side} key={force.id}>
+                      <strong>{force.name}</strong>
+                      <span className="sunzi-deployment__list">
+                        {units.length > 0
+                          ? units
+                              .map((unit) => `${unit.label}（${BRANCH_LABEL[unit.branch]}）`)
+                              .join(" · ")
+                          : "未投入"}
+                      </span>
+                    </p>
+                  );
+                })}
+              </section>
+
+              {selected.link ? (
+                <button
+                  className="sunzi-chip sunzi-chip--play mt-5 font-body text-xs"
+                  onClick={() => {
+                    const battle = Math.max(
+                      0,
+                      BATTLES.findIndex((item) => item.id === selected.link?.battleId),
+                    );
+                    const target = Math.max(
+                      0,
+                      BATTLES[battle].steps.findIndex((item) => item.id === selected.link?.stepId),
+                    );
+                    setBattleIndex(battle);
+                    setStepIndex(target);
+                    setPlaying(true);
+                    setKind("battle");
+                  }}
+                  type="button"
+                >
+                  看对应战役的史籍沙盘
+                </button>
+              ) : null}
+
+              {CASE_BY_NUMBER[selectedNumber] ? (
+                <section className="sunzi-note mt-5" data-testid="sunzi-historical-case">
+                  <h3 className="sunzi-note__head">史实案例</h3>
+                  <p className="mt-1 font-kai text-base text-ink">
+                    {annotatePinyin(CASE_BY_NUMBER[selectedNumber].title)}
+                    <span className="ml-2 font-body text-xs text-muted-foreground">
+                      {CASE_BY_NUMBER[selectedNumber].period}
                     </span>
                   </p>
-                );
-              })}
-            </section>
-
-            {selected.link ? (
-              <button
-                className="sunzi-chip sunzi-chip--play mt-5 font-body text-xs"
-                onClick={() => {
-                  const battle = Math.max(
-                    0,
-                    BATTLES.findIndex((item) => item.id === selected.link?.battleId),
-                  );
-                  const target = Math.max(
-                    0,
-                    BATTLES[battle].steps.findIndex((item) => item.id === selected.link?.stepId),
-                  );
-                  setBattleIndex(battle);
-                  setStepIndex(target);
-                  setPlaying(true);
-                  setKind("battle");
-                }}
-                type="button"
-              >
-                看对应战役的史籍沙盘
-              </button>
-            ) : null}
-
-            {CASE_BY_NUMBER[selectedNumber] ? (
-              <section className="sunzi-note mt-5" data-testid="sunzi-historical-case">
-                <h3 className="sunzi-note__head">史实案例</h3>
-                <p className="mt-1 font-kai text-base text-ink">
-                  {annotatePinyin(CASE_BY_NUMBER[selectedNumber].title)}
-                  <span className="ml-2 font-body text-xs text-muted-foreground">
-                    {CASE_BY_NUMBER[selectedNumber].period}
-                  </span>
-                </p>
-                <p className="sunzi-note__body mt-2">{CASE_BY_NUMBER[selectedNumber].summary}</p>
-                {CASE_BY_NUMBER[selectedNumber].quote ? (
-                  <blockquote className="sunzi-quote mt-3 font-kai text-sm leading-relaxed text-ink">
-                    {CASE_BY_NUMBER[selectedNumber].quote}
-                  </blockquote>
-                ) : null}
-                <p className="mt-2 font-body text-xs">
-                  <a
-                    className="text-vermillion underline underline-offset-2"
-                    href={CASE_BY_NUMBER[selectedNumber].url}
-                    rel="noreferrer noopener"
-                    target="_blank"
-                  >
-                    {CASE_BY_NUMBER[selectedNumber].source}
-                  </a>
-                </p>
-                {CASE_BY_NUMBER[selectedNumber].note ? (
-                  <p className="mt-2 font-body text-xs leading-relaxed text-muted-foreground">
-                    {CASE_BY_NUMBER[selectedNumber].note}
-                  </p>
-                ) : null}
-              </section>
-            ) : null}
-
-            <footer className="sunzi-source mt-6 border-ink/10 border-t pt-4">
-              <h3 className="sunzi-note__head">文献出处</h3>
-              <ul className="mt-2 flex flex-col gap-2">
-                {STRATAGEM_SOURCES.map((source) => (
-                  <li className="font-body text-xs leading-relaxed" key={source.label}>
+                  <p className="sunzi-note__body mt-2">{CASE_BY_NUMBER[selectedNumber].summary}</p>
+                  {CASE_BY_NUMBER[selectedNumber].quote ? (
+                    <blockquote className="sunzi-quote mt-3 font-kai text-sm leading-relaxed text-ink">
+                      {CASE_BY_NUMBER[selectedNumber].quote}
+                    </blockquote>
+                  ) : null}
+                  <p className="mt-2 font-body text-xs">
                     <a
                       className="text-vermillion underline underline-offset-2"
-                      href={source.url}
+                      href={CASE_BY_NUMBER[selectedNumber].url}
                       rel="noreferrer noopener"
                       target="_blank"
                     >
-                      {source.label}
+                      {CASE_BY_NUMBER[selectedNumber].source}
                     </a>
-                    <span className="block text-muted-foreground">{source.detail}</span>
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-3 font-body text-xs leading-relaxed">
-                本沙盘演示计谋机理，不对应某一场可考战斗；地名、队形与推进均为示意，不给兵力实数。
-              </p>
-            </footer>
+                  </p>
+                  {CASE_BY_NUMBER[selectedNumber].note ? (
+                    <p className="mt-2 font-body text-xs leading-relaxed text-muted-foreground">
+                      {CASE_BY_NUMBER[selectedNumber].note}
+                    </p>
+                  ) : null}
+                </section>
+              ) : null}
+
+              <footer className="sunzi-source mt-6 border-ink/10 border-t pt-4">
+                <h3 className="sunzi-note__head">文献出处</h3>
+                <ul className="mt-2 flex flex-col gap-2">
+                  {STRATAGEM_SOURCES.map((source) => (
+                    <li className="font-body text-xs leading-relaxed" key={source.label}>
+                      <a
+                        className="text-vermillion underline underline-offset-2"
+                        href={source.url}
+                        rel="noreferrer noopener"
+                        target="_blank"
+                      >
+                        {source.label}
+                      </a>
+                      <span className="block text-muted-foreground">{source.detail}</span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-3 font-body text-xs leading-relaxed">
+                  本沙盘演示计谋机理，不对应某一场可考战斗；地名、队形与推进均为示意，不给兵力实数。
+                </p>
+              </footer>
+            </div>
           </div>
         ) : (
           <>
             <p className="sunzi-scope-note" data-testid="sunzi-scope-note">
               桂陵之战即第二计「围魏救赵」的出处；柏举之战早于《三十六计》成书，马陵之战是「减灶诱敌」的战例，二者都不是三十六计条目。
             </p>
-            <ExplainPanel
-              battleName={scene.name}
-              sources={BATTLES[battleIndex].sources}
-              step={step}
-              stepIndex={stepIndex}
-              totalSteps={scene.steps.length}
-            />
+            <div className="sunzi-detail__body">
+              <ExplainPanel
+                battleName={scene.name}
+                sources={BATTLES[battleIndex].sources}
+                step={step}
+                stepIndex={stepIndex}
+                totalSteps={scene.steps.length}
+              />
+            </div>
           </>
         )}
       </aside>

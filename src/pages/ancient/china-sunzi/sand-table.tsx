@@ -453,7 +453,8 @@ export function SandTable({
         </svg>
       </div>
 
-      {/* 读图区：把幕次、阵营口径与本幕机动合并成右上角一个卡片，避免三张浮层散落在画面各处。 */}
+      {/* 读图区：右上角只留 幕次 + 本幕机动判读（阵营图例已上移到页面 header）。
+          机动判读仅在「本幕确实执行了军令（有 moves）」时出现。 */}
       <div
         aria-hidden="true"
         className="sunzi-board__hud"
@@ -468,21 +469,6 @@ export function SandTable({
             {step.title}
             <em>{battle.name}</em>
           </span>
-        </div>
-
-        <div className="sunzi-board__legend">
-          {battle.forces.map((force) => (
-            <p className="sunzi-board__force" data-side={force.side} key={force.id}>
-              <span className="sunzi-board__force-mark" />
-              <strong>{force.name}</strong>
-              <span>{force.hint}</span>
-            </p>
-          ))}
-          {step.moves.length > 0 ? (
-            <p className="sunzi-board__legend-reading">
-              箭头所指即进攻方向：朱为我军，黛青为敌军；实线主攻、虚线佯动、复线追击
-            </p>
-          ) : null}
         </div>
 
         {step.moves.length > 0 ? (
