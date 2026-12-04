@@ -53,6 +53,9 @@ export default defineConfig({
         // Leaflet 场景：jsdom 无真实瓦片环境（getBoundingClientRect 全零、无网络）。
         // 纯几何/规格在 territory-overlays.ts（已测），页面测试 mock 本模块。
         "src/pages/ancient/china-territory/leaflet-scene.ts",
+        // 孙子兵法立体沙盘（博物馆式 3D 地形浮雕）需真实 WebGL；数据/几何由
+        // tactical-scenes / board-geometry 测试守护，无 WebGL 时回落 SVG 平面图。
+        "src/pages/ancient/china-sunzi/diorama-scene.ts",
       ],
     },
   },

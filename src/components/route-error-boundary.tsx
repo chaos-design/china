@@ -9,6 +9,16 @@ interface RouteErrorBoundaryProps {
 
 interface RouteErrorBoundaryState {
   hasError: boolean;
+  message: string;
+}
+
+/**
+ * 用户可见的详情只保留能说明问题的核心信息。
+ * Leaflet 等第三方库在坐标非法时抛出的 `(NaN, NaN)` 之类的细节对读者没有意义，
+ * 统一收敛成 404；原始错误仍在 componentDidCatch 里完整写进控制台供排障。
+ */
+function userFacingMessage(message: string): string {
+  return /NaN|LatLng/i.test(message) ? "404" : message;
 }
 
 /**
@@ -27,16 +37,15 @@ export class RouteErrorBoundary extends Component<
   RouteErrorBoundaryProps,
   RouteErrorBoundaryState
 > {
-  state: RouteErrorBoundaryState = { hasError: false };
+  state: RouteErrorBoundaryState = { hasError: false, message: "" };
 
-  static getDerivedStateFromError(): RouteErrorBoundaryState {
-    // 技术细节（堆栈 / 原始信息）只进控制台，不在页面上展示；这里只标记进入降级态。
-    return { hasError: true };
+  static getDerivedStateFromError(error: unknown): RouteErrorBoundaryState {
+    const message = error instanceof Error ? error.message : String(error);
+    return { hasError: true, message: userFacingMessage(message) };
   }
 
   componentDidCatch(error: unknown, info: ErrorInfo) {
-    // 技术错误只在控制台打印（预览/生产排障用），不在 UI 上暴露专业错误解释；
-    // 页面上只留「重新加载 / 返回首页」的可恢复操作。绝不因打日志再次抛错。
+    // 留一份服务端可读的日志（预览/生产排障用），但绝不因为打日志再次抛错。
     try {
       console.error("[RouteErrorBoundary] 路由内容渲染失败：", error, info.componentStack);
     } catch {
@@ -87,6 +96,14 @@ export class RouteErrorBoundary extends Component<
               资源加载或页面渲染中断了，可能是网络波动或当前版本的一部分资源未就绪。
               重新加载通常即可恢复；若仍打不开，请返回首页后再次进入。
             </p>
+            {this.state.message ? (
+              <p
+                data-testid="route-error-message"
+                className="max-w-xl break-all font-mono-tech text-muted-foreground/70 text-xs"
+              >
+                {this.state.message}
+              </p>
+            ) : null}
           </div>
 
           <div className="flex flex-wrap gap-4">
