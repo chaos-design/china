@@ -409,3 +409,21 @@ describe("<RootLayout /> home entrance gate", () => {
     expect(document.querySelector("header")).not.toHaveClass("invisible");
   });
 });
+
+describe("<RootLayout /> footer（吸底 + llm.txt 入口）", () => {
+  it("renders the home footer outside the scroll container, pinned to the viewport bottom", () => {
+    renderLayout("/");
+    const footer = screen.getByRole("contentinfo");
+    // 吸底的前提是结构上的：footer 必须是根 flex 列的最后一个子（shrink-0），
+    // 而不是 <main> 滚动容器里的普通块——后者在内容不足一屏时会浮在视口中部。
+    expect(footer.closest("main")).toBeNull();
+    expect(footer).toHaveClass("shrink-0");
+  });
+
+  it("gives the footer an llm.txt entry pointing at the site root", () => {
+    renderLayout("/");
+    const footer = screen.getByRole("contentinfo");
+    const link = within(footer).getByRole("link", { name: /llm\.txt/ });
+    expect(link).toHaveAttribute("href", "/llm.txt");
+  });
+});
