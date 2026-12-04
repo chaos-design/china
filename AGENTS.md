@@ -162,6 +162,14 @@ The 立体品级树 canvas (`rank-tree-scene.ts` + `rank-tree-layout.ts`, no lon
 - Labels are world-space sprites: one plaque per tier (`grade.label`, plus `grade.approx` for 秦汉) and one plaque for the selected office. Tier plaques sit at the plate's front edge — moving them to the center collides with office nodes and loses the plate association. The 品序 ruler is mirrored on both edges and hides once the camera orbits past ±0.72 rad so it never collapses into the tree.
 - Compare canopies use `compareColumnOffsets` (shared with the scene) so they stay `columnGap` apart; alignment is exact because both dynasties share the same `order` axis. Camera presets stay in the front hemisphere (`three-quarter`/`front`); steeper or side views collapse the stacked plates and the ruler, so they are not offered as presets.
 
+### llm.txt（Agent / 大模型站点信息文件）
+
+`public/llm.txt` 是 Agent / 大模型读取本站信息的结构化入口：纯 Markdown，无构建步骤，部署后位于站点根 `/llm.txt`（Vercel rewrite 在文件系统之后，真实文件直接命中，不受 SPA fallback 影响）；`index.html` 的 `<meta name="llm.txt" content="/llm.txt">` 让爬虫与 LLM 工具能发现它。内容固定四块：站点定位、**可直接抓取的静态资源清单**（`public/` 下的图片目录，如 `/imperial-exam/*.jpg`——大模型抓 SPA 路由只会得到 JS 外壳，只有这些路径是真文件）、全部路由与 HTML 专题的内容索引（每页一条摘要 + 完整 URL，不作裸路径）、以及引用约定（疆域内容标注「示意」、数字保留区间写法与争议说明）。规则：
+
+- 新增路由或 HTML 专题是**必须同步更新 llm.txt 的变更**，不是可选的：索引补一条；若引入了新的静态图片目录，抓取资源清单同步补一行。`src/llm-txt.test.ts` 守护两侧：路由列表（测试里硬编码，断言以完整 URL 形式出现在文件中）与图片目录（从文件里解析 glob，逐一核对 `public/` 下目录存在且非空）——新增路由忘了加进测试列表，或引用的目录被删/改名，都会响亮地失败。
+- 索引只收已合入 main 的路由；实验分支（如未合并的 territory-chronicle）不进 llm.txt，其 PR 合并时在同一 PR 里补齐对应条目。
+- 不要往 llm.txt 里放大块数据或复制页面正文——它只回答「信息在哪里、口径是什么」，数据留在页面内。
+
 ### 职官名录数据源（原「品秩全景」页已下线；`/china/officials` 现为职官制度总目）
 
 The old 品秩全景 page (`/china/officials`) was merged into the ranks page and removed on 2026-11-12: the grade-only hall scene (`officials-hall-scene.ts`), the spatially-anchored DOM 名录 with leader lines (`officials-hud.ts`) and the same-level detail drawer were dropped — the ranks drawer's 族谱/断面 tabs cover roster browsing. That page never shipped on `main`. In the 2026-11-27 IA cleanup the path was reused for the new 职官制度 hub (`src/pages/ancient/china-officials/hub-page.tsx`), and the near-duplicate menu entries moved to `/china/officials/{structure,grades}`; the old `/china/ranks` and `/china/qing-officials` routes were deleted outright, with no redirects. A separate 职官沿革 page was tried and removed the same day: the 官制 topic under `/china/institutions/official-system` already carries that chronology, so a second copy would be a bait-and-switch. What survives is `src/pages/ancient/china-officials/officials-data.ts` (+ `officials-data.test.ts`) — **the site-wide single source of truth for offices**: eight dynasties of fine-grained, specific office names (no vague categories such as 九卿/诸卫), each with `civil`/`military`, a one-line intro and dynasty-matched 名臣名将 examples. The ranks page's 立体品级树 and 品级族谱 consume it, and each post additionally carries optional `rank/salary/note/modern` merged from rank-data via the module-scope `MERGED_RANK_NOTES` table (keyed `${dynastyId}:${title}`, with a `source` field pointing at the rank-data office it came from, including split combined titles like 「县令 · 县长」). `officials-data.test.ts` guarantees every rank-data office carrying 口径 lands in the roster or in the `UNMERGED_RANK_SOURCES` allowlist, and that every merge key resolves to a real post — when adding fields to `rank-data.ts`, extend the merge table in the same change.
@@ -359,6 +367,7 @@ Do not change build output settings without updating README and deployment confi
 - Do preserve existing user or generated changes in the worktree.
 - Do run the full quality gate before finishing.
 - Do update tests when behavior changes.
+- Do keep `public/llm.txt` in sync when adding routes or HTML topics (guarded by `src/llm-txt.test.ts` — see the llm.txt rules in the Routing section).
 - Don't revert unrelated changes.
 - Don't introduce a new styling system.
 - Don't disable Biome rules globally.
