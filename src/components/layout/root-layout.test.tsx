@@ -410,7 +410,7 @@ describe("<RootLayout /> home entrance gate", () => {
   });
 });
 
-describe("<RootLayout /> footer（吸底 + llm.txt 入口）", () => {
+describe("<RootLayout /> footer（吸底）", () => {
   it("renders the home footer outside the scroll container, pinned to the viewport bottom", () => {
     renderLayout("/");
     const footer = screen.getByRole("contentinfo");
@@ -418,12 +418,5 @@ describe("<RootLayout /> footer（吸底 + llm.txt 入口）", () => {
     // 而不是 <main> 滚动容器里的普通块——后者在内容不足一屏时会浮在视口中部。
     expect(footer.closest("main")).toBeNull();
     expect(footer).toHaveClass("shrink-0");
-  });
-
-  it("gives the footer an llm.txt entry pointing at the site root", () => {
-    renderLayout("/");
-    const footer = screen.getByRole("contentinfo");
-    const link = within(footer).getByRole("link", { name: /llm\.txt/ });
-    expect(link).toHaveAttribute("href", "/llm.txt");
   });
 });
