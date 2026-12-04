@@ -153,11 +153,11 @@ export function RootLayout() {
                 href="/llm.txt"
                 target="_blank"
                 rel="noreferrer noopener"
-                title="站点信息文件，供 Agent / 大模型读取"
+                title="供 Agent / 大模型读取"
                 className="inline-flex items-center gap-1.5 text-ink transition-colors hover:text-primary"
               >
                 <Bot aria-hidden="true" className="h-4 w-4 text-vermillion" />
-                llm.txt · 站点信息
+                llm.txt
               </a>
               <a
                 href="https://github.com/chaos-design/china"
