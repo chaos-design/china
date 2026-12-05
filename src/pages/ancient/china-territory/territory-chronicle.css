@@ -4102,6 +4102,9 @@
      否则卡片被撑到 168px 宽、内容靠左，居中效果就看不出来。 */
   min-width: 0;
   max-width: calc(100% - 140px);
+  /* 折叠后只剩 summary：去掉列间距。Chromium 会为隐藏的 details 内容保留
+     一个 0 高包装盒，gap 仍会吃掉 6px，让读数章整体偏上 3px。 */
+  gap: 0;
 }
 .tch-map-legend:not([open]) > summary {
   justify-content: center;

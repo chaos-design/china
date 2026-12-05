@@ -153,17 +153,34 @@ const ESRI_ATTRIBUTION = "© Esri, Maxar, Earthstar Geographics";
 const DIVISION_REGION_ZOOM = 6;
 const AMAP_ATTRIBUTION = "© AutoNavi (高德地图)";
 /**
+ * 右侧浮窗列（战役推进 + 战场小地图）的占位宽度。主图是满幅的，浮窗直接压在
+ * 地图右缘；取景若按画布全宽居中，东岸 / 渤海一带就会缩到浮窗底下。量出小地图
+ * 的实际宽度（与推进窗同宽，随视口 clamp）并加右缘与呼吸间距，作为取景的右留白。
+ */
+function overlayRightInset(map: L.Map): number {
+  const panel = map.getContainer().closest(".tch-map-panel");
+  const inset = panel?.querySelector<HTMLElement>(".tch-battle-inset");
+  const width = inset?.getBoundingClientRect().width ?? 0;
+  if (!width) return 0;
+  return Math.ceil(width + 24);
+}
+
+/**
  * 主图取景：边距按容器边长取 3%（最少 10px、最多 28px），而不是固定 150px。
  * ——地图面板本身已随视口收缩（右栏宽度另行自适应），固定边距会在窄屏上
  * 吃掉三成画布，把疆域挤小；按比例留白才能「看到大部分疆域的前提下尽量放大」。
+ * 右留白另加浮窗列宽度，保证疆域整体落在浮窗左侧的可见区域。
  */
 function periodFitOptions(map: L.Map): L.FitBoundsOptions {
   const size = map.getSize();
   const padX = Math.max(10, Math.min(28, Math.round(size.x * 0.03)));
   const padY = Math.max(10, Math.min(28, Math.round(size.y * 0.03)));
+  // 窄屏上浮窗几乎占满半幅地图，不能把整条右留白都扣掉，否则疆域被挤成一条；
+  // 上限取画布宽度的 45%，优先保住疆域本身的可读尺寸。
+  const overlayRight = Math.min(overlayRightInset(map), Math.round(size.x * 0.45));
   return {
     paddingTopLeft: [padX, padY],
-    paddingBottomRight: [padX, padY],
+    paddingBottomRight: [Math.max(padX, overlayRight), padY],
     maxZoom: 7.2,
     animate: false,
   };

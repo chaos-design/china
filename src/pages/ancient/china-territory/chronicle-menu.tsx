@@ -42,16 +42,16 @@ function readInitialTab(): MenuTab {
   return new URLSearchParams(window.location.search).get("legend") === "1" ? "legend" : "chronicle";
 }
 
-/** 默认展开：首次进入即看到全部朝代编年；仅当用户显式收起（存 "0"）才保持收起。 */
+/** 默认收起：首屏把地图让给疆域；仅当用户显式展开（存 "1"）才保持展开。 */
 function readStoredOpen(): boolean {
-  if (typeof window === "undefined") return true;
+  if (typeof window === "undefined") return false;
   // 图例 / 目录深链需要展开才看得见，直接以展开状态进入。
   const params = new URLSearchParams(window.location.search);
   if (params.get("legend") === "1" || params.get("menu") === "1") return true;
   try {
-    return window.localStorage.getItem(STORAGE_KEY) !== "0";
+    return window.localStorage.getItem(STORAGE_KEY) === "1";
   } catch {
-    return true;
+    return false;
   }
 }
 
