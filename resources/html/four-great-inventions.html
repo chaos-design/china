@@ -8,7 +8,7 @@
 <script>document.documentElement.classList.add('js');</script>
 <style>
 /* Hallmark · shape: ledger spine · genre: editorial · theme: brand (ink, paper, seal) · job: read · idea: "四章一档：纸印药针的工艺档案，沿时间轴展开" · vibe: "ink, paper, seal, academic"
- * paper: #f5ecd9 · accent: cinnabar #b8442e · display: Songti SC · body: Songti SC · hero: none, a document ledger (masthead plus a sidebar spine) · nav: sticky cinnabar spine · footer: none, references sit at each section end · imagery: four 520x290 chapter photographs · signature: the node timeline with era chips on a full-width band
+ * paper: #f5ecd9 · accent: cinnabar #b8442e · display: Songti SC · body: Songti SC · hero: none, a document ledger (masthead plus a sidebar spine) · nav: sticky cinnabar spine · footer: none, references sit at each section end · imagery: four 468x261 chapter photographs · signature: the node timeline with era chips on a full-width band
  * axes: cream/Songti/cinnabar · posture: committed (sidebar, table head and era chips are declared cinnabar surface) · contrast: pass · fold: pass · v2.0.0 · built: four-great-inventions · redesign: full (brand kept)
  * Hallmark · reworded "……指南针 —— 学术体例之……" to "……指南针：学术体例之……" · 19 names the dash
  * Hallmark · reworded "司南——天然磁石勺指南" to "司南，天然磁石勺指南" · 19 names the dash */
@@ -158,7 +158,6 @@ aside nav a:hover { background: var(--cinnabar); border-color: var(--cream-dim);
 aside nav a.active { background: var(--cinnabar); border-color: var(--cream-dim); }
 aside nav a.active .dot { background: var(--cream-ghost); }
 aside nav a:active { background: var(--cinnabar-dark); transform: translateX(2px); }
-aside .foot { margin-top: auto; padding: 24px 16px; font-size: 12px; opacity: 0.6; text-align: center; line-height: 1.6; }
 
 /* ===================== 右侧档案正文 ===================== */
 main { flex: 1; min-width: 0; padding: 48px 48px 80px; max-width: 1320px; }
@@ -215,7 +214,7 @@ section::after {
 .sec-fig {
   width: 208px;
   flex-shrink: 0;
-  align-self: stretch;
+  align-self: flex-start;
   margin: 0;
   border-radius: 8px;
   overflow: hidden;
@@ -223,7 +222,8 @@ section::after {
   box-shadow: var(--shadow-ink-soft);
   position: relative;
 }
-.sec-fig img { width: 100%; aspect-ratio: 52 / 29; object-fit: cover; display: block; }
+/* 图高由自身宽高比决定，不再拉伸撑满头部区域留白 */
+.sec-fig img { width: 100%; aspect-ratio: 468 / 261; object-fit: cover; display: block; }
 .sec-fig figcaption {
   position: absolute;
   left: 0;
@@ -291,8 +291,47 @@ section::after {
 sup.cite { color: var(--cinnabar); font-weight: 700; font-size: 12px; vertical-align: super; padding: 0 2px; }
 
 /* 古法工序 */
-.craft-step ol { list-style: none; counter-reset: step; margin: 0; padding: 0; }
+.craft-step { position: relative; }
+.craft-step ol { list-style: none; counter-reset: step; margin: 0; padding: 0; position: relative; }
+.craft-step ol::before {
+  content: "";
+  position: absolute;
+  left: 13px;
+  top: 26px;
+  bottom: 26px;
+  width: 2px;
+  background: linear-gradient(180deg, var(--gold), var(--cinnabar) 30%, var(--cinnabar-dark));
+  opacity: 0.35;
+}
+.craft-flow {
+  position: absolute;
+  left: 9px;
+  top: 22px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--cinnabar);
+  box-shadow: 0 0 0 3px var(--glow-cinnabar), 0 0 12px var(--glow-gold);
+  z-index: 1;
+  opacity: 0;
+  pointer-events: none;
+}
+.craft-flow.run { animation: craft-flow-run 4.2s ease-in-out infinite; }
+@keyframes craft-flow-run {
+  0%   { transform: translateY(0); opacity: 0; }
+  5%   { opacity: 1; }
+  45%  { transform: translateY(var(--craft-span, 300px)); opacity: 1; }
+  50%  { opacity: 0; }
+  55%  { transform: translateY(0); opacity: 0; }
+  100% { transform: translateY(0); opacity: 0; }
+}
 .craft-step ol li { position: relative; padding-left: 40px; margin-bottom: 12px; }
+.js .craft-step ol li {
+  opacity: 0;
+  transform: translateX(-8px);
+  transition: opacity 0.45s ease, transform 0.45s ease;
+}
+.js .craft-step ol li.in { opacity: 1; transform: none; }
 .craft-step ol li::before {
   counter-increment: step;
   content: counter(step);
@@ -310,6 +349,7 @@ sup.cite { color: var(--cinnabar); font-weight: 700; font-size: 12px; vertical-a
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   box-shadow: 0 2px 8px var(--glow-cinnabar);
+  z-index: 2;
 }
 .craft-step ol li b { color: var(--cinnabar-deep); }
 
@@ -494,6 +534,8 @@ td.col-new b { color: var(--new-strong); }
     transition-duration: 0.01ms !important;
   }
   .js section, .js .tl-item { opacity: 1; transform: none; }
+  .js .craft-step ol li { opacity: 1; transform: none; }
+  .craft-flow { display: none; }
 }
 
 /* 响应式 */
@@ -506,7 +548,6 @@ td.col-new b { color: var(--new-strong); }
   body { flex-direction: column; }
   aside { width: 100%; height: auto; position: static; padding: 24px 0; box-shadow: none; }
   aside nav { flex-direction: row; flex-wrap: wrap; justify-content: center; padding: 0 16px; }
-  aside .foot { display: none; }
   main { padding: 32px 16px 64px; max-width: 100%; }
   section { padding: 24px 20px; }
   section::after { display: none; }
@@ -530,7 +571,6 @@ td.col-new b { color: var(--new-strong); }
     <a href="javascript:void(0)" data-target="gunpowder"><span class="dot" aria-hidden="true">药</span>火药</a>
     <a href="javascript:void(0)" data-target="compass"><span class="dot" aria-hidden="true">针</span>指南针</a>
   </nav>
-  <div class="foot">悬停红色关键词<br>可查看名词解释</div>
 </aside>
 
 <main>
@@ -543,7 +583,7 @@ td.col-new b { color: var(--new-strong); }
   <!-- 造纸术 -->
   <section id="paper" data-watermark="纸">
     <div class="sec-head">
-      <figure class="sec-fig"><img src="/four-great-inventions/paper.jpg" alt="古法造纸场景" fetchpriority="high"><figcaption>古法造纸·荡帘抄纸</figcaption></figure>
+      <figure class="sec-fig"><img src="/four-great-inventions/paper.jpg" alt="古法造纸场景" width="468" height="261" fetchpriority="high"><figcaption>古法造纸·荡帘抄纸</figcaption></figure>
       <div class="head-text">
         <h3>造纸术</h3><span class="en">The Art of Papermaking</span>
         <div class="abstract">
@@ -565,7 +605,7 @@ td.col-new b { color: var(--new-strong); }
       </div>
       <div class="card">
         <h4>古法制造工序</h4>
-        <div class="craft-step"><ol>
+        <div class="craft-step"><span class="craft-flow" aria-hidden="true"></span><ol>
           <li><b>斩竹漂塘：</b>砍取嫩竹，浸泡池塘百日以上软化纤维。</li>
           <li><b>煮楻足火：</b>拌入石灰入楻桶蒸煮，去除木质素杂质。</li>
           <li><b>舂捣打浆：</b>反复舂捣煮烂竹麻成均匀纸浆。</li>
@@ -620,7 +660,7 @@ td.col-new b { color: var(--new-strong); }
   <!-- 印刷术 -->
   <section id="printing" data-watermark="印">
     <div class="sec-head">
-      <figure class="sec-fig"><img src="/four-great-inventions/printing.jpg" alt="活字印刷场景" loading="lazy" decoding="async"><figcaption>活字排版·刷墨印书</figcaption></figure>
+      <figure class="sec-fig"><img src="/four-great-inventions/printing.jpg" alt="活字印刷场景" width="468" height="261" loading="lazy" decoding="async"><figcaption>活字排版·刷墨印书</figcaption></figure>
       <div class="head-text">
         <h3>印刷术</h3><span class="en">The Art of Printing</span>
         <div class="abstract">
@@ -642,7 +682,7 @@ td.col-new b { color: var(--new-strong); }
       </div>
       <div class="card">
         <h4>古法制造工序（活字）</h4>
-        <div class="craft-step"><ol>
+        <div class="craft-step"><span class="craft-flow" aria-hidden="true"></span><ol>
           <li><b>制字坯：</b>以胶泥刻出单字，字体凸起，每字一印。</li>
           <li><b>烧制活字：</b>泥字以火烧硬，坚固耐用。</li>
           <li><b>设板药剂：</b>铁板铺松脂、蜡和纸灰的黏合剂。</li>
@@ -697,7 +737,7 @@ td.col-new b { color: var(--new-strong); }
   <!-- 火药 -->
   <section id="gunpowder" data-watermark="药">
     <div class="sec-head">
-      <figure class="sec-fig"><img src="/four-great-inventions/gunpowder.jpg" alt="火药火器场景" loading="lazy" decoding="async"><figcaption>炼丹制药·管形火器</figcaption></figure>
+      <figure class="sec-fig"><img src="/four-great-inventions/gunpowder.jpg" alt="火药火器场景" width="468" height="261" loading="lazy" decoding="async"><figcaption>炼丹制药·管形火器</figcaption></figure>
       <div class="head-text">
         <h3>火药</h3><span class="en">Gunpowder</span>
         <div class="abstract">
@@ -719,7 +759,7 @@ td.col-new b { color: var(--new-strong); }
       </div>
       <div class="card">
         <h4>古法制造工序</h4>
-        <div class="craft-step"><ol>
+        <div class="craft-step"><span class="craft-flow" aria-hidden="true"></span><ol>
           <li><b>提纯硝石：</b>溶解、过滤、结晶<span class="kw">硝石<span class="term-tooltip">主要成分硝酸钾，作为氧化剂提供燃烧所需氧气，是火药威力关键。</span></span>去除杂质。</li>
           <li><b>炼制硫磺：</b>熔化提纯硫磺，去除砂石。</li>
           <li><b>烧制木炭：</b>柳木、桐木隔绝空气烧成松软木炭。</li>
@@ -774,7 +814,7 @@ td.col-new b { color: var(--new-strong); }
   <!-- 指南针 -->
   <section id="compass" data-watermark="针">
     <div class="sec-head">
-      <figure class="sec-fig"><img src="/four-great-inventions/compass.jpg" alt="指南针场景" loading="lazy" decoding="async"><figcaption>司南指极·水浮磁针</figcaption></figure>
+      <figure class="sec-fig"><img src="/four-great-inventions/compass.jpg" alt="指南针场景" width="468" height="261" loading="lazy" decoding="async"><figcaption>司南指极·水浮磁针</figcaption></figure>
       <div class="head-text">
         <h3>指南针</h3><span class="en">The Compass</span>
         <div class="abstract">
@@ -796,7 +836,7 @@ td.col-new b { color: var(--new-strong); }
       </div>
       <div class="card">
         <h4>古法制造工序（水浮针）</h4>
-        <div class="craft-step"><ol>
+        <div class="craft-step"><span class="craft-flow" aria-hidden="true"></span><ol>
           <li><b>选取钢针：</b>挑选细直钢针作指向体。</li>
           <li><b>磁石磨针：</b>用天然磁石沿同一方向反复摩擦磁化。</li>
           <li><b>检验磁性：</b>测试能否吸附铁屑确认磁化。</li>
@@ -889,8 +929,33 @@ td.col-new b { color: var(--new-strong); }
         });
       }, { threshold: 0.15 });
       document.querySelectorAll('.timeline').forEach(function (t) { tlObs.observe(t); });
+
+      /* 工序流光：步骤逐个显现，朱砂光点沿工序轴自上而下流动 */
+      var craftObs = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          if (!en.isIntersecting) return;
+          var block = en.target;
+          var flow = block.querySelector('.craft-flow');
+          var ol = block.querySelector('ol');
+          if (ol && flow) {
+            var span = Math.max(ol.clientHeight - 44, 0);
+            flow.style.setProperty('--craft-span', span + 'px');
+            flow.classList.add('run');
+          }
+          if (ol) {
+            ol.querySelectorAll('li').forEach(function (li, idx) { setTimeout(function () { li.classList.add('in'); }, idx * 140); });
+          }
+          craftObs.unobserve(block);
+        });
+      }, { threshold: 0.25 });
+      document.querySelectorAll('.craft-step').forEach(function (c) {
+        craftObs.observe(c);
+        /* 流光在 5 秒内循环，悬停或聚焦时暂停以便阅读 */
+        c.addEventListener('mouseenter', function () { if (c.querySelector('.craft-flow')) c.querySelector('.craft-flow').style.animationPlayState = 'paused'; });
+        c.addEventListener('mouseleave', function () { if (c.querySelector('.craft-flow')) c.querySelector('.craft-flow').style.animationPlayState = 'running'; });
+      });
     } else {
-      document.querySelectorAll('section, .tl-item').forEach(function (e) { e.classList.add('in'); });
+      document.querySelectorAll('section, .tl-item, .craft-step ol li').forEach(function (e) { e.classList.add('in'); });
     }
   })();
 </script>
