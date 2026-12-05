@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="中国古代四大发明深度分析：造纸术、印刷术、火药、指南针的历史考述、古法工序、古今对照与演变规律。">
+<title>中国古代四大发明深度分析</title>
+<script>document.documentElement.classList.add('js');</script>
+<style>
+/* Hallmark · shape: ledger spine · genre: editorial · theme: brand (ink, paper, seal) · job: read · idea: "四章一档：纸印药针的工艺档案，沿时间轴展开" · vibe: "ink, paper, seal, academic"
+ * paper: #f5ecd9 · accent: cinnabar #b8442e · display: Songti SC · body: Songti SC · hero: none, a document ledger (masthead plus a sidebar spine) · nav: sticky cinnabar spine · footer: none, references sit at each section end · imagery: four 468x261 chapter photographs · signature: the node timeline with era chips on a full-width band
+ * axes: cream/Songti/cinnabar · posture: committed (sidebar, table head and era chips are declared cinnabar surface) · contrast: pass · fold: pass · v2.0.0 · built: four-great-inventions · redesign: full (brand kept)
+ * Hallmark · reworded "……指南针 —— 学术体例之……" to "……指南针：学术体例之……" · 19 names the dash
+ * Hallmark · reworded "司南——天然磁石勺指南" to "司南，天然磁石勺指南" · 19 names the dash */
+
+:root {
+  /* 纸面与墨色 */
+  --bg-1: #f5ecd9;
+  --bg-2: #ece0c8;
+  --card-1: #fffdf7;
+  --card-2: #f8efd9;
+  --card-3: #fbf3e1;
+  --line: #e8d6ac;
+  --line-deep: #e2cfa6;
+  --row-odd: #fffdf7;
+  --row-even: #faf4e6;
+  --row-hover: #f5e7c4;
+  --row-head: #f3e4c6;
+  --ink: #3a2e22;
+  --ink-soft: #7a5c38;
+  --ink-faint: #9b7b4f;
+  --ink-note: #8a6b40;
+  /* 朱砂与金 */
+  --cinnabar: #b8442e;
+  --cinnabar-deep: #8b2c1f;
+  --cinnabar-dark: #6b1f15;
+  --gold: #d4a017;
+  --cream: #f7e9c8;
+  --cream-dim: rgba(247, 233, 200, 0.85);
+  --cream-faint: rgba(247, 233, 200, 0.18);
+  --cream-line: rgba(247, 233, 200, 0.22);
+  --cream-ghost: rgba(247, 233, 200, 0.3);
+  --wash-cinnabar: rgba(184, 68, 46, 0.05);
+  --glow-gold: rgba(212, 160, 23, 0.35);
+  --glow-cinnabar: rgba(184, 68, 46, 0.16);
+  --shadow-ink: 0 8px 28px rgba(120, 80, 40, 0.16);
+  --shadow-ink-soft: 0 4px 12px rgba(120, 80, 40, 0.10);
+  --shadow-ink-deep: 0 12px 24px rgba(120, 80, 40, 0.22);
+  --shadow-dark: 0 8px 24px rgba(58, 30, 18, 0.4);
+  --shadow-dark-soft: 4px 0 24px rgba(58, 30, 18, 0.28);
+  --shadow-top-btn: 0 4px 14px rgba(58, 30, 18, 0.28);
+  /* 古今对照 */
+  --old: #6b4f2f;
+  --new: #2e5d3a;
+  --new-strong: #1f7a3d;
+  /* 规律块与参考 */
+  --law-1: #f7eede;
+  --law-2: #f3e6cc;
+  --law-line: #e0cda8;
+  --ref-line: #d4b483;
+  --abstract-bg: #f6ecd6;
+  --tip-bg: #3a2e22;
+  --node-ring: #f5ecd9;
+  /* 字体 */
+  --font-display: "Songti SC", "STSong", "SimSun", "FangSong", serif;
+  --font-body: "Songti SC", "STSong", "SimSun", "FangSong", "Microsoft YaHei", serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { overflow-x: clip; }
+html { scroll-behavior: smooth; scroll-padding-top: 24px; }
+
+body {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.9;
+  color: var(--ink);
+  background: radial-gradient(circle at 20% 8%, var(--wash-cinnabar), transparent 42%),
+              linear-gradient(135deg, var(--bg-1) 0%, var(--bg-2) 100%);
+  display: flex;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  caret-color: var(--cinnabar);
+}
+
+::selection { background: var(--cinnabar); color: var(--cream); }
+:focus-visible { outline: 2px solid var(--cinnabar); outline-offset: 2px; }
+aside :focus-visible { outline-color: var(--cream); }
+
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+  font-synthesis: none;
+  overflow-wrap: break-word;
+  min-width: 0;
+  text-wrap: balance;
+}
+
+/* ===================== 左侧书脊（sticky 侧栏） ===================== */
+aside {
+  width: 256px;
+  flex-shrink: 0;
+  background: linear-gradient(180deg, var(--cinnabar-deep) 0%, var(--cinnabar-dark) 100%);
+  color: var(--cream);
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  padding: 40px 0 32px;
+  box-shadow: var(--shadow-dark-soft);
+  display: flex;
+  flex-direction: column;
+}
+
+aside .brand { text-align: center; padding: 0 24px 24px; border-bottom: 1px solid var(--cream-line); margin-bottom: 24px; }
+aside .brand .seal {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 16px;
+  border: 2px solid var(--cream);
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-size: 18px;
+  line-height: 1.2;
+  font-weight: 700;
+  color: var(--cream);
+  box-shadow: 0 0 0 4px var(--cream-faint);
+}
+aside .brand h1 { font-size: 24px; letter-spacing: 4px; margin-bottom: 8px; color: var(--cream); }
+aside .brand p { font-size: 13px; opacity: 0.85; }
+
+aside nav { display: flex; flex-direction: column; gap: 8px; padding: 0 16px; }
+aside nav a {
+  color: var(--cream);
+  text-decoration: none;
+  padding: 12px 16px;
+  border-radius: 8px;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid transparent;
+  transition: background-color 0.2s, border-color 0.2s, transform 0.2s;
+}
+aside nav a .dot {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  background: var(--cream-faint);
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-size: 14px;
+}
+aside nav a:hover { background: var(--cinnabar); border-color: var(--cream-dim); transform: translateX(4px); }
+aside nav a.active { background: var(--cinnabar); border-color: var(--cream-dim); }
+aside nav a.active .dot { background: var(--cream-ghost); }
+aside nav a:active { background: var(--cinnabar-dark); transform: translateX(2px); }
+
+/* ===================== 右侧档案正文 ===================== */
+main { flex: 1; min-width: 0; padding: 48px 48px 80px; max-width: 1320px; }
+
+.page-head { margin-bottom: 40px; text-align: center; }
+.page-head h2 { font-size: 36px; color: var(--cinnabar-deep); letter-spacing: 5px; margin-bottom: 12px; }
+.page-head .divider {
+  width: 96px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+  margin: 12px auto;
+}
+.page-head p { color: var(--ink-soft); font-size: 15px; }
+
+section {
+  background: var(--card-1);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin-bottom: 40px;
+  padding: 32px 40px;
+  scroll-margin-top: 24px;
+  position: relative;
+  overflow: hidden;
+}
+section::after {
+  content: attr(data-watermark);
+  position: absolute;
+  right: 8px;
+  bottom: -24px;
+  font-family: var(--font-display);
+  font-size: 128px;
+  font-weight: 700;
+  color: var(--wash-cinnabar);
+  pointer-events: none;
+  user-select: none;
+}
+.js section { opacity: 0; transform: translateY(24px); transition: opacity 0.7s, transform 0.7s; }
+.js section.in { opacity: 1; transform: none; }
+
+/* === 章首：图 + 题 + 摘要 === */
+.sec-head {
+  display: flex;
+  align-items: stretch;
+  gap: 24px;
+  margin-bottom: 24px;
+  padding: 16px;
+  border: 1px solid var(--line-deep);
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--card-1), var(--card-2));
+  box-shadow: var(--shadow-ink-soft);
+  position: relative;
+  z-index: 1;
+}
+.sec-fig {
+  width: 208px;
+  flex-shrink: 0;
+  align-self: flex-start;
+  margin: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--line-deep);
+  box-shadow: var(--shadow-ink-soft);
+  position: relative;
+}
+/* 图高由自身宽高比决定，不再拉伸撑满头部区域留白 */
+.sec-fig img { width: 100%; aspect-ratio: 468 / 261; object-fit: cover; display: block; }
+.sec-fig figcaption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(0deg, var(--shadow-dark), transparent);
+  color: var(--cream);
+  font-size: 12px;
+  padding: 16px 12px 8px;
+  text-align: center;
+}
+.sec-head .head-text { flex: 1; min-width: 0; align-self: center; }
+.sec-head h3 { font-size: 28px; color: var(--cinnabar-deep); letter-spacing: 4px; display: inline-block; }
+.sec-head .en { font-size: 14px; color: var(--ink-faint); margin-left: 12px; }
+.abstract {
+  background: var(--abstract-bg);
+  border: 1px solid var(--line-deep);
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin-top: 12px;
+  font-size: 15px;
+  line-height: 1.8;
+}
+.abstract .lbl { color: var(--cinnabar-dark); font-weight: 700; margin-right: 8px; }
+.keywords { font-size: 14px; color: var(--ink-note); margin-top: 8px; }
+.keywords .lbl { font-weight: 700; color: var(--cinnabar-dark); }
+
+/* === 卡片网格（单层，无卡中卡） === */
+.cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+  position: relative;
+  z-index: 1;
+}
+.card {
+  background: linear-gradient(135deg, var(--card-1), var(--card-3));
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px 24px 24px;
+  box-shadow: var(--shadow-ink-soft);
+  position: relative;
+  transition: transform 0.25s, box-shadow 0.25s;
+}
+.card:hover { transform: translateY(-4px); box-shadow: var(--shadow-ink-deep); }
+.card--wide { grid-column: 1 / -1; }
+.card h4 {
+  color: var(--cinnabar);
+  font-size: 18px;
+  margin: 8px 0 16px;
+  padding-left: 16px;
+  position: relative;
+}
+.card h4::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 8px;
+  width: 8px;
+  height: 8px;
+  background: var(--gold);
+}
+.card p { margin-bottom: 12px; text-align: justify; hyphens: auto; }
+.paper-h { color: var(--cinnabar-deep); font-weight: 700; font-size: 15px; margin: 8px 0 8px; }
+sup.cite { color: var(--cinnabar); font-weight: 700; font-size: 12px; vertical-align: super; padding: 0 2px; }
+
+/* 古法工序 */
+.craft-step { position: relative; }
+.craft-step ol { list-style: none; counter-reset: step; margin: 0; padding: 0; position: relative; }
+.craft-step ol::before {
+  content: "";
+  position: absolute;
+  left: 13px;
+  top: 26px;
+  bottom: 26px;
+  width: 2px;
+  background: linear-gradient(180deg, var(--gold), var(--cinnabar) 30%, var(--cinnabar-dark));
+  opacity: 0.35;
+}
+.craft-flow {
+  position: absolute;
+  left: 9px;
+  top: 22px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--cinnabar);
+  box-shadow: 0 0 0 3px var(--glow-cinnabar), 0 0 12px var(--glow-gold);
+  z-index: 1;
+  opacity: 0;
+  pointer-events: none;
+}
+.craft-flow.run { animation: craft-flow-run 4.2s ease-in-out infinite; }
+@keyframes craft-flow-run {
+  0%   { transform: translateY(0); opacity: 0; }
+  5%   { opacity: 1; }
+  45%  { transform: translateY(var(--craft-span, 300px)); opacity: 1; }
+  50%  { opacity: 0; }
+  55%  { transform: translateY(0); opacity: 0; }
+  100% { transform: translateY(0); opacity: 0; }
+}
+.craft-step ol li { position: relative; padding-left: 40px; margin-bottom: 12px; }
+.js .craft-step ol li {
+  opacity: 0;
+  transform: translateX(-8px);
+  transition: opacity 0.45s ease, transform 0.45s ease;
+}
+.js .craft-step ol li.in { opacity: 1; transform: none; }
+.craft-step ol li::before {
+  counter-increment: step;
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 2px;
+  width: 28px;
+  height: 28px;
+  background: var(--cinnabar);
+  color: var(--cream);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 2px 8px var(--glow-cinnabar);
+  z-index: 2;
+}
+.craft-step ol li b { color: var(--cinnabar-deep); }
+
+/* 表格 */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0;
+  font-size: 15px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+th, td { border: 1px solid var(--line); padding: 8px 12px; text-align: left; vertical-align: top; }
+thead th { background: linear-gradient(135deg, var(--cinnabar-deep), var(--cinnabar-dark)); color: var(--cream); }
+tbody td:first-child { background: var(--row-head); font-weight: 700; color: var(--cinnabar-deep); white-space: nowrap; }
+tbody tr:nth-child(odd) td { background: var(--row-odd); }
+tbody tr:nth-child(even) td { background: var(--row-even); }
+tbody tr:hover td { background: var(--row-hover); }
+td.col-old { color: var(--old); }
+td.col-new { color: var(--new); }
+td.col-new b { color: var(--new-strong); }
+
+/* 时间线（扁平节点，无卡中卡） */
+.tl-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.timeline { position: relative; margin: 8px 0; padding-left: 32px; }
+.timeline::before {
+  content: "";
+  position: absolute;
+  left: 11px;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  background: linear-gradient(180deg, var(--gold), var(--cinnabar), var(--cinnabar-dark));
+  border-radius: 2px;
+}
+.tl-item { position: relative; padding: 0 0 20px; }
+.tl-item:last-child { padding-bottom: 0; }
+.js .tl-item { opacity: 0; transform: translateX(-12px); transition: opacity 0.5s, transform 0.5s; }
+.js .tl-item.in { opacity: 1; transform: none; }
+.tl-node {
+  position: absolute;
+  left: -26px;
+  top: 4px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, var(--cream), var(--cinnabar));
+  border: 2px solid var(--node-ring);
+  box-shadow: 0 0 0 2px var(--glow-cinnabar);
+  z-index: 1;
+}
+.tl-era {
+  display: inline-block;
+  background: var(--cinnabar-deep);
+  color: var(--cream);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 12px;
+  border-radius: 999px;
+  margin-bottom: 4px;
+}
+.tl-item p { font-size: 15px; line-height: 1.7; }
+.tl-item b { color: var(--cinnabar-deep); }
+
+/* 演变规律 */
+.law {
+  background: linear-gradient(135deg, var(--law-1), var(--law-2));
+  border: 1px solid var(--law-line);
+  border-radius: 8px;
+  padding: 16px 20px;
+}
+.law-title {
+  color: var(--cinnabar-dark);
+  font-weight: 700;
+  font-size: 15px;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.law-title::before { content: "◆"; color: var(--gold); font-size: 12px; }
+.law ul { list-style: none; margin: 0; padding: 0; }
+.law ul li { padding-left: 20px; position: relative; margin-bottom: 8px; font-size: 15px; }
+.law ul li::before { content: "▸"; position: absolute; left: 4px; color: var(--cinnabar); }
+.law ul li:last-child { margin-bottom: 0; }
+.law ul li b { color: var(--cinnabar); }
+
+/* 参考文献（章末通栏） */
+.ref {
+  margin-top: 24px;
+  padding-top: 12px;
+  border-top: 1px dotted var(--ref-line);
+  font-size: 13px;
+  color: var(--ink-note);
+  position: relative;
+  z-index: 1;
+}
+.ref .lbl { color: var(--cinnabar-dark); font-weight: 700; margin-right: 12px; }
+.ref ol { margin: 8px 0 0 24px; padding: 0; columns: 3; column-gap: 24px; }
+.ref ol li { margin-bottom: 4px; break-inside: avoid; }
+.ref a { color: var(--cinnabar); text-decoration: none; border-bottom: 1px dotted var(--cinnabar); overflow-wrap: anywhere; }
+.ref a:hover { color: var(--cinnabar-deep); background: var(--row-hover); }
+
+/* 关键词解释 */
+.kw {
+  position: relative;
+  color: var(--cinnabar);
+  font-weight: 700;
+  border-bottom: 1px dotted var(--cinnabar);
+  cursor: help;
+}
+.kw .term-tooltip {
+  visibility: hidden;
+  opacity: 0;
+  position: absolute;
+  bottom: 120%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--tip-bg);
+  color: var(--cream);
+  padding: 12px 16px;
+  border-radius: 8px;
+  width: 256px;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.6;
+  text-align: left;
+  box-shadow: var(--shadow-dark);
+  transition: opacity 0.25s;
+  z-index: 60;
+  pointer-events: none;
+}
+.kw .term-tooltip::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 8px solid transparent;
+  border-top-color: var(--tip-bg);
+}
+.kw:hover .term-tooltip { visibility: visible; opacity: 1; }
+
+/* 返回顶部 */
+.top-btn {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--cinnabar);
+  color: var(--cream);
+  border: none;
+  font-size: 18px;
+  cursor: pointer;
+  box-shadow: var(--shadow-top-btn);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s, background-color 0.2s, transform 0.2s;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+}
+.top-btn.show { opacity: 1; pointer-events: auto; }
+.top-btn:hover { background: var(--cinnabar-deep); }
+.top-btn:active { background: var(--cinnabar-dark); transform: translateY(2px); }
+.top-btn:disabled { opacity: 0.4; cursor: not-allowed; pointer-events: none; }
+
+/* 动效回退 */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .js section, .js .tl-item { opacity: 1; transform: none; }
+  .js .craft-step ol li { opacity: 1; transform: none; }
+  .craft-flow { display: none; }
+}
+
+/* 响应式 */
+@media (max-width: 1100px) {
+  .cards { grid-template-columns: minmax(0, 1fr); }
+  .tl-grid { grid-template-columns: minmax(0, 1fr); }
+  .ref ol { columns: 2; }
+}
+@media (max-width: 920px) {
+  body { flex-direction: column; }
+  aside { width: 100%; height: auto; position: static; padding: 24px 0; box-shadow: none; }
+  aside nav { flex-direction: row; flex-wrap: wrap; justify-content: center; padding: 0 16px; }
+  main { padding: 32px 16px 64px; max-width: 100%; }
+  section { padding: 24px 20px; }
+  section::after { display: none; }
+  .ref ol { columns: 1; }
+  .sec-head { flex-direction: column; }
+  .sec-fig { width: 100%; max-width: 480px; align-self: auto; }
+}
+</style>
+</head>
+<body>
+
+<aside>
+  <div class="brand">
+    <div class="seal" aria-hidden="true">四大<br>发明</div>
+    <h1>四大发明</h1>
+    <p>历史、工艺、演变、传承</p>
+  </div>
+  <nav aria-label="章节目录">
+    <a href="javascript:void(0)" data-target="paper"><span class="dot" aria-hidden="true">纸</span>造纸术</a>
+    <a href="javascript:void(0)" data-target="printing"><span class="dot" aria-hidden="true">印</span>印刷术</a>
+    <a href="javascript:void(0)" data-target="gunpowder"><span class="dot" aria-hidden="true">药</span>火药</a>
+    <a href="javascript:void(0)" data-target="compass"><span class="dot" aria-hidden="true">针</span>指南针</a>
+  </nav>
+</aside>
+
+<main>
+  <div class="page-head">
+    <h2>中国古代四大发明深度分析</h2>
+    <div class="divider" aria-hidden="true"></div>
+    <p>造纸术、印刷术、火药、指南针：学术体例之历史考述、工艺还原、古今对照与演变规律</p>
+  </div>
+
+  <!-- 造纸术 -->
+  <section id="paper" data-watermark="纸">
+    <div class="sec-head">
+      <figure class="sec-fig"><img src="/four-great-inventions/paper.jpg" alt="古法造纸场景" width="468" height="261" fetchpriority="high"><figcaption>古法造纸·荡帘抄纸</figcaption></figure>
+      <div class="head-text">
+        <h3>造纸术</h3><span class="en">The Art of Papermaking</span>
+        <div class="abstract">
+          <span class="lbl">摘 要</span>造纸术为中国古代书写材料之重大变革。本节考其源流，自西汉麻纤维纸之滥觞，至东汉蔡伦之系统改良，论述其原料、工艺与传播路径，并析其于世界文明知识传播中之深远影响。
+          <div class="keywords"><span class="lbl">关键词：</span>造纸术；蔡侯纸；植物纤维；技术西传</div>
+        </div>
+      </div>
+    </div>
+    <div class="cards">
+      <div class="card">
+        <h4>历史来源</h4>
+        <p class="paper-h">1.1 起源考</p>
+        <p>纸之雏形可溯至西汉，早期已见以麻类纤维制成之<span class="kw">灞桥纸<span class="term-tooltip">1957年于西安灞桥出土的西汉麻纸残片，是较早发现的植物纤维纸实物，证明造纸技术在蔡伦之前已有萌芽。</span></span><sup class="cite">[1]</sup>。东汉元兴元年（公元105年），<span class="kw">蔡伦<span class="term-tooltip">东汉宦官，总结改良前人经验，以树皮、麻头、破布、旧渔网制纸，史称“蔡侯纸”。</span></span>总结前人经验，以树皮、麻头、破布、旧渔网为料，系统改良工艺<sup class="cite">[2]</sup>，使纸张得以大规模、低成本生产，遂取代笨重之竹简与昂贵之缣帛。</p>
+      </div>
+      <div class="card">
+        <h4>发展沿革</h4>
+        <p class="paper-h">2.1 历代演进与外传</p>
+        <p>魏晋南北朝时染色纸、涂布纸渐兴；隋唐之际纸广用于书画印刷，宣纸渐负盛名；宋元竹纸普及，产量大增。公元八世纪，造纸术经<span class="kw">怛罗斯之战<span class="term-tooltip">公元751年唐与阿拉伯的战役，被俘唐军工匠将造纸术传入撒马尔罕，进而经阿拉伯传播至欧洲。</span></span>西传<sup class="cite">[3]</sup>，再由阿拉伯入欧，深刻推动世界知识之传播。</p>
+      </div>
+      <div class="card">
+        <h4>古法制造工序</h4>
+        <div class="craft-step"><span class="craft-flow" aria-hidden="true"></span><ol>
+          <li><b>斩竹漂塘：</b>砍取嫩竹，浸泡池塘百日以上软化纤维。</li>
+          <li><b>煮楻足火：</b>拌入石灰入楻桶蒸煮，去除木质素杂质。</li>
+          <li><b>舂捣打浆：</b>反复舂捣煮烂竹麻成均匀纸浆。</li>
+          <li><b>荡料入帘：</b>纸浆兑水，以<span class="kw">竹帘<span class="term-tooltip">细竹丝编成的捞纸工具，是手工抄纸核心，决定纸张厚薄与帘纹。</span></span>荡捞使纤维均匀附着。</li>
+          <li><b>覆帘压纸：</b>湿纸层层叠压，压榨脱水。</li>
+          <li><b>透火焙干：</b>贴于火墙烘干，揭下即成纸。</li>
+        </ol></div>
+      </div>
+      <div class="card">
+        <h4>古今制造详对比</h4>
+        <table>
+          <thead><tr><th>维度</th><th>古法造纸</th><th>现代造纸</th></tr></thead>
+          <tbody>
+            <tr><td>原料</td><td class="col-old">麻、竹、树皮等天然纤维</td><td class="col-new">木材化学制浆、再生纸浆</td></tr>
+            <tr><td>制浆方式</td><td class="col-old">石灰沤煮、人工舂捣</td><td class="col-new">化学/机械制浆、连续蒸煮</td></tr>
+            <tr><td>成形设备</td><td class="col-old">竹帘手工抄捞</td><td class="col-new">长网/圆网连续式造纸机</td></tr>
+            <tr><td>干燥</td><td class="col-old">火墙逐张焙干</td><td class="col-new">多段蒸汽烘缸连续干燥</td></tr>
+            <tr><td>效率</td><td class="col-old">日产数百张</td><td class="col-new"><b>每分钟可达上千米</b></td></tr>
+            <tr><td>质量控制</td><td class="col-old">凭工匠经验</td><td class="col-new">在线测厚、自动反馈</td></tr>
+            <tr><td>环保</td><td class="col-old">废水直排污染水体</td><td class="col-new">闭环水循环、清洁漂白</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card card--wide">
+        <h4>演变时间线与规律</h4>
+        <div class="tl-grid">
+          <div class="timeline">
+            <div class="tl-item"><span class="tl-node" aria-hidden="true"></span><span class="tl-era">西汉</span><p><b>萌芽期</b>：麻纤维纸出现，以灞桥纸为代表。</p></div>
+            <div class="tl-item"><span class="tl-node" aria-hidden="true"></span><span class="tl-era">东汉·105年</span><p><b>奠基期</b>：蔡伦改良，原料工艺标准化。</p></div>
+            <div class="tl-item"><span class="tl-node" aria-hidden="true"></span><span class="tl-era">魏晋南北朝</span><p><b>加工期</b>：染色纸、涂布纸兴起。</p></div>
+            <div class="tl-item"><span class="tl-node" aria-hidden="true"></span><span class="tl-era">隋唐</span><p><b>普及期</b>：宣纸出现，纸成书画载体。</p></div>
+            <div class="tl-item"><span class="tl-node" aria-hidden="true"></span><span class="tl-era">宋元</span><p><b>繁盛期</b>：竹纸普及，产量大增。</p></div>
+            <div class="tl-item"><span class="tl-node" aria-hidden="true"></span><span class="tl-era">近现代</span><p><b>工业期</b>：机制纸、化学制浆量产。</p></div>
+          </div>
+          <div class="law"><div class="law-title">演变规律</div><ul>
+            <li><b>原料拓展：</b>麻 → 竹麻树皮 → 木材化学浆。</li>
+            <li><b>手工到连续：</b>逐张抄捞 → 自动化纸机流水线。</li>
+            <li><b>经验到可控：</b>工匠经验 → 精确参数与在线检测。</li>
+          </ul></div>
+        </div>
+      </div>
+    </div>
+    <div class="ref"><span class="lbl">参考文献</span>
+      <ol>
+        <li>潘吉星. 中国造纸技术史稿[M]. 文物出版社. <a href="https://zh.wikipedia.org/wiki/%E9%80%A0%E7%BA%B8%E8%A1%93" target="_blank" rel="noopener">维基百科·造纸术</a></li>
+        <li>范晔. 后汉书·蔡伦传[M]. <a href="https://zh.wikisource.org/wiki/%E5%BE%8C%E6%BC%A2%E6%9B%B8/%E5%8D%B7108" target="_blank" rel="noopener">维基文库·后汉书</a></li>
+        <li>李约瑟. 中国科学技术史[M]. <a href="https://zh.wikipedia.org/wiki/%E8%94%A1%E5%80%AB" target="_blank" rel="noopener">维基百科·蔡伦</a></li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- 印刷术 -->
+  <section id="printing" data-watermark="印">
+    <div class="sec-head">
+      <figure class="sec-fig"><img src="/four-great-inventions/printing.jpg" alt="活字印刷场景" width="468" height="261" loading="lazy" decoding="async"><figcaption>活字排版·刷墨印书</figcaption></figure>
+      <div class="head-text">
+        <h3>印刷术</h3><span class="en">The Art of Printing</span>
+        <div class="abstract">
+          <span class="lbl">摘 要</span>印刷术发轫于隋唐雕版，成熟于宋代活字。本节梳理由雕版至活字之技术跃迁，考毕昇胶泥活字之首创及材料演进，并论其西传与欧洲金属活字革命之渊源关系。
+          <div class="keywords"><span class="lbl">关键词：</span>雕版印刷；活字；毕昇；技术传播</div>
+        </div>
+      </div>
+    </div>
+    <div class="cards">
+      <div class="card">
+        <h4>历史来源</h4>
+        <p class="paper-h">1.1 雕版与活字之肇始</p>
+        <p>印刷术起源于隋唐之际之<span class="kw">雕版印刷<span class="term-tooltip">在整块木板上雕刻凸起反字，刷墨覆纸刷印；现存最早有明确纪年的雕版印刷品为唐代《金刚经》（公元868年）。</span></span><sup class="cite">[1]</sup>。北宋庆历年间（约1041年至1048年），平民<span class="kw">毕昇<span class="term-tooltip">北宋布衣，发明胶泥活字印刷术，事迹见于沈括《梦溪笔谈》。</span></span>发明胶泥活字印刷术，开“活字”排版之先河<sup class="cite">[2]</sup>。</p>
+      </div>
+      <div class="card">
+        <h4>发展沿革</h4>
+        <p class="paper-h">2.1 材料演进与西传</p>
+        <p>雕版印刷于唐宋间高度成熟，催生大量典籍与纸币<span class="kw">交子<span class="term-tooltip">北宋四川出现的世界最早纸币，其印制依赖成熟的雕版印刷技术。</span></span>。活字材料历经胶泥、木、锡而至铜；元代王祯创转轮排字盘。技术西传后，影响十五世纪欧洲<span class="kw">古登堡<span class="term-tooltip">15世纪德国人，发明铅合金活字与螺旋压力印刷机，推动欧洲印刷革命。</span></span>之金属活字革命<sup class="cite">[3]</sup>。</p>
+      </div>
+      <div class="card">
+        <h4>古法制造工序（活字）</h4>
+        <div class="craft-step"><span class="craft-flow" aria-hidden="true"></span><ol>
+          <li><b>制字坯：</b>以胶泥刻出单字，字体凸起，每字一印。</li>
+          <li><b>烧制活字：</b>泥字以火烧硬，坚固耐用。</li>
+          <li><b>设板药剂：</b>铁板铺松脂、蜡和纸灰的黏合剂。</li>
+          <li><b>排版固字：</b>排列活字后加热熔药，压平冷却固定。</li>
+          <li><b>刷墨印刷：</b>字面刷墨，覆纸刷印得印张。</li>
+          <li><b>拆版重排：</b>加热熔药取下活字，归类重用。</li>
+        </ol></div>
+      </div>
+      <div class="card">
+        <h4>古今制造详对比</h4>
+        <table>
+          <thead><tr><th>维度</th><th>古法印刷</th><th>现代印刷</th></tr></thead>
+          <tbody>
+            <tr><td>制版</td><td class="col-old">手工雕版 / 泥木活字</td><td class="col-new">计算机排版、CTP制版</td></tr>
+            <tr><td>字料</td><td class="col-old">胶泥、木、锡、铜活字</td><td class="col-new">数字字库、矢量字体</td></tr>
+            <tr><td>印刷原理</td><td class="col-old">凸版刷墨手工压印</td><td class="col-new">胶印、数码喷墨、激光</td></tr>
+            <tr><td>速度</td><td class="col-old">每日印量有限</td><td class="col-new"><b>轮转机每小时数万份</b></td></tr>
+            <tr><td>色彩</td><td class="col-old">单色为主，套色繁琐</td><td class="col-new">多色精准套印、高保真</td></tr>
+            <tr><td>可变内容</td><td class="col-old">一版固定，改字需重排</td><td class="col-new">可变数据、按需打印</td></tr>
+            <tr><td>载体</td><td class="col-old">纸张</td><td class="col-new">纸、塑料、金属、3D打印</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card card--wide">
+        <h4>演变时间线与规律</h4>
+        <div class="tl-grid">
+          <div class="timeline">
+            <div class="tl-item"><span class="tl-node" aria-hidden="true"></span><span class="tl-era">隋唐·868年</span><p><b>雕版成熟</b>：《金刚经》最早纪年印品。</p></div>
+            <div class="tl-item"><span class="tl-node" aria-hidden="true"></span><span class="tl-era">北宋·约1045年</span><p><b>活字首创</b>：毕昇发明胶泥活字。</p></div>
+            <div class="tl-item"><span class="tl-node" aria-hidden="true"></span><span class="tl-era">元代</span><p><b>器具改良</b>：王祯木活字与转轮排字盘。</p></div>
+            <div class="tl-item"><span class="tl-node" aria-hidden="true"></span><span class="tl-era">明清</span><p><b>套色繁荣</b>：铜活字、饾版拱花。</p></div>
+            <div class="tl-item"><span class="tl-node" aria-hidden="true"></span><span class="tl-era">15世纪·欧洲</span><p><b>西传革命</b>：古登堡铅合金活字。</p></div>
+            <div class="tl-item"><span class="tl-node" aria-hidden="true"></span><span class="tl-era">近现代</span><p><b>数字化</b>：铅排 → 照排 → 数码印刷。</p></div>
+          </div>
+          <div class="law"><div class="law-title">演变规律</div><ul>
+            <li><b>整→散→数字：</b>整版雕刻 → 活字 → 数字字库。</li>
+            <li><b>材料升级：</b>泥木 → 金属 → 数字字体。</li>
+            <li><b>单色到全息：</b>单色 → 套印 → 高保真数码。</li>
+          </ul></div>
+        </div>
+      </div>
+    </div>
+    <div class="ref"><span class="lbl">参考文献</span>
+      <ol>
+        <li>沈括. 梦溪笔谈·技艺[M]. <a href="https://zh.wikisource.org/wiki/%E5%A4%A2%E6%BA%AA%E7%AD%86%E8%AB%87" target="_blank" rel="noopener">维基文库·梦溪笔谈</a></li>
+        <li>张秀民. 中国印刷史[M]. 上海人民出版社. <a href="https://zh.wikipedia.org/wiki/%E6%B4%BB%E5%AD%97%E5%8D%B0%E5%88%B7%E8%A1%93" target="_blank" rel="noopener">维基百科·活字印刷术</a></li>
+        <li>王祯. 农书·造活字印书法[M]. <a href="https://zh.wikipedia.org/wiki/%E7%95%A2%E6%98%87" target="_blank" rel="noopener">维基百科·毕昇</a></li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- 火药 -->
+  <section id="gunpowder" data-watermark="药">
+    <div class="sec-head">
+      <figure class="sec-fig"><img src="/four-great-inventions/gunpowder.jpg" alt="火药火器场景" width="468" height="261" loading="lazy" decoding="async"><figcaption>炼丹制药·管形火器</figcaption></figure>
+      <div class="head-text">
+        <h3>火药</h3><span class="en">Gunpowder</span>
+        <div class="abstract">
+          <span class="lbl">摘 要</span>火药源出唐代炼丹，初为方士偶得，继而用于军事。本节考其炼丹起源、宋代火器之勃兴及配方之载录，并论其经蒙古西征传入欧洲、深刻重塑世界战争形态之历史意义。
+          <div class="keywords"><span class="lbl">关键词：</span>火药；炼丹术；硝石；管形火器</div>
+        </div>
+      </div>
+    </div>
+    <div class="cards">
+      <div class="card">
+        <h4>历史来源</h4>
+        <p class="paper-h">1.1 炼丹偶得</p>
+        <p>火药源于古代<span class="kw">炼丹术<span class="term-tooltip">方士追求长生所进行的化学实验，炼丹中意外发现硫磺、硝石与炭混合燃烧爆炸的特性，孕育了火药。</span></span><sup class="cite">[1]</sup>。唐代炼丹家配制丹药时，察硫磺、硝石、木炭混合可剧烈燃烧，火药雏形由是诞生，唐末已用于军事。</p>
+      </div>
+      <div class="card">
+        <h4>发展沿革</h4>
+        <p class="paper-h">2.1 火器勃兴与西传</p>
+        <p>宋代火药武器迅速发展，<span class="kw">突火枪<span class="term-tooltip">南宋以竹筒为枪管、内装火药与“子窠”的管形火器，被视为现代枪炮雏形。</span></span>、火箭、震天雷相继而出；《武经总要》首载完整配方<sup class="cite">[2]</sup>。元明金属管形火器趋于成熟。火药经蒙古西征与阿拉伯传入欧洲<sup class="cite">[3]</sup>，彻底改变世界战争形态。</p>
+      </div>
+      <div class="card">
+        <h4>古法制造工序</h4>
+        <div class="craft-step"><span class="craft-flow" aria-hidden="true"></span><ol>
+          <li><b>提纯硝石：</b>溶解、过滤、结晶<span class="kw">硝石<span class="term-tooltip">主要成分硝酸钾，作为氧化剂提供燃烧所需氧气，是火药威力关键。</span></span>去除杂质。</li>
+          <li><b>炼制硫磺：</b>熔化提纯硫磺，去除砂石。</li>
+          <li><b>烧制木炭：</b>柳木、桐木隔绝空气烧成松软木炭。</li>
+          <li><b>按比配料：</b>按约硝75%、硫10%、炭15%称量。</li>
+          <li><b>研磨混合：</b>分别研末后充分混匀。</li>
+          <li><b>造粒晾干：</b>加水造粒阴干防潮，提升稳定性。</li>
+        </ol></div>
+      </div>
+      <div class="card">
+        <h4>古今制造详对比</h4>
+        <table>
+          <thead><tr><th>维度</th><th>古代黑火药</th><th>现代火炸药</th></tr></thead>
+          <tbody>
+            <tr><td>成分</td><td class="col-old">硝石、硫磺、木炭</td><td class="col-new">硝化棉、TNT、复合推进剂</td></tr>
+            <tr><td>配比</td><td class="col-old">经验估算，纯度不稳</td><td class="col-new">化学精确配方，纯度可控</td></tr>
+            <tr><td>制备</td><td class="col-old">人工研磨、造粒</td><td class="col-new">机械混合、连续化合成</td></tr>
+            <tr><td>能量性能</td><td class="col-old">爆速低、能量密度小</td><td class="col-new"><b>高爆速、高能量密度</b></td></tr>
+            <tr><td>燃烧特性</td><td class="col-old">烟雾大、残渣多</td><td class="col-new">无烟、洁净燃烧</td></tr>
+            <tr><td>安全性</td><td class="col-old">易受潮、难控制</td><td class="col-new">钝感配方、可控起爆</td></tr>
+            <tr><td>应用</td><td class="col-old">军事、烟花爆竹</td><td class="col-new">航天推进、采矿、安全气囊</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card card--wide">
+        <h4>演变时间线与规律</h4>
+        <div class="tl-grid">
+          <div class="timeline">
+            <div class="tl-item"><span class="tl-node" aria-hidden="true"></span><span class="tl-era">唐代</span><p><b>起源</b>：炼丹偶得，唐末用于军事。</p></div>
+            <div class="tl-item"><span class="tl-node" aria-hidden="true"></span><span class="tl-era">北宋</span><p><b>配方载录</b>：《武经总要》首载。</p></div>
+            <div class="tl-item"><span class="tl-node" aria-hidden="true"></span><span class="tl-era">南宋</span><p><b>火器勃兴</b>：突火枪、火箭、震天雷。</p></div>
+            <div class="tl-item"><span class="tl-node" aria-hidden="true"></span><span class="tl-era">元明</span><p><b>金属火器</b>：铜铁火铳、火炮成熟。</p></div>
+            <div class="tl-item"><span class="tl-node" aria-hidden="true"></span><span class="tl-era">13世纪后</span><p><b>西传</b>：经阿拉伯传入欧洲。</p></div>
+            <div class="tl-item"><span class="tl-node" aria-hidden="true"></span><span class="tl-era">近现代</span><p><b>现代炸药</b>：无烟火药、TNT、推进剂。</p></div>
+          </div>
+          <div class="law"><div class="law-title">演变规律</div><ul>
+            <li><b>配方精确化：</b>经验配比 → 化学计量配方。</li>
+            <li><b>性能跃升：</b>低爆速黑火药 → 高能无烟炸药。</li>
+            <li><b>用途分化：</b>军事/烟花 → 军用、爆破、航天。</li>
+          </ul></div>
+        </div>
+      </div>
+    </div>
+    <div class="ref"><span class="lbl">参考文献</span>
+      <ol>
+        <li>曾公亮等. 武经总要[M]. <a href="https://zh.wikipedia.org/wiki/%E6%AD%A6%E7%B6%93%E7%B8%BD%E8%A6%81" target="_blank" rel="noopener">维基百科·武经总要</a></li>
+        <li>冯家昇. 火药的发明和西传[M]. <a href="https://zh.wikipedia.org/wiki/%E7%81%AB%E8%97%A5" target="_blank" rel="noopener">维基百科·火药</a></li>
+        <li>李约瑟. 中国科学技术史·军事技术卷[M]. <a href="https://zh.wikipedia.org/wiki/%E7%AA%81%E7%81%AB%E6%A7%8D" target="_blank" rel="noopener">维基百科·突火枪</a></li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- 指南针 -->
+  <section id="compass" data-watermark="针">
+    <div class="sec-head">
+      <figure class="sec-fig"><img src="/four-great-inventions/compass.jpg" alt="指南针场景" width="468" height="261" loading="lazy" decoding="async"><figcaption>司南指极·水浮磁针</figcaption></figure>
+      <div class="head-text">
+        <h3>指南针</h3><span class="en">The Compass</span>
+        <div class="abstract">
+          <span class="lbl">摘 要</span>指南针肇始于战国司南，成熟于宋代磁针。本节考其由天然磁石指极至人工磁化之技术演进，析沈括所记磁偏角之科学价值，并论其用于航海、经阿拉伯传入欧洲、开启大航海时代之意义。
+          <div class="keywords"><span class="lbl">关键词：</span>司南；人工磁化；磁偏角；罗盘航海</div>
+        </div>
+      </div>
+    </div>
+    <div class="cards">
+      <div class="card">
+        <h4>历史来源</h4>
+        <p class="paper-h">1.1 司南之制</p>
+        <p>指南针之前身为战国时期之<span class="kw">司南<span class="term-tooltip">用天然磁石琢磨成勺形，置于光滑铜盘上静止后勺柄指南，是利用磁石指极性的最早装置。</span></span><sup class="cite">[1]</sup>。其利用天然磁石之指极性以辨方向，乃人类利用地磁之早期实践。</p>
+      </div>
+      <div class="card">
+        <h4>发展沿革</h4>
+        <p class="paper-h">2.1 磁针成熟与航海应用</p>
+        <p>宋代实现重大突破：人工<span class="kw">磁化<span class="term-tooltip">用天然磁石摩擦钢针使其获得磁性，使指向工具摆脱天然磁石形状限制，更轻便灵敏。</span></span>钢针技术成熟，沈括《梦溪笔谈》记缕悬法等装置，并发现<span class="kw">磁偏角<span class="term-tooltip">磁针所指方向与真正地理南北之间的夹角，沈括是世界上较早记录这一现象的人。</span></span><sup class="cite">[2]</sup>。水浮磁针与方位盘合为罗盘，广用于航海，并经阿拉伯传入欧洲<sup class="cite">[3]</sup>，开启大航海时代。</p>
+      </div>
+      <div class="card">
+        <h4>古法制造工序（水浮针）</h4>
+        <div class="craft-step"><span class="craft-flow" aria-hidden="true"></span><ol>
+          <li><b>选取钢针：</b>挑选细直钢针作指向体。</li>
+          <li><b>磁石磨针：</b>用天然磁石沿同一方向反复摩擦磁化。</li>
+          <li><b>检验磁性：</b>测试能否吸附铁屑确认磁化。</li>
+          <li><b>制作浮漂：</b>磁针穿过灯芯草或托于薄木片漂浮。</li>
+          <li><b>水浮定向：</b>置于盛水碗中，旋转静止后指向南北。</li>
+          <li><b>配方位盘：</b>结合二十四方位罗盘读取精确方向。</li>
+        </ol></div>
+      </div>
+      <div class="card">
+        <h4>古今制造详对比</h4>
+        <table>
+          <thead><tr><th>维度</th><th>古代指南针</th><th>现代导航</th></tr></thead>
+          <tbody>
+            <tr><td>定向原理</td><td class="col-old">天然/人工磁体指地磁极</td><td class="col-new">磁传感器、陀螺仪、卫星定位</td></tr>
+            <tr><td>磁体制备</td><td class="col-old">磁石摩擦磁化钢针</td><td class="col-new">半导体磁阻/霍尔传感器</td></tr>
+            <tr><td>形态</td><td class="col-old">司南、水浮针、旱罗盘</td><td class="col-new">电子罗盘芯片、GPS/北斗</td></tr>
+            <tr><td>精度</td><td class="col-old">受磁偏角与晃动影响大</td><td class="col-new"><b>米级甚至厘米级定位</b></td></tr>
+            <tr><td>抗扰</td><td class="col-old">易受铁器、震动干扰</td><td class="col-new">多源融合、算法校正补偿</td></tr>
+            <tr><td>功能</td><td class="col-old">仅指南北方向</td><td class="col-new">定位、测速、授时、路径规划</td></tr>
+            <tr><td>应用</td><td class="col-old">航海、堪舆、行军</td><td class="col-new">手机导航、航空航天、自动驾驶</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card card--wide">
+        <h4>演变时间线与规律</h4>
+        <div class="tl-grid">
+          <div class="timeline">
+            <div class="tl-item"><span class="tl-node" aria-hidden="true"></span><span class="tl-era">战国</span><p><b>雏形</b>：司南，天然磁石勺指南。</p></div>
+            <div class="tl-item"><span class="tl-node" aria-hidden="true"></span><span class="tl-era">北宋</span><p><b>磁化突破</b>：人工磁化钢针，记磁偏角。</p></div>
+            <div class="tl-item"><span class="tl-node" aria-hidden="true"></span><span class="tl-era">宋元</span><p><b>罗盘成型</b>：水浮针配方位盘，用于航海。</p></div>
+            <div class="tl-item"><span class="tl-node" aria-hidden="true"></span><span class="tl-era">明代</span><p><b>远航应用</b>：旱罗盘普及，助郑和远航。</p></div>
+            <div class="tl-item"><span class="tl-node" aria-hidden="true"></span><span class="tl-era">近代</span><p><b>机电导向</b>：陀螺罗经、磁通门传感器。</p></div>
+            <div class="tl-item"><span class="tl-node" aria-hidden="true"></span><span class="tl-era">现代</span><p><b>卫星定位</b>：电子罗盘芯片、GPS/北斗。</p></div>
+          </div>
+          <div class="law"><div class="law-title">演变规律</div><ul>
+            <li><b>载体微型化：</b>勺形磁石 → 罗盘 → 半导体芯片。</li>
+            <li><b>单一到多源：</b>纯地磁 → 磁、惯性、卫星融合。</li>
+            <li><b>功能扩展：</b>指方向 → 定位、授时、导航一体。</li>
+          </ul></div>
+        </div>
+      </div>
+    </div>
+    <div class="ref"><span class="lbl">参考文献</span>
+      <ol>
+        <li>沈括. 梦溪笔谈·杂志[M]. <a href="https://zh.wikisource.org/wiki/%E5%A4%A2%E6%BA%AA%E7%AD%86%E8%AB%87" target="_blank" rel="noopener">维基文库·梦溪笔谈</a></li>
+        <li>王振铎. 司南指南针与罗经盘[J]. 中国考古学报. <a href="https://zh.wikipedia.org/wiki/%E5%8F%B8%E5%8D%97" target="_blank" rel="noopener">维基百科·司南</a></li>
+        <li>李约瑟. 中国科学技术史·物理学卷[M]. <a href="https://zh.wikipedia.org/wiki/%E6%8C%87%E5%8D%97%E9%87%9D" target="_blank" rel="noopener">维基百科·指南针</a></li>
+      </ol>
+    </div>
+  </section>
+
+</main>
+
+<button class="top-btn" id="topBtn" title="返回顶部" type="button">↑</button>
+
+<script>
+  (function () {
+    var links = document.querySelectorAll('aside nav a[data-target]');
+    var sections = [];
+    for (var i = 0; i < links.length; i++) {
+      (function (link) {
+        var id = link.getAttribute('data-target');
+        var sec = document.getElementById(id);
+        if (sec) { sections.push({ link: link, sec: sec }); }
+        link.addEventListener('click', function (e) { e.preventDefault(); if (sec) { sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
+      })(links[i]);
+    }
+    var topBtn = document.getElementById('topBtn');
+    function onScroll() {
+      var pos = window.scrollY + 120, current = null;
+      for (var j = 0; j < sections.length; j++) { if (sections[j].sec.offsetTop <= pos) { current = sections[j]; } }
+      for (var k = 0; k < sections.length; k++) { sections[k].link.classList.toggle('active', sections[k] === current); }
+      topBtn.classList.toggle('show', window.scrollY > 300);
+    }
+    window.addEventListener('scroll', onScroll); onScroll();
+    topBtn.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: 'smooth' }); });
+
+    /* 滚动显现：隐藏态已收敛在 .js 下，无脚本时内容完整可见 */
+    if ('IntersectionObserver' in window) {
+      var secObs = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add('in'); secObs.unobserve(en.target); } });
+      }, { threshold: 0.08 });
+      document.querySelectorAll('section').forEach(function (s) { secObs.observe(s); });
+      var tlObs = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          if (en.isIntersecting) {
+            en.target.querySelectorAll('.tl-item').forEach(function (it, idx) { setTimeout(function () { it.classList.add('in'); }, idx * 120); });
+            tlObs.unobserve(en.target);
+          }
+        });
+      }, { threshold: 0.15 });
+      document.querySelectorAll('.timeline').forEach(function (t) { tlObs.observe(t); });
+
+      /* 工序流光：步骤逐个显现，朱砂光点沿工序轴自上而下流动 */
+      var craftObs = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          if (!en.isIntersecting) return;
+          var block = en.target;
+          var flow = block.querySelector('.craft-flow');
+          var ol = block.querySelector('ol');
+          if (ol && flow) {
+            var span = Math.max(ol.clientHeight - 44, 0);
+            flow.style.setProperty('--craft-span', span + 'px');
+            flow.classList.add('run');
+          }
+          if (ol) {
+            ol.querySelectorAll('li').forEach(function (li, idx) { setTimeout(function () { li.classList.add('in'); }, idx * 140); });
+          }
+          craftObs.unobserve(block);
+        });
+      }, { threshold: 0.25 });
+      document.querySelectorAll('.craft-step').forEach(function (c) {
+        craftObs.observe(c);
+        /* 流光在 5 秒内循环，悬停或聚焦时暂停以便阅读 */
+        c.addEventListener('mouseenter', function () { if (c.querySelector('.craft-flow')) c.querySelector('.craft-flow').style.animationPlayState = 'paused'; });
+        c.addEventListener('mouseleave', function () { if (c.querySelector('.craft-flow')) c.querySelector('.craft-flow').style.animationPlayState = 'running'; });
+      });
+    } else {
+      document.querySelectorAll('section, .tl-item, .craft-step ol li').forEach(function (e) { e.classList.add('in'); });
+    }
+  })();
+</script>
+</body>
+</html>
