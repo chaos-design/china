@@ -35,8 +35,11 @@ describe("territory-overlays", () => {
     expect(toLatLng([116.4, 39.9])).toEqual([39.9, 116.4]);
   });
 
-  it("builds polity specs with closed rings and label anchors for every period", () => {
-    for (const period of CHRONICLE_PERIODS) {
+  // 逐期构造政权的陆地裁剪几何是布尔运算，v8 coverage 会给内层循环叠加计数器，
+  // 整套并行满载时单期可到 10s 量级。拆成逐期用例：每期独立预算，失败时能直接
+  // 指出是哪一期坏了，而不是一个 200s 的巨测超时。
+  for (const period of CHRONICLE_PERIODS) {
+    it(`builds closed rings and label anchors for ${period.id}`, () => {
       const specs = buildPolitySpecs(period);
       // 区域时间线尚未登场的政权（吴、越、西夏、蒙古）在期初不绘制。
       const visible = period.polities.filter((polity) => {
@@ -66,9 +69,8 @@ describe("territory-overlays", () => {
         expect(labelLng).toBeGreaterThanOrEqual(Math.min(...lngs) - 0.5);
         expect(labelLng).toBeLessThanOrEqual(Math.max(...lngs) + 0.5);
       }
-    }
-    // 逐期构造全部政权的陆地裁剪几何，套件并行满载时明显慢于单跑。
-  }, 60000);
+    }, 90000);
+  }
 
   it("战国 produces seven polity rings; 明 three; 北宋 starts with three (西夏 later)", () => {
     expect(buildPolitySpecs(getChroniclePeriod("zhanguo")).map((s) => s.name)).toEqual([

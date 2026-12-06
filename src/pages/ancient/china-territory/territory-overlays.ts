@@ -120,8 +120,12 @@ export function polityColors(polities: readonly { color: string }[]): string[] {
 }
 
 const polityColorCache = new Map<string, Map<string, string>>();
-/** 本期政权 id → 地图用色（按期缓存；同一期的所有月份共用同一套颜色）。 */
-function polityColorMap(period: ChroniclePeriod): Map<string, string> {
+/**
+ * 本期政权 id → 地图用色（按期缓存；同一期的所有月份共用同一套颜色）。
+ * 导出给 React 图例 / 详情面板用：图例色块必须和地图上真正画出的颜色一致，
+ * 不能直接读数据里的原始 `polity.color`（那是解析前的 authored 色）。
+ */
+export function polityColorMap(period: ChroniclePeriod): Map<string, string> {
   let colors = polityColorCache.get(period.id);
   if (!colors) {
     const resolved = polityColors(period.polities);

@@ -14,7 +14,8 @@ import {
   type LabelObstacle,
   placeMapLabels,
 } from "./map-label-layout";
-import type { DefenseSpec } from "./territory-overlays";
+import { diffPolygons, type Polygon } from "./territory-geometry";
+import type { DefenseSpec, ShapeSpec } from "./territory-overlays";
 import {
   buildCapitalSpecs,
   buildCitySpecs,
@@ -516,6 +517,27 @@ function pointAlongPath(path: Array<[number, number]>, ratio: number): [number, 
   ];
 }
 
+/**
+ * 疆域面的两种坐标口径互转：spec 用 Leaflet 的 [lat, lng]，布尔几何用
+ * [lng, lat]。差集只关心形状，不需要在这里做投影。
+ */
+function shapeToPolygon(shape: ShapeSpec): Polygon {
+  return [shape.outer, ...shape.holes].map((ring) =>
+    ring.map(([lat, lng]) => [lng, lat] as [number, number]),
+  );
+}
+
+function polygonsToShapes(polygons: readonly Polygon[]): ShapeSpec[] {
+  return polygons
+    .filter((polygon) => (polygon[0]?.length ?? 0) >= 4)
+    .map((polygon) => ({
+      outer: polygon[0].map(([lng, lat]) => [lat, lng] as [number, number]),
+      holes: polygon
+        .slice(1)
+        .map((ring) => ring.map(([lng, lat]) => [lat, lng] as [number, number])),
+    }));
+}
+
 /** 以包围盒中心为锚点缩放环，给新并入的疆域一个「向外长出」的过渡起点。 */
 function scaleRingFromCenter(
   ring: Array<[number, number]>,
@@ -636,11 +658,8 @@ export function createTerritoryScene(
   if (divisionPane) divisionPane.style.zIndex = "430";
   const divisionRenderer = L.canvas({ pane: "tchDivisionPane", padding: 0.5 });
   const ghostGroup = L.layerGroup().addTo(map);
-  let previousRings: Array<{
-    ring: Array<[number, number]>;
-    color: string;
-    kind: "own" | "absorbed" | "gain" | "loss" | "island" | "sea";
-  }> = [];
+  /** 上一帧各政权的完整疆域面：差集动画只看真正增减的那部分。 */
+  let previousPolities: Array<{ id: string; color: string; shapes: ShapeSpec[] }> = [];
   const baseGroup = L.layerGroup().addTo(map);
   const defenseGroup = L.layerGroup().addTo(map);
   const divisionGroup = L.layerGroup().addTo(map);
@@ -701,8 +720,18 @@ export function createTerritoryScene(
   }
 
   function startTerritoryTransition(items: TerritoryTransition[], onDone?: () => void): void {
-    if (items.length === 0 || prefersReducedMotion()) return;
+    if (items.length === 0) return;
     stopTerritoryTransition();
+    // 减少动态：直接落到终态并立即收尾。早退而不落终态会把残影（ghost）永远留在
+    // 图上——残影初始就是不透明，没有动画就没有人把它淡到 0。
+    if (prefersReducedMotion()) {
+      for (const item of items) {
+        item.layer.setStyle({ opacity: item.toOpacity, fillOpacity: item.toFill });
+        if (item.ring) (item.layer as L.Polygon).setLatLngs(item.ring);
+      }
+      onDone?.();
+      return;
+    }
     transitions = items;
     const duration = 1600;
     const startedAt = Date.now();
@@ -980,23 +1009,6 @@ export function createTerritoryScene(
         fromScale,
       });
     };
-    if (animate && previousRings.length > 0) {
-      for (const prev of previousRings) {
-        const fromOpacity = prev.kind === "own" ? 0.55 : 0.4;
-        const fromFill = prev.kind === "own" ? 0.18 : 0.1;
-        const polygon = L.polygon(prev.ring, {
-          color: prev.color,
-          weight: prev.kind === "own" ? 1.2 : 0.8,
-          opacity: fromOpacity,
-          fillColor: prev.color,
-          fillOpacity: fromFill,
-          dashArray: prev.kind === "own" ? undefined : "3 5",
-          interactive: false,
-          className: "tch-territory is-leaving",
-        }).addTo(ghostGroup);
-        leaving.push({ layer: polygon, fromOpacity, toOpacity: 0, fromFill, toFill: 0 });
-      }
-    }
     baseGroup.clearLayers();
     defenseGroup.clearLayers();
     divisionGroup.clearLayers();
@@ -1099,6 +1111,53 @@ export function createTerritoryScene(
           b.polygons.reduce((sum, shape) => sum + shapeArea(shape.outer), 0) -
           a.polygons.reduce((sum, shape) => sum + shapeArea(shape.outer), 0),
       );
+    const nextPolities = politySpecs.map((polity) => ({
+      id: polity.id,
+      color: polity.color,
+      shapes: polity.polygons,
+    }));
+    const previousById = new Map(previousPolities.map((entry) => [entry.id, entry]));
+    /** 战争 / 外交推进时真正新增的面：单独叠一层渐显，代替整块疆域缩放。 */
+    const addedPatches: Array<{ color: string; shapes: ShapeSpec[] }> = [];
+    const fadeOut = (
+      color: string,
+      shapes: readonly ShapeSpec[],
+      fromOpacity: number,
+      fromFill: number,
+    ) => {
+      for (const shape of shapes) {
+        const polygon = L.polygon([shape.outer, ...shape.holes], {
+          color,
+          weight: 1.2,
+          opacity: fromOpacity,
+          fillColor: color,
+          fillOpacity: fromFill,
+          dashArray: "3 5",
+          interactive: false,
+          className: "tch-territory is-leaving",
+        }).addTo(ghostGroup);
+        leaving.push({ layer: polygon, fromOpacity, toOpacity: 0, fromFill, toFill: 0 });
+      }
+    };
+    if (animate) {
+      for (const next of nextPolities) {
+        const previous = previousById.get(next.id);
+        // 新登场的政权没有「上一帧」：整块入口仍用缩放 reveal，避免凭空出现。
+        if (!previous) continue;
+        const { added, removed } = diffPolygons(
+          previous.shapes.map(shapeToPolygon),
+          next.shapes.map(shapeToPolygon),
+        );
+        fadeOut(previous.color, polygonsToShapes(removed), 0.55, 0.18);
+        const addedShapes = polygonsToShapes(added);
+        if (addedShapes.length > 0) addedPatches.push({ color: next.color, shapes: addedShapes });
+      }
+      // 被吞并 / 退出本期视野的政权：整块作为残影淡出。
+      for (const previous of previousPolities) {
+        if (nextPolities.some((next) => next.id === previous.id)) continue;
+        fadeOut(previous.color, previous.shapes, 0.55, 0.18);
+      }
+    }
     // 羁縻 / 藩属范围先铺在最底层：只描边不填充，实控疆域压在上面，不再叠出深色。
     for (const polity of politySpecs) {
       if (!polity.looseRing) continue;
@@ -1131,6 +1190,9 @@ export function createTerritoryScene(
         : lightenHex(polity.color, 0.2);
       const lineColor = darkenHex(fillColor, 0.42);
       const dim = late ? 1 - lateFade * 0.5 : 1;
+      // 只有首次登场的政权整块生长；已有政权的疆域变化只让差集块渐显，
+      // 不再把整块疆域按比例缩放（那会让未变化的国土也跟着「跳动」）。
+      const revealWhole = !previousById.has(polity.id);
       const hoverInfo: PolityHoverInfo = {
         polityId: polity.id,
         name: polity.name,
@@ -1165,8 +1227,10 @@ export function createTerritoryScene(
         polygon.on("mouseover", () => callbacks.onPolityHover?.(hoverInfo));
         polygon.on("mouseout", () => callbacks.onPolityHover?.(null));
         baseGroup.addLayer(polygon);
-        reveal(polygon, 0.95, 0.4 * dim, shape.outer);
-        if (animate) reveal(band, 0.5 * dim, 0);
+        if (revealWhole) {
+          reveal(polygon, 0.95, 0.4 * dim, shape.outer);
+          if (animate) reveal(band, 0.5 * dim, 0);
+        }
       }
       // 附加环：loss = 战争所失（虚线旧疆）；sea = 海域示意（只描边）。
       // 岛屿 / 战争所得已并入 polygons（gains 另叠高亮）；「故地」文字见 marks。
@@ -1245,13 +1309,23 @@ export function createTerritoryScene(
         polityLabelIcon(labelText, polity.color, false, dx, dy),
       );
     }
-    previousRings = politySpecs.flatMap((polity) =>
-      polity.polygons.map((shape) => ({
-        ring: shape.outer,
-        color: polity.color,
-        kind: "own" as const,
-      })),
-    );
+    // 新增疆域：在既有色面上叠一层提亮面并渐显，读作「这一块是新占的」。
+    for (const patch of addedPatches) {
+      const color = lightenHex(patch.color, 0.18);
+      for (const shape of patch.shapes) {
+        const layer = L.polygon([shape.outer, ...shape.holes], {
+          color: darkenHex(color, 0.2),
+          weight: 1.6,
+          opacity: 0,
+          fillColor: color,
+          fillOpacity: 0,
+          interactive: false,
+          className: "tch-territory is-gain",
+        }).addTo(baseGroup);
+        reveal(layer, 0.9, 0.42);
+      }
+    }
+    previousPolities = nextPolities;
 
     // 起义军 / 割据势力地盘：朱色（起义）或紫色（割据）虚线环。几何上已从各政权
     // 疆域中挖出，所以它压在图面上时不会与任何政权的填充叠色。

@@ -123,7 +123,8 @@ describe("territory shapes are clean, disjoint and land-bound", () => {
         }
       }
     }
-  });
+    // 布尔几何 + 陆地掩模求交在 v8 coverage 下明显变慢，给足预算。
+  }, 90000);
 
   it("the Ming territory at 1472 hugs the Bohai coast instead of slicing across it", () => {
     const ming = buildPolitySpecs(getChroniclePeriod("ming"), toMonthIndex(1472, 1))[0];
@@ -145,7 +146,7 @@ describe("territory shapes are clean, disjoint and land-bound", () => {
     // 沿岸零星小岛 / 残片按瓦片掩模单独成块。
     expect(ming.polygons.length).toBeGreaterThanOrEqual(1);
     expect(ming.polygons[0].outer.length).toBeGreaterThan(1000);
-  });
+  }, 90000);
 
   it("a ceded patch really shrinks the territory and the uprising zone is carved out", () => {
     const tang = getChroniclePeriod("tang");
@@ -157,7 +158,7 @@ describe("territory shapes are clean, disjoint and land-bound", () => {
     expect(zones.length).toBeGreaterThan(0);
     const outer = zones[0].polygons[0].outer;
     expect(outer[0]).toEqual(outer[outer.length - 1]);
-  });
+  }, 90000);
 
   it("uprising markers follow the timeline", () => {
     const ming = getChroniclePeriod("ming");
@@ -172,5 +173,5 @@ describe("territory shapes are clean, disjoint and land-bound", () => {
     // 不给月份则返回全期（图例 / 测试口径）
     expect(buildUprisingSpecs(ming).length).toBeGreaterThanOrEqual(2);
     expect(buildUprisingSpecs(ming, periodStartMonth(ming)).length).toBe(0);
-  });
+  }, 90000);
 });

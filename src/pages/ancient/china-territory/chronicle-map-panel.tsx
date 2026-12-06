@@ -14,7 +14,7 @@ import {
   type WarOpHoverInfo,
 } from "./leaflet-scene";
 import { RareName } from "./rare-pinyin";
-import { buildCapitalSpecs } from "./territory-overlays";
+import { buildCapitalSpecs, polityColorMap } from "./territory-overlays";
 import type { ChroniclePeriod, WarEvent } from "./types";
 
 /**
@@ -223,17 +223,21 @@ export function ChronicleMapPanel({
     const title = monarch?.reignTitle?.split(" / ")[0];
     return title ? `${title}年间` : "";
   }, [period, month]);
+  // 图例 / 读数章的色块必须与地图实际用色一致：地图按 `polityColorMap` 解析
+  // 过色相（避免相邻政权撞色），直接读 `polity.color` 会和图面颜色对不上。
+  const palette = useMemo(() => polityColorMap(period), [period]);
+  const colorFor = (id: string, fallback: string) => palette.get(id) ?? fallback;
   const legendPolities = useMemo(() => {
     const capitals = buildCapitalSpecs(period, month);
     return resolved.activePolities.map((entry) => ({
       id: entry.polity.id,
       name: entry.polity.name,
-      color: entry.polity.color,
+      color: palette.get(entry.polity.id) ?? entry.polity.color,
       capital: capitals.find(
         (city) => city.polityName === entry.polity.name && city.kind === "main",
       )?.name,
     }));
-  }, [period, month, resolved]);
+  }, [period, month, resolved, palette]);
   return (
     <section className="tch-map-panel" aria-label="疆域沙盘地图">
       <div ref={containerRef} className="tch-map-container" />
@@ -263,7 +267,7 @@ export function ChronicleMapPanel({
             <span className="tch-control-date">{formatYearMonth(date)}</span>
             {resolved.activePolities.map((entry) => (
               <span key={entry.polity.id} className="tch-control-chip">
-                <i style={{ background: entry.polity.color }} />
+                <i style={{ background: colorFor(entry.polity.id, entry.polity.color) }} />
                 {entry.polity.name}
                 {entry.absorbedNames.length > 0 ? <em>+{entry.absorbedNames.length}</em> : null}
               </span>
@@ -274,41 +278,47 @@ export function ChronicleMapPanel({
             ▾
           </span>
         </summary>
-        <h3>
-          {period.display ?? period.name}
-          {reignEra ? ` · ${reignEra}` : ""}
-        </h3>
-        <ul>
-          {legendPolities.map((entry) => (
-            <li key={entry.id}>
-              <i style={{ background: entry.color }} aria-hidden="true" />
+        {/* 展开正文收进 0fr→1fr 网格：开卡时高度/透明度 160ms 平滑展开，
+            不做瞬时「弹出」，避免展开抖动。 */}
+        <div className="tch-map-legend-body">
+          <div className="tch-map-legend-body-inner">
+            <h3>
+              {period.display ?? period.name}
+              {reignEra ? ` · ${reignEra}` : ""}
+            </h3>
+            <ul>
+              {legendPolities.map((entry) => (
+                <li key={entry.id}>
+                  <i style={{ background: entry.color }} aria-hidden="true" />
+                  <span>
+                    <RareName name={entry.name} />
+                    {entry.capital ? <em> · {entry.capital}</em> : null}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <div className="tch-map-legend-symbols">
               <span>
-                <RareName name={entry.name} />
-                {entry.capital ? <em> · {entry.capital}</em> : null}
+                <i>★</i>都城
               </span>
-            </li>
-          ))}
-        </ul>
-        <div className="tch-map-legend-symbols">
-          <span>
-            <i>★</i>都城
-          </span>
-          <span>
-            <i>○</i>州府
-          </span>
-          <span>
-            <i>▲</i>起义
-          </span>
-          <span>
-            <i>⚔</i>战场
-          </span>
-          <span title="夯土墙身 + 外侧垛口">
-            <i className="is-wall" />
-            长城
-          </span>
-          <span>
-            <i>◌</i>羁縻
-          </span>
+              <span>
+                <i>○</i>州府
+              </span>
+              <span>
+                <i>▲</i>起义
+              </span>
+              <span>
+                <i>⚔</i>战场
+              </span>
+              <span title="夯土墙身 + 外侧垛口">
+                <i className="is-wall" />
+                长城
+              </span>
+              <span>
+                <i>◌</i>羁縻
+              </span>
+            </div>
+          </div>
         </div>
       </details>
       <section

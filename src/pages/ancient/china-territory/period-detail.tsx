@@ -27,7 +27,7 @@ import {
 import type { PolityHoverInfo, WarOpHoverInfo } from "./leaflet-scene";
 import { RareName } from "./rare-pinyin";
 import { type StageItem, StageTrack } from "./stage-track";
-import { buildPolitySpecs, buildWarList, divisionsAt } from "./territory-overlays";
+import { buildPolitySpecs, buildWarList, divisionsAt, polityColorMap } from "./territory-overlays";
 import {
   type ChronicleFigure,
   type ChroniclePeriod,
@@ -157,6 +157,8 @@ export function PeriodDetail({
   onSelectWar,
 }: PeriodDetailProps) {
   const warList = buildWarList(period);
+  // 在场政权色块与地图同色（polityColors 会轻微挪开撞车的色相）。
+  const palette = polityColorMap(period);
   const currentDivisions = divisionsAt(period, month);
   const regionalIds = new Set(
     buildPolitySpecs(period, month)
@@ -250,7 +252,7 @@ export function PeriodDetail({
         <ul className="tch-owner-chips" aria-label="在场政权">
           {resolved.activePolities.map((entry) => (
             <li key={entry.polity.id}>
-              <i style={{ background: entry.polity.color }} />
+              <i style={{ background: palette.get(entry.polity.id) ?? entry.polity.color }} />
               <span>{entry.polity.name}</span>
               {entry.absorbedNames.length > 0 ? (
                 <em title={entry.absorbedNames.join("、")}>+{entry.absorbedNames.length}</em>

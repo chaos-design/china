@@ -996,9 +996,10 @@
 }
 /* ---------- 右栏详情 ---------- */
 .tch-detail {
-  /* 右栏宽度随视口收缩（窄屏 232px / 大屏 300px），把省下的宽度让给地图，
-     而不是在窄屏上继续占 288px 把主图挤扁。 */
-  width: clamp(232px, 19vw, 300px);
+  /* 右栏宽度随视口收缩（窄屏 248px / 大屏 336px），把省下的宽度让给地图，
+     而不是在窄屏上继续占 288px 把主图挤扁。下限抬到 248/336：
+     朝代标题 + 在位君主块（「南宋：高宗 · 绍兴元年」一行）不被压扁换行。 */
+  width: clamp(248px, 21vw, 336px);
   flex-shrink: 0;
   background: var(--tch-panel);
   border-left: 1px solid var(--tch-border);
@@ -1009,6 +1010,9 @@
 .tch-detail-body {
   flex: 1;
   overflow-y: auto;
+  /* 内容只在本栏内滚动 / 折行，绝不横向溢出去压地图。 */
+  min-width: 0;
+  overflow-x: hidden;
   padding: 12px 14px 12px;
 }
 .tch-detail-body::-webkit-scrollbar {
@@ -1021,6 +1025,10 @@
 /* 详情头固定在滚动区之上（「朝代信息吸顶」）：标题 / 年月 / 在场政权 / 最新变更 */
 .tch-detail-head {
   flex-shrink: 0;
+  /* 吸顶头比滚动体更宽时，长行（「南宋 · 金：宣和二十 1162」）折行而非
+     横向溢出到地图一侧。 */
+  min-width: 0;
+  overflow-x: hidden;
   padding: 10px 14px 9px;
   background: linear-gradient(180deg, #141b26, var(--tch-panel));
   border-bottom: 1px solid var(--tch-border);
@@ -1030,7 +1038,10 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
+  /* 标题行宽不够时「当前年月」pill 换到第二行，不挤压朝代标题（不被压扁）。 */
+  flex-wrap: wrap;
   gap: 8px;
+  min-width: 0;
 }
 .tch-detail-now {
   flex-shrink: 0;
@@ -1042,16 +1053,21 @@
   border-radius: 4px;
   font-family: Consolas, Monaco, monospace;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .tch-detail-head h2 {
   font-size: 17px;
   color: var(--tch-accent-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .tch-detail-years {
   font-size: 11px;
   color: var(--tch-muted);
   font-family: Consolas, Monaco, monospace;
   margin-top: 2px;
+  /* 期条目前缀 + 年份 + 时代名一行较长：允许在任意位置断行，不溢出右缘。 */
+  overflow-wrap: anywhere;
 }
 .tch-owner-chips {
   list-style: none;
@@ -4080,6 +4096,9 @@
 .tch-map-legend > summary {
   display: flex;
   align-items: center;
+  /* 开 / 合两态都居中：展开瞬间 summary 行的对齐与箭头位置不变，
+     只剩正文高度平滑展开，避免「展开抖动」。 */
+  justify-content: center;
   width: 100%;
   min-width: 0;
   gap: 6px;
@@ -4089,48 +4108,58 @@
 .tch-map-legend > summary::-webkit-details-marker {
   display: none;
 }
-/* 原生 <details> 折叠标记由上面的 ::-webkit-details-marker 隐藏，箭头只剩
-   自定义的 .tch-control-expand 一个；它沿用基础 .tch-control-expand 的
-   margin-left:auto 贴到 summary 行最右，chips 换行也不会把它挤下去。 */
-/* chips 组：始终单行不换行（展开 / 折叠一致）。吃掉 summary 除箭头外的
-   全部宽度，箭头（.tch-control-expand）永远贴最右；单行也保证箭头在垂直方向
-   与 chips 居中对齐（不会再因折到第二行而掉到右下角）。 */
+/* chips 组：始终单行不换行、自然宽度（开 / 合两态一致）；整组在 summary 行
+   水平居中，箭头紧跟内容右侧（margin-left:2px），展开时不再整体滑到卡片
+   左缘或最右缘。 */
 .tch-map-legend > summary .tch-control-chips {
-  flex: 1 1 auto;
+  flex: 0 0 auto;
   min-width: 0;
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
   gap: 4px 6px;
 }
-/* 折叠态：紧凑成一枚「读数章」——单行 nowrap 不换行、内容组（chips + 箭头）
-   整体水平居中。chips 用自动宽（flex:0 0 auto）不占满，summary 的
-   justify-content:center 把整组推到卡片中央，箭头紧跟内容而非贴卡片右缘。 */
-.tch-map-legend:not([open]) {
-  padding: 4px 10px;
-  /* 折叠读数章按内容收缩（不继承展开图例卡的 min-width 168px），
-     否则卡片被撑到 168px 宽、内容靠左，居中效果就看不出来。 */
-  min-width: 0;
-  max-width: calc(100% - 140px);
-  /* 折叠后只剩 summary：去掉列间距。Chromium 会为隐藏的 details 内容保留
-     一个 0 高包装盒，gap 仍会吃掉 6px，让读数章整体偏上 3px。 */
-  gap: 0;
-}
-.tch-map-legend:not([open]) > summary {
-  justify-content: center;
-}
-.tch-map-legend:not([open]) .tch-control-chips {
-  flex: 0 0 auto;
-  flex-wrap: nowrap;
-}
-.tch-map-legend:not([open]) .tch-control-expand {
+.tch-map-legend > summary .tch-control-chips + .tch-control-expand {
   margin-left: 2px;
   padding-left: 0;
 }
-/* 展开态：chips 单行（见上 flex-wrap:nowrap），卡片宽度跟随最长 chip 行放大，
-   上限按视口收，避免压到右侧详情栏；箭头因此始终与唯一一行 chips 垂直居中。 */
+/* 折叠态：紧凑成一枚「读数章」（宽度 = 内容 max-content，按内容收缩，
+   不继承展开态的固定宽）。Chromium 会为隐藏的 details 内容保留一个 0 高
+   包装盒，gap 仍会吃掉 6px，故折叠态去掉列间距。 */
+.tch-map-legend:not([open]) {
+  gap: 0;
+}
+/* 展开态：卡片定宽（min(460px, 视口余量)），播放换期时 chip 数量变化不再
+   撑动卡片宽度（宽度固定 → 不抖）；开卡瞬间从折叠的 max-content 平滑过渡
+   到定宽（transition width），正文 0fr→1fr 网格同步展开。 */
 .tch-map-legend[open] {
+  width: min(460px, calc(100% - 24px));
   max-width: min(460px, calc(100% - 24px));
+}
+/* 展开正文（朝代标题 + 各政权色块·都城 + 符号说明）：折叠时也用 0fr 网格
+   保留在布局里（原生 <details> 的 display:none 会吞掉过渡，导致开卡瞬间
+   高度硬跳）；展开时 0fr→1fr + 160ms 平滑撑开。 */
+.tch-map-legend-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition:
+    grid-template-rows 160ms ease,
+    visibility 0s linear 160ms;
+}
+.tch-map-legend[open] .tch-map-legend-body {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition:
+    grid-template-rows 160ms ease,
+    visibility 0s;
+}
+.tch-map-legend-body-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  overflow: hidden;
 }
 
 /* ---------- 图集风格疆域：实色面 + 外圈色带 ---------- */
@@ -4179,15 +4208,22 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  min-width: 168px;
-  max-width: 260px;
-  padding: 10px 12px;
+  /* 折叠态宽度 = 内容（读数章）；开 / 合切换时 width 平滑过渡（160ms），
+     展开定宽见 .tch-map-legend[open]，不瞬时跳变。 */
+  width: max-content;
+  min-width: 0;
+  max-width: calc(100% - 140px);
+  padding: 5px 10px;
   background: rgba(13, 17, 23, 0.88);
   border: 1px solid var(--tch-border);
   border-radius: 6px;
   color: #c9d1d9;
   font-size: 10px;
   pointer-events: auto;
+  /* max-content ↔ 定宽之间也能插值（Chromium 129+）；不支持时退化为瞬时
+     定宽，正文高度仍按 0fr→1fr 平滑展开。 */
+  interpolate-size: allow-keywords;
+  transition: width 160ms ease;
 }
 .tch-map-legend h3 {
   margin: 0;
