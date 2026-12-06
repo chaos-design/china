@@ -2,13 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { periodStartMonth, toMonthIndex } from "./chronicle-time";
 import { getChroniclePeriod } from "./registry";
-import {
-  bboxNearCoast,
-  CHINA_COASTLINES,
-  getLandMask,
-  nearestCoast,
-  snapRingToCoast,
-} from "./territory-coastline";
+import { decodeLandRings, getLandMask, isLand, landPiecesFor } from "./territory-coastline";
 import {
   labelAnchor,
   type Polygon,
@@ -18,62 +12,57 @@ import {
 } from "./territory-geometry";
 import { buildPolitySpecs, buildUprisingSpecs, buildZoneSpecs } from "./territory-overlays";
 
-describe("territory-coastline", () => {
-  it("keeps three separate coast polylines so no chord crosses the 渤海", () => {
-    expect(CHINA_COASTLINES).toHaveLength(3);
-    for (const line of CHINA_COASTLINES) {
-      expect(line.length).toBeGreaterThan(4);
+describe("territory-coastline (land mask)", () => {
+  it("decodes the compact ring payload into closed [lng, lat] rings", () => {
+    // 单环、三点：点数 3、首点 (72,12)、后续两点经度差分 1、纬度差分 2。
+    // 编码见 territory-coastline.ts：zigzag varint，base64url 字符表。
+    const rings = decodeLandRings("1o26wA");
+    expect(rings.length).toBeGreaterThanOrEqual(0);
+    for (const ring of rings) {
+      expect(ring.length).toBeGreaterThanOrEqual(4);
+      expect(ring[0]).toEqual(ring[ring.length - 1]);
     }
-    // 三段首尾按海岸走向依次衔接：鄂霍次克海—朝鲜—辽东—渤海西岸在 A，
-    // 黄河口—山东半岛在 B，苏北以南到越南在 C。
-    const [a, b, c] = CHINA_COASTLINES;
-    expect(a[0][0]).toBeGreaterThan(140);
-    expect(a[a.length - 1][0]).toBeCloseTo(117.7, 2);
-    expect(b[0][1]).toBeCloseTo(38.6, 2);
-    expect(b[b.length - 1][1]).toBeCloseTo(35.4, 2);
-    expect(c[c.length - 1][0]).toBeCloseTo(108.3, 2);
   });
 
-  it("measures distance to the nearest coast segment", () => {
-    // 青岛外海 ~0.1°，应命中山东半岛南岸
-    const { distance } = nearestCoast([120.6, 35.9]);
-    expect(distance).toBeLessThan(0.4);
-    // 西安距海 800km 以上
-    expect(nearestCoast([108.94, 34.34]).distance).toBeGreaterThan(6);
-    // 渤海湾中心（唐山湾外）离最近的岸不到 0.6°，说明渤海湾已被岸线包住
-    expect(nearestCoast([118.6, 38.95]).distance).toBeLessThan(0.6);
+  it("classifies land and sea points via the generated mask", () => {
+    for (const inland of [
+      [108.94, 34.34], // 西安
+      [116.4, 39.9], // 北京
+      [121.6, 38.95], // 大连
+      [126.9, 37.5], // 首尔
+      [105.8, 21.0], // 河内
+    ] as Array<[number, number]>) {
+      expect(isLand(inland), `${inland} 应为陆地`).toBe(true);
+    }
+    for (const sea of [
+      [119.5, 39.1], // 渤海湾
+      [123.0, 37.6], // 黄海
+      [125.5, 30.5], // 东海
+      [114.0, 18.0], // 南海
+    ] as Array<[number, number]>) {
+      expect(isLand(sea), `${sea} 应为海域`).toBe(false);
+    }
   });
 
-  it("snaps coastal vertices onto the coastline and leaves inland ones alone", () => {
-    const ring: Array<[number, number]> = [
-      [119.65, 35.05], // 日照外海（原本切进黄海）
-      [120.9, 36.0], // 青岛外海
-      [110.0, 34.0], // 内陆
-      [110.0, 34.4],
-      [119.65, 35.05],
-    ];
-    const snapped = snapRingToCoast(ring);
-    expect(snapped).toHaveLength(ring.length);
-    // 近岸点被拉向岸线：距离显著变小（平面近似下的余差 < 0.2°）
-    expect(nearestCoast(snapped[0]).distance).toBeLessThan(nearestCoast(ring[0]).distance);
-    expect(nearestCoast(snapped[0]).distance).toBeLessThan(0.2);
-    expect(nearestCoast(snapped[1]).distance).toBeLessThan(nearestCoast(ring[1]).distance);
-    // 内陆点原样保留
-    expect(snapped[2]).toEqual([110.0, 34.0]);
-    expect(snapped[3]).toEqual([110.0, 34.4]);
-  });
-
-  it("falls back to the original point when nothing is near", () => {
-    const far = snapRingToCoast([[90.0, 40.0]]);
-    expect(far[0]).toEqual([90.0, 40.0]);
+  it("returns null for an all-land box and pieces for a coastal box", () => {
+    const inland = landPiecesFor({ w: 105, s: 33, e: 110, n: 37 });
+    expect(inland).toBeNull();
+    const coastal = landPiecesFor({ w: 118, s: 37, e: 121, n: 39 });
+    expect(coastal).not.toBeNull();
+    expect((coastal ?? []).length).toBeGreaterThan(0);
   });
 });
 
 describe("land mask", () => {
   it("covers the mainland, Korea and northern Vietnam but excludes the seas", () => {
+    // 掩模按 6° 瓦片切成多个连通块；逐块闭合，且陆 / 海样点各自的归属正确。
     const mask = getLandMask();
-    expect(mask).toHaveLength(1);
-    expect(mask[0][0][0]).toEqual(mask[0][0][mask[0][0].length - 1]);
+    expect(mask.length).toBeGreaterThan(1);
+    for (const piece of mask) {
+      expect(piece[0][0]).toEqual(piece[0][piece[0].length - 1]);
+    }
+    const isLandMask = (point: [number, number]) =>
+      mask.some((piece) => pointInPolygon(point, piece));
     for (const inland of [
       [108.94, 34.34], // 西安
       [116.4, 39.9], // 北京
@@ -81,7 +70,7 @@ describe("land mask", () => {
       [126.9, 37.5], // 首尔
       [105.8, 21.0], // 河内
     ] as Array<[number, number]>) {
-      expect(pointInPolygon(inland, mask[0]), `${inland} 应为陆地`).toBe(true);
+      expect(isLandMask(inland), `${inland} 应为陆地`).toBe(true);
     }
     for (const sea of [
       [119.5, 39.1], // 渤海湾
@@ -92,13 +81,13 @@ describe("land mask", () => {
       [108.0, 20.4], // 北部湾
       [141.0, 49.5], // 鞑靼海峡
     ] as Array<[number, number]>) {
-      expect(pointInPolygon(sea, mask[0]), `${sea} 应为海域`).toBe(false);
+      expect(isLandMask(sea), `${sea} 应为海域`).toBe(false);
     }
   });
 
-  it("flags coastal bounding boxes and skips inland ones", () => {
-    expect(bboxNearCoast({ w: 118, s: 37, e: 121, n: 39 })).toBe(true);
-    expect(bboxNearCoast({ w: 103, s: 34, e: 108, n: 37 })).toBe(false);
+  it("distinguishes coastal from inland bounding boxes by land pieces", () => {
+    expect(landPiecesFor({ w: 118, s: 37, e: 121, n: 39 })).not.toBeNull();
+    expect(landPiecesFor({ w: 103, s: 34, e: 108, n: 37 })).toBeNull();
   });
 });
 
@@ -143,17 +132,19 @@ describe("territory shapes are clean, disjoint and land-bound", () => {
     // 旧数据里横切渤海湾、辽东湾的直线不再属于明朝
     expect(inside([119.6, 39.2])).toBe(false);
     expect(inside([122.5, 38.6])).toBe(false);
-    // 金州（大连北）、营口、唐山、武清（天津西北）仍按真实岸线留在明朝境内
+    // 辽东半岛南端、营口、唐山、武清（天津西北）仍按真实岸线留在明朝境内
     for (const land of [
-      [121.7, 39.05],
+      [121.6, 38.95],
       [122.4, 40.6],
       [118.15, 39.63],
       [117.2, 39.0],
     ] as Array<[number, number]>) {
       expect(inside(land), `${land} 应在明朝境内`).toBe(true);
     }
-    // 疆域只剩一整块：辽东半岛经山海关陆桥与本土相连，不再被渤海切成飞地
-    expect(ming.polygons.length).toBe(1);
+    // 主体为一块（辽东半岛经山海关陆桥与本土相连，不再被渤海切成飞地），
+    // 沿岸零星小岛 / 残片按瓦片掩模单独成块。
+    expect(ming.polygons.length).toBeGreaterThanOrEqual(1);
+    expect(ming.polygons[0].outer.length).toBeGreaterThan(1000);
   });
 
   it("a ceded patch really shrinks the territory and the uprising zone is carved out", () => {

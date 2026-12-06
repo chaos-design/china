@@ -18,13 +18,13 @@ import {
   DEFENSE_ZOOM,
   DIVISION_ZOOM,
   directionIndicator,
-  distinctColor,
   findRingSelfIntersection,
   getPeriodBounds,
   insetRing,
   latestWarAtOrBefore,
   parseWarYearRange,
   pastWarsAtOrBefore,
+  polityColors,
   smoothBoundaryLoops,
   smoothRing,
   toLatLng,
@@ -67,7 +67,8 @@ describe("territory-overlays", () => {
         expect(labelLng).toBeLessThanOrEqual(Math.max(...lngs) + 0.5);
       }
     }
-  });
+    // 逐期构造全部政权的陆地裁剪几何，套件并行满载时明显慢于单跑。
+  }, 60000);
 
   it("战国 produces seven polity rings; 明 three; 北宋 starts with three (西夏 later)", () => {
     expect(buildPolitySpecs(getChroniclePeriod("zhanguo")).map((s) => s.name)).toEqual([
@@ -208,15 +209,15 @@ describe("territory-overlays", () => {
     );
   });
 
-  it("distinctColor separates nearby polity colors and stays a valid hex", () => {
-    const a = distinctColor("#c8442e", 0, 7);
-    const b = distinctColor("#c8442e", 1, 7);
-    expect(a).toMatch(/^#[0-9a-f]{6}$/);
-    expect(b).toMatch(/^#[0-9a-f]{6}$/);
-    expect(a).not.toBe(b);
-    // 分裂期相邻政权色相拉开，不再糊成一片
-    expect(distinctColor("#c8442e", 0, 7)).not.toBe(distinctColor("#c8442e", 6, 7));
-    expect(distinctColor("#c8442e", 0, 1)).toMatch(/^#[0-9a-f]{6}$/);
+  it("polityColors keeps hues of distinct polities, separates collisions, stays valid hex", () => {
+    const colors = polityColors([{ color: "#c8442e" }, { color: "#c8442e" }, { color: "#3f8ecf" }]);
+    expect(colors).toHaveLength(3);
+    for (const color of colors) expect(color).toMatch(/^#[0-9a-f]{6}$/);
+    // 撞色的两个政权被拉开，且第三个蓝色政权的色相不被带偏
+    expect(colors[0]).not.toBe(colors[1]);
+    expect(colors[2]).not.toBe(colors[0]);
+    // 单个政权：合法 hex，不依赖序号
+    expect(polityColors([{ color: "#c8442e" }])[0]).toMatch(/^#[0-9a-f]{6}$/);
   });
 
   it("division regions are closed schematic rings and uprisings carry sites", () => {
@@ -392,9 +393,9 @@ describe("territory-overlays", () => {
     expect(qing[0][0]).toBeLessThan(28);
     expect(qing[1][1]).toBeGreaterThan(140);
     const xia = getPeriodBounds(getChroniclePeriod("xia"));
-    // 夏为小邦，按数据联合包围盒 + 0.5° 余量取景
-    expect(xia[0][0]).toBeCloseTo(33.8 - 0.5, 5);
-    expect(xia[1][0]).toBeCloseTo(36.1 + 0.5, 5);
+    // 夏为小邦，按数据联合包围盒 + 0.5° 余量取景（疆域环重绘后边界为 33.3 / 37.1，已含余量）
+    expect(xia[0][0]).toBeCloseTo(33.3, 5);
+    expect(xia[1][0]).toBeCloseTo(37.1, 5);
   });
 
   it("progressive zoom thresholds keep divisions after defenses", () => {

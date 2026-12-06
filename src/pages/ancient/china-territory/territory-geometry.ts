@@ -95,6 +95,19 @@ export function simplifyRing(ring: Ring, tolerance = 1e-4): Ring {
     }
     distinct.push([point[0], point[1]]);
   }
+  // 先去掉闭合点再查共线：否则首点的「前驱」是它自己，叉积恒为 0，
+  // 每个环的起始顶点都会被当成共线点删掉，结果多边形被斜切掉一角。
+  const head = distinct[0];
+  const tail = distinct[distinct.length - 1];
+  if (
+    head &&
+    tail &&
+    Math.abs(head[0] - tail[0]) < tolerance &&
+    Math.abs(head[1] - tail[1]) < tolerance
+  ) {
+    distinct.pop();
+  }
+  if (distinct.length < 3) return [];
   // 共线点：相邻三点在同一直线（叉积 ≈ 0）且同向时去掉中间点。
   const result: Ring = [];
   const count = distinct.length;
@@ -110,13 +123,6 @@ export function simplifyRing(ring: Ring, tolerance = 1e-4): Ring {
       (current[1] - prev[1]) * (next[1] - current[1]);
     if (Math.abs(cross) < 1e-7 && dot >= 0) continue;
     result.push(current);
-  }
-  if (result.length >= 2) {
-    const first = result[0];
-    const last = result[result.length - 1];
-    if (Math.abs(first[0] - last[0]) < tolerance && Math.abs(first[1] - last[1]) < tolerance) {
-      result.pop();
-    }
   }
   if (result.length < 3) return [];
   result.push([result[0][0], result[0][1]]);
@@ -172,7 +178,7 @@ export function subtractPolygons(subject: Polygon[], cutters: readonly Polygon[]
   }
 }
 
-/** subject ∩ masks（交集）；失败时原样返回（宁可多画也不丢疆域）。 */
+/** subject ∩ mask。只适用于**单个连通块**的掩模；多块掩模请走 `intersectComponents`。 */
 export function intersectPolygons(subject: Polygon[], masks: readonly Polygon[]): Polygon[] {
   if (subject.length === 0 || masks.length === 0) return subject;
   const box = polygonsBBox(subject);
@@ -182,6 +188,43 @@ export function intersectPolygons(subject: Polygon[], masks: readonly Polygon[])
   } catch {
     return subject;
   }
+}
+
+/**
+ * subject ∩ (∪ components)：按连通块逐块求交后拼接。
+ *
+ * polygon-clipping 的 `intersection(subject, a, b)` 算的是 subject ∩ a ∩ b——
+ * 掩模一旦含多个互不相连的块（大陆 + 岛屿），一起传进去会求交成空。连通块之间
+ * 互不重叠，逐块求交的结果直接拼接就是并集，同一块内部也不会被切开。
+ */
+export function intersectComponents(subject: Polygon[], components: readonly Polygon[]): Polygon[] {
+  if (subject.length === 0 || components.length === 0) return [];
+  const box = polygonsBBox(subject);
+  const result: Polygon[] = [];
+  for (const component of components) {
+    if (!bboxOverlaps(box, polygonsBBox([component]))) continue;
+    try {
+      result.push(...fromClipping(clipping.intersection(subject, [component])));
+    } catch {
+      // 失败时原样返回（宁可多画也不丢疆域），与 intersectPolygons 同口径。
+      return subject;
+    }
+  }
+  return result;
+}
+
+/**
+ * 两帧疆域几何的差集：added = next − prev（新增），removed = prev − next（退出）。
+ * 三块（公共部分、added、removed）两两不相交，渐变动画据此只动真正变化的那部分。
+ */
+export function diffPolygons(
+  previous: readonly Polygon[],
+  next: readonly Polygon[],
+): { added: Polygon[]; removed: Polygon[] } {
+  return {
+    added: subtractPolygons([...next], previous),
+    removed: subtractPolygons([...previous], next),
+  };
 }
 
 /** 每个环视为独立多边形（布尔运算的输入形态）。 */

@@ -1168,40 +1168,22 @@ export function createTerritoryScene(
         reveal(polygon, 0.95, 0.4 * dim, shape.outer);
         if (animate) reveal(band, 0.5 * dim, 0);
       }
-      // 附加环：岛屿 = 实色小面；海域示意 = 只描边；战争所失 = 虚线旧疆（不填充）。
-      // 吞并 / 战争所得已并入 polygons，这里只留「故地」文字。
+      // 附加环：loss = 战争所失（虚线旧疆）；sea = 海域示意（只描边）。
+      // 岛屿 / 战争所得已并入 polygons（gains 另叠高亮）；「故地」文字见 marks。
       for (const ring of polity.rings) {
         const text = ring.fromName
           ? ring.kind === "loss"
             ? `${ring.fromName}旧疆`
-            : ring.kind === "island" || ring.kind === "sea"
-              ? ring.fromName
-              : `${ring.fromName}故地`
+            : ring.fromName
           : polity.name;
-        if (ring.kind === "absorbed" || ring.kind === "gain" || ring.kind === "own") {
-          if (ring.kind !== "own") {
-            addLabel(
-              baseGroup,
-              bboxCenterLatLng(ring.ring),
-              text,
-              12,
-              1,
-              "rgba(255,255,255,.35)",
-              (dx, dy) => polityLabelIcon(text, polity.color, true, dx, dy),
-            );
-          }
-          continue;
-        }
-        const color =
-          ring.kind === "loss" ? "#8b949e" : ring.kind === "sea" ? "#4aa3ff" : polity.color;
-        const filled = ring.kind === "island";
+        const color = ring.kind === "loss" ? "#8b949e" : "#4aa3ff";
         const extra = L.polygon(ring.ring, {
           color,
-          weight: filled ? 1.5 : 1.2,
-          opacity: filled ? 0.95 : 0.6,
+          weight: 1.2,
+          opacity: 0.6,
           fillColor: color,
-          fillOpacity: filled ? 0.34 : 0,
-          dashArray: filled ? undefined : ring.kind === "sea" ? "4 5" : "3 5",
+          fillOpacity: 0,
+          dashArray: ring.kind === "sea" ? "4 5" : "3 5",
           className: `tch-territory is-${ring.kind}`,
         });
         extra.bindTooltip(
@@ -1210,13 +1192,11 @@ export function createTerritoryScene(
             ring.note ? clampText(ring.note, 48) : undefined,
             ring.kind === "sea"
               ? "海域示意 · 非实测边界"
-              : ring.kind === "island"
-                ? `岛屿 · 今属${polity.name}`
-                : `旧界 · ${ring.sinceYear ? formatYearMonth({ year: ring.sinceYear, month: 1 }) : ""}已失`,
+              : `旧界 · ${ring.sinceYear ? formatYearMonth({ year: ring.sinceYear, month: 1 }) : ""}已失`,
           ),
           { className: "tch-tip", sticky: true, direction: "bottom", opacity: 1 },
         );
-        if (ring.kind === "island" || ring.kind === "loss") {
+        if (ring.kind === "loss") {
           extra.on("mouseover", () =>
             callbacks.onPolityHover?.({
               polityId: polity.id,
@@ -1232,7 +1212,7 @@ export function createTerritoryScene(
           extra.on("mouseout", () => callbacks.onPolityHover?.(null));
         }
         baseGroup.addLayer(extra);
-        reveal(extra, filled ? 0.95 : 0.6, filled ? 0.34 : 0, filled ? ring.ring : undefined);
+        reveal(extra, 0.6, 0);
         addLabel(
           baseGroup,
           bboxCenterLatLng(ring.ring),
@@ -1241,6 +1221,23 @@ export function createTerritoryScene(
           1,
           "rgba(255,255,255,.35)",
           (dx, dy) => polityLabelIcon(text, color, true, dx, dy),
+        );
+      }
+      // 战争所得已并入 polygons：叠一层浅色高亮，让「这一仗打下来的地」读得出来。
+      for (const shape of polity.gains) {
+        L.polygon([shape.outer, ...shape.holes], {
+          color: "#f3c46b",
+          weight: 1,
+          opacity: 0.5,
+          fill: false,
+          interactive: false,
+          className: "tch-territory is-gain",
+        }).addTo(baseGroup);
+      }
+      // 吞并 / 战争所得的「故地」文字标注。
+      for (const mark of polity.marks) {
+        addLabel(baseGroup, mark.at, mark.text, 12, 1, "rgba(255,255,255,.35)", (dx, dy) =>
+          polityLabelIcon(mark.text, polity.color, true, dx, dy),
         );
       }
       const labelText = polity.regional ? `${polity.name}（割据）` : polity.name;
@@ -1739,17 +1736,26 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
         }).addTo(contextGroup);
       }
       for (const ring of polity.rings) {
-        if (ring.kind !== "loss" && ring.kind !== "island" && ring.kind !== "sea") continue;
-        const color =
-          ring.kind === "loss" ? "#8b949e" : ring.kind === "sea" ? "#4aa3ff" : polity.color;
+        const color = ring.kind === "loss" ? "#8b949e" : "#4aa3ff";
         L.polygon(ring.ring, {
           color,
           weight: 1,
-          opacity: ring.kind === "island" ? 0.85 : 0.5,
+          opacity: 0.5,
           fillColor: color,
-          fillOpacity: ring.kind === "island" ? 0.14 : 0,
-          dashArray: ring.kind === "island" ? undefined : "3 4",
+          fillOpacity: 0,
+          dashArray: "3 4",
           interactive: false,
+        }).addTo(contextGroup);
+      }
+      // 战争所的高亮：小地图同样叠一层，与主图口径一致。
+      for (const shape of polity.gains) {
+        L.polygon([shape.outer, ...shape.holes], {
+          color: "#f3c46b",
+          weight: 1,
+          opacity: 0.45,
+          fill: false,
+          interactive: false,
+          className: "tch-territory is-gain",
         }).addTo(contextGroup);
       }
     }

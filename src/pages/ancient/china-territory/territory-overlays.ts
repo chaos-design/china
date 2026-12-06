@@ -2,15 +2,16 @@ import { activeUprisings } from "./chronicle-context";
 import {
   controlSignature,
   type ResolvedPeriod,
+  type ResolvedRing,
   type ResolvedZone,
   resolvePeriodAt,
 } from "./chronicle-control";
 import { type ParsedWarPhase, warTimeline } from "./chronicle-stages";
 import { periodStartMonth, toMonthIndex } from "./chronicle-time";
-import { bboxNearCoast, getLandMask, snapRingToCoast } from "./territory-coastline";
+import { landPiecesFor } from "./territory-coastline";
 import {
   dropSlivers,
-  intersectPolygons,
+  intersectComponents,
   labelAnchor,
   type Polygon,
   polygonsBBox,
@@ -82,19 +83,52 @@ function hslToHex(h: number, s: number, l: number): string {
     .join("")}`;
 }
 
+/** 低于这一饱和度的政权色按「灰」处理：只提亮，不强行上色。 */
+const GREY_SATURATION = 0.12;
+/** 同期两个彩色政权色相的最小间隔（度）；只在本该同色撞车时才偏移。 */
+const MIN_HUE_GAP = 22;
+
+const hueDistance = (a: number, b: number) => {
+  const delta = Math.abs(a - b) % 360;
+  return delta > 180 ? 360 - delta : delta;
+};
+
 /**
- * 同一期的政权颜色若太接近会难以分辨。按序号把色相错开、提高饱和度与明度，
- * 保留原色系的同时拉开差距；统一王朝（count = 1）只提亮，不改色相。
+ * 同期各政权的地图用色：**保留数据给定的色相**，只把饱和度与明度拉进深色卫星
+ * 底图上清晰可读的区间。两个政权的色相撞到一起（间隔不足 MIN_HUE_GAP）时，才把
+ * 靠后的那个挪开——按序号一律错开色相会把 authored 的配色整体带偏：北宋红变品红、
+ * 大理绿变青，四国全是青紫系，反而分不清。
+ * 颜色按「本期全部政权」解析而不是按当月在场的政权：政权随时间上线 / 退出时，
+ * 其余政权的颜色保持稳定。
  */
-export function distinctColor(hex: string, index: number, count: number): string {
-  const [h, s, l] = rgbToHsl(hexToRgb(hex));
-  if (count <= 1)
-    return hslToHex(h, Math.min(0.82, Math.max(0.5, s)), Math.min(0.62, Math.max(0.5, l)));
-  const spread = Math.min(76, 360 / count);
-  const shiftedHue = (h + (index - (count - 1) / 2) * spread * 0.55 + 360) % 360;
-  const boostedS = Math.min(0.86, Math.max(0.54, s + 0.12 + (index % 2) * 0.05));
-  const boostedL = Math.min(0.68, Math.max(0.48, l + 0.05));
-  return hslToHex(shiftedHue, boostedS, boostedL);
+export function polityColors(polities: readonly { color: string }[]): string[] {
+  const taken: number[] = [];
+  return polities.map((polity) => {
+    const [h, s, l] = rgbToHsl(hexToRgb(polity.color));
+    if (s < GREY_SATURATION) return hslToHex(h, s, Math.max(0.58, Math.min(0.72, l)));
+    let hue = h;
+    for (const offset of [0, 26, -26, 44, -44, 66, -66, 90, -90]) {
+      const candidate = (h + offset + 360) % 360;
+      if (taken.every((other) => hueDistance(candidate, other) >= MIN_HUE_GAP)) {
+        hue = candidate;
+        break;
+      }
+    }
+    taken.push(hue);
+    return hslToHex(hue, Math.max(0.5, Math.min(0.9, s)), Math.max(0.5, Math.min(0.66, l)));
+  });
+}
+
+const polityColorCache = new Map<string, Map<string, string>>();
+/** 本期政权 id → 地图用色（按期缓存；同一期的所有月份共用同一套颜色）。 */
+function polityColorMap(period: ChroniclePeriod): Map<string, string> {
+  let colors = polityColorCache.get(period.id);
+  if (!colors) {
+    const resolved = polityColors(period.polities);
+    colors = new Map(period.polities.map((polity, index) => [polity.id, resolved[index]]));
+    polityColorCache.set(period.id, colors);
+  }
+  return colors;
 }
 
 /** 渐进显隐阈值：边防/重要城市在 zoom ≥ 5 出现，区划点在 zoom ≥ 6 出现。 */
@@ -104,8 +138,8 @@ export const DEFENSE_ZOOM = 4;
 export interface PolityRingSpec {
   /** 闭合环 [lat, lng]（已做曲线化）。 */
   ring: Array<[number, number]>;
-  /** own=原有；absorbed=吞并；gain=战争所得；loss=战争所失。 */
-  kind: "own" | "absorbed" | "gain" | "loss" | "island" | "sea";
+  /** loss = 战争所失（虚线旧疆）；sea = 海域示意（虚线）。岛屿与战争所得已并入 polygons / gains。 */
+  kind: "loss" | "sea";
   /** 原属政权 / 外部势力名。 */
   fromName?: string;
   /** 变更年份。 */
@@ -114,12 +148,8 @@ export interface PolityRingSpec {
   warId?: string;
   /** 编年说明。 */
   note?: string;
-  /** 当前疆域阶段 id（阶段演变时）。 */
+  /** 当前疆域阶段 id。 */
   stageId?: string;
-  /** 插值进度键（过渡期逐月变化）。 */
-  ringKey?: string;
-  /** 阶段性质（读图着色）。 */
-  phase?: "rise" | "peak" | "decline";
 }
 
 /** 一个闭合面：外环 + 洞（被别的政权 / 起义区挖出的飞地），坐标 [lat, lng]。 */
@@ -141,21 +171,31 @@ function largestOuter(polygons: Polygon[]): Array<[number, number]> {
   );
 }
 
+/** 「故地」文字标注：吞并 / 战争所得已并入疆域面，只在图上留一行说明。 */
+export interface PolityMarkSpec {
+  text: string;
+  /** 标注锚点 [lat, lng]。 */
+  at: [number, number];
+  kind: "absorbed" | "gain";
+}
+
 export interface PolitySpec {
   id: string;
   name: string;
   color: string;
   note: string;
   /**
-   * 当前实控疆域的最终几何：所有保有块（原有 + 吞并 + 战争所得）求并集，扣除
-   * 割让 / 起义军地盘 / 更高优先级政权后，再与陆地掩模求交。各政权之间
-   * 互不重叠，也不会越过海岸线——「一个国家一整块」由此保证。
+   * 当前实控疆域的最终几何：所有保有块（原有 + 吞并 + 战争所得 + 岛屿）求并集，扣除
+   * 割让 / 起义军地盘 / 更高优先级政权后，再与陆地掩模逐块求交。各政权之间互不
+   * 重叠，也不会越过海岸线——「一个国家一整块」由此保证。
    */
   polygons: ShapeSpec[];
   /**
-   * 另行描边的附加环：loss = 战争所失（虚线旧疆）、island = 岛屿、sea = 海域示意；
-   * own / absorbed / gain 只用于「故地」标注，几何已并入 polygons。
+   * 战争所得（已并入 polygons）：另行叠一层浅色高亮，让「这一仗打下来的地」在图上
+   * 读得出来，而不是并进去就再也看不见。
    */
+  gains: ShapeSpec[];
+  /** 另行描边的附加环：loss = 战争所失（虚线旧疆，不在 polygons 内）、sea = 海域示意。 */
   rings: PolityRingSpec[];
   /** 主疆域最大外环 [lat, lng] 数组（兼容旧调用）。 */
   ring: Array<[number, number]>;
@@ -167,6 +207,8 @@ export interface PolitySpec {
    * 各闭合面的外环（[lat, lng]），兼容旧调用；填充与描边都以 polygons 为准。
    */
   mergedRings?: Array<Array<[number, number]>>;
+  /** 「故地」文字标注（已并入的政权 / 战争所得）。 */
+  marks: PolityMarkSpec[];
   /** 已并入的政权名（按并入时间）。 */
   absorbedNames: string[];
   /** 分裂期非主体政权（割据势力），用于地图标签与右栏区分。 */
@@ -260,6 +302,13 @@ export interface ZoneSpec {
   stageNote?: string;
 }
 
+/** 疆域边界起伏幅度（度）：随环的跨度按 0.6–1.8 倍取用，见 `smoothRing`。 */
+const TERRITORY_WOBBLE = 0.2;
+/** 起义区 / 割据地盘的数据环多是矩形：起伏加大，才读得出「地盘」而不是一个方框。 */
+const ZONE_WOBBLE = 0.46;
+/** 岛屿示意环只做轻度圆滑——真实岛形由陆地掩模裁出来。 */
+const ISLAND_WOBBLE = 0.08;
+
 /**
  * 布尔几何收尾：原始环求并集 → 每条边曲线化 → 扣除割让 / 起义区 / 邻国 →
  * 陆地裁剪。输入输出都是 [lng, lat] 闭合环。
@@ -268,17 +317,24 @@ export interface ZoneSpec {
  * 内部接缝与直角都不会露出来；跨政权的重叠交给布尔差集，而不是靠各自内缩
  * 碰运气——这正是过去「疆域各种重叠」的根因。
  */
-function smoothPolygons(rawRings: readonly (readonly LngLat[])[], seed: string): Polygon[] {
+function smoothPolygons(
+  rawRings: readonly (readonly LngLat[])[],
+  seed: string,
+  wobble = TERRITORY_WOBBLE,
+): Polygon[] {
   if (rawRings.length === 0) return [];
   const rings: Ring[] = rawRings.map((ring) => ring.map(([lng, lat]) => [lng, lat]));
   const polygons: Polygon[] =
     rings.length === 1 ? ringsToPolygons([rings[0]]) : unionPolygons(ringsToPolygons(rings));
+  // 面积降序：主块永远排第 0 块，新冒出一块小飞地时主块边界的起伏种子不变，
+  // 渐变过程中整条边界不会跟着「换一种抖法」。
+  const ordered = polygons.slice().sort((a, b) => ringArea(b[0]) - ringArea(a[0]));
   return dropSlivers(
-    polygons.map((polygon, index) =>
+    ordered.map((polygon, index) =>
       polygon.map((ring, ringIndex) =>
         smoothRing(ring, {
           seed: `${seed}/${index}/${ringIndex}`,
-          wobble: 0.2,
+          wobble,
           chaikinIterations: 3,
         }),
       ),
@@ -286,23 +342,46 @@ function smoothPolygons(rawRings: readonly (readonly LngLat[])[], seed: string):
   );
 }
 
-/** 扣除（割让 / 起义区 / 邻国）后做陆地裁剪，并丢掉布尔运算留下的细碎残片。 */
-function finalizeShapes(smoothed: Polygon[], cutters: Polygon[]): Polygon[] {
-  if (smoothed.length === 0) return [];
-  let result = dropSlivers(subtractPolygons(smoothed, cutters), 0.06);
-  if (result.length === 0) return [];
-  if (bboxNearCoast(polygonsBBox(result))) {
-    result = dropSlivers(intersectPolygons(result, getLandMask()), 0.06);
-  }
-  return result;
+interface FinalizeOptions {
+  /** 裁剪后丢掉的碎片面积（平方度）。 */
+  minArea?: number;
+  /**
+   * 陆地掩模里没有这块地（示意小岛礁）时是否回落到未裁剪的几何。
+   * 正式疆域不回落——整块落在海里是数据错误，应当暴露；示意小岛则保留手绘环。
+   */
+  fallback?: boolean;
 }
 
-function finishShapes(
-  rawRings: readonly (readonly LngLat[])[],
-  seed: string,
+/** 扣除（割让 / 起义区 / 邻国）后做陆地裁剪，并丢掉布尔运算留下的细碎残片。 */
+function finalizeShapes(
+  smoothed: Polygon[],
   cutters: Polygon[],
+  options: FinalizeOptions = {},
 ): Polygon[] {
-  return finalizeShapes(smoothPolygons(rawRings, seed), cutters);
+  const minArea = options.minArea ?? 0.06;
+  if (smoothed.length === 0) return [];
+  const result = dropSlivers(subtractPolygons(smoothed, cutters), minArea);
+  if (result.length === 0) return [];
+  const land = landPiecesFor(polygonsBBox(result));
+  // null = 包围盒整片都是陆地，内陆政权不必裁剪。
+  if (land === null) return result;
+  const clipped = dropSlivers(intersectComponents(result, land), minArea);
+  return clipped.length > 0 || !options.fallback ? clipped : result;
+}
+
+/** 环的包围盒中心 [lat, lng]（标签锚点用）。 */
+function ringCenterLatLng(ring: Ring): [number, number] {
+  let minLat = 90;
+  let maxLat = -90;
+  let minLng = 180;
+  let maxLng = -180;
+  for (const [lng, lat] of ring) {
+    minLat = Math.min(minLat, lat);
+    maxLat = Math.max(maxLat, lat);
+    minLng = Math.min(minLng, lng);
+    maxLng = Math.max(maxLng, lng);
+  }
+  return [(minLat + maxLat) / 2, (minLng + maxLng) / 2];
 }
 
 /** 一次控制状态下的地图几何（政权 + 起义区），按控制签名缓存。 */
@@ -319,6 +398,7 @@ function resolveMapShapes(period: ChroniclePeriod, month: number): MapShapes {
   const key = `${period.id}|${controlSignature(resolved)}`;
   const cached = shapesCache.get(key);
   if (cached) return cached;
+  const colorById = polityColorMap(period);
   const regionalIds = new Set(
     (period.controlZones ?? [])
       .filter((zone) => zone.kind === "regional" || zone.kind === "fringe")
@@ -328,10 +408,14 @@ function resolveMapShapes(period: ChroniclePeriod, month: number): MapShapes {
   // 起义军 / 割据势力地盘：先于政权解析，它们要从各政权疆域里挖出来。
   const zonePolygons: Polygon[] = [];
   const zones: ZoneSpec[] = resolved.zones.map((zone: ResolvedZone) => {
-    const polygons = finishShapes(
-      zone.rings.map((item) => item.ring),
-      `${period.id}/${zone.zone.id}`,
+    const polygons = finalizeShapes(
+      smoothPolygons(
+        zone.rings.map((item) => item.ring),
+        `${period.id}/${zone.zone.id}`,
+        ZONE_WOBBLE,
+      ),
       [],
+      { minArea: 0.02 },
     );
     zonePolygons.push(...polygons);
     return {
@@ -355,10 +439,19 @@ function resolveMapShapes(period: ChroniclePeriod, month: number): MapShapes {
     if (gains.length > 0) gainsByPolity.set(entry.polity.id, gains as Ring[]);
   }
 
+  /** 面积占比：piece 有多少落在 cover 里（0–1）。 */
+  const coveredRatio = (piece: Polygon[], cover: Polygon[]): number => {
+    const area = piece.reduce((sum, polygon) => sum + ringArea(polygon[0]), 0);
+    if (area <= 0 || cover.length === 0) return 0;
+    return (
+      intersectComponents(piece, cover).reduce((sum, polygon) => sum + ringArea(polygon[0]), 0) /
+      area
+    );
+  };
+
   const claimed: Polygon[] = [];
   const polities: PolitySpec[] = resolved.activePolities.map((entry, index) => {
     const polity = entry.polity;
-    const color = distinctColor(polity.color, index, resolved.activePolities.length);
     const held = entry.rings
       .filter((ring) => ring.kind === "own" || ring.kind === "absorbed" || ring.kind === "gain")
       .map((ring) => ring.ring as Ring);
@@ -367,7 +460,7 @@ function resolveMapShapes(period: ChroniclePeriod, month: number): MapShapes {
     // 描边时再与圆滑后的疆域求交，虚线旧疆因此恰好贴着原来的边界。
     const losses = entry.rings
       .filter((ring) => ring.kind === "loss")
-      .map((ring) => {
+      .map((ring: ResolvedRing) => {
         const shapes = smoothPolygons(
           [ring.ring],
           `${period.id}/${polity.id}/loss/${ring.warId ?? ring.sinceYear ?? ""}`,
@@ -376,9 +469,15 @@ function resolveMapShapes(period: ChroniclePeriod, month: number): MapShapes {
           ring,
           shapes,
           // 描边用：虚线旧疆只画在原有疆域内，不越界伸进邻国。
-          display: intersectPolygons(shapes, smoothUnion),
+          display: intersectComponents(shapes, smoothUnion),
         };
       });
+    // 同一块地已有起义区地盘在图上表达（安史叛军占河北）时，不再叠一圈
+    // 「安史旧疆」虚线——两圈线、两行字讲的是同一件事。
+    const visibleLosses = losses.filter(
+      (loss) =>
+        coveredRatio(loss.display.length > 0 ? loss.display : loss.shapes, zonePolygons) < 0.5,
+    );
     const lossShapes = losses.flatMap((loss) => loss.shapes);
     // 本政权要扣掉的：自己的割让、全部起义区、更高优先级政权的最终疆域、
     // 更低优先级政权的战争所得块。
@@ -390,41 +489,45 @@ function resolveMapShapes(period: ChroniclePeriod, month: number): MapShapes {
         .slice(index + 1)
         .flatMap((later) => ringsToPolygons(gainsByPolity.get(later.polity.id) ?? [])),
     ];
-    const polygons = finalizeShapes(smoothUnion, cutters);
+    const mainland = finalizeShapes(smoothUnion, cutters);
+    // 岛屿：示意环与陆地掩模求交得到真实岛形，再并入本政权疆域面；掩模里没有
+    // 图示的小岛礁保留手绘环。与大陆块求并集，贴岸的岛不会在疆域内部多描一圈边。
+    const islands = entry.rings
+      .filter((ring) => ring.kind === "island")
+      .flatMap((ring) =>
+        finalizeShapes(
+          smoothPolygons(
+            [ring.ring],
+            `${period.id}/${polity.id}/island/${ring.fromName ?? ""}`,
+            ISLAND_WOBBLE,
+          ),
+          [],
+          { minArea: 0.01, fallback: true },
+        ),
+      );
+    const polygons = unionPolygons([...mainland, ...islands]);
     claimed.push(...polygons);
+    // 战争所得：所得环与最终疆域求交，作为浅色高亮单独叠在图上。
+    const gainRings = entry.rings
+      .filter((ring) => ring.kind === "gain")
+      .map((ring: ResolvedRing) => ({
+        ring,
+        shapes: smoothPolygons(
+          [ring.ring],
+          `${period.id}/${polity.id}/gain/${ring.warId ?? ring.sinceYear ?? ""}`,
+          0.14,
+        ),
+      }));
+    const gains = gainRings.flatMap((gain) => intersectComponents(gain.shapes, polygons));
     return {
       id: polity.id,
       name: polity.name,
-      color,
+      color: colorById.get(polity.id) ?? polity.color,
       note: polity.note,
       polygons: toShapeSpecs(polygons),
+      gains: toShapeSpecs(gains),
       rings: [
-        ...entry.rings
-          .filter((ring) => ring.kind !== "loss")
-          .map((ring) => ({
-            // 岛屿与海域示意环仍各自圆滑；own / absorbed / gain 只用于标注，
-            // 几何已经并入 polygons，不再单独填充（否则同一政权内会叠出深浅色块）。
-            ring:
-              ring.kind === "island" || ring.kind === "sea"
-                ? insetRing(
-                    smoothRing(ring.ring, {
-                      seed: `${period.id}/${ring.fromPolity?.id ?? polity.id}/${ring.kind}`,
-                      wobble: 0.08,
-                      chaikinIterations: 3,
-                    }),
-                  ).map(toLatLng)
-                : ring.ring.map(toLatLng),
-            kind: ring.kind,
-            fromName: ring.fromName ?? ring.fromPolity?.name,
-            sinceYear: ring.sinceYear,
-            warId: ring.warId,
-            note: ring.note,
-            stageId: ring.stageId,
-            ringKey: ring.ringKey,
-            phase: ring.phase,
-          })),
-        // 战争所失以虚线旧疆另行描边；几何已从 polygons 中真正扣除，疆域随之缩小。
-        ...losses.flatMap((loss) =>
+        ...visibleLosses.flatMap((loss) =>
           (loss.display.length > 0 ? loss.display : loss.shapes).map((shape) => ({
             ring: shape[0].map(toLatLng),
             kind: "loss" as const,
@@ -435,6 +538,20 @@ function resolveMapShapes(period: ChroniclePeriod, month: number): MapShapes {
             stageId: loss.ring.stageId,
           })),
         ),
+        ...entry.rings
+          .filter((ring) => ring.kind === "sea")
+          .map((ring) => ({
+            ring: insetRing(
+              smoothRing(ring.ring, {
+                seed: `${period.id}/${ring.fromPolity?.id ?? polity.id}/sea`,
+                wobble: 0.08,
+                chaikinIterations: 3,
+              }),
+            ).map(toLatLng),
+            kind: "sea" as const,
+            fromName: ring.fromName,
+            note: ring.note,
+          })),
       ],
       ring: largestOuter(polygons),
       looseRing: polity.looseTerritory
@@ -449,6 +566,13 @@ function resolveMapShapes(period: ChroniclePeriod, month: number): MapShapes {
         return [lat, lng] as [number, number];
       })(),
       mergedRings: polygons.map((polygon) => polygon[0].map(toLatLng)),
+      marks: entry.rings
+        .filter((ring) => ring.kind === "absorbed" || ring.kind === "gain")
+        .map((ring) => ({
+          text: ring.fromName ? `${ring.fromName}故地` : polity.name,
+          at: ringCenterLatLng(ring.ring as Ring),
+          kind: ring.kind as "absorbed" | "gain",
+        })),
       absorbedNames: entry.absorbedNames,
       regional: regionalIds.has(polity.id),
     };
@@ -1185,9 +1309,10 @@ export function smoothRing(
   smoothed = resampleLoop(smoothed, Math.max(0.12, maxSegment / 4), vertices.length * 6);
   const clearance = ringClearance(smoothed);
   // Taubin 平滑：交替「收缩 / 反收缩」两次拉普拉斯，抹掉长直段两端的硬折角
-  // 而几乎不改面积（单纯拉普拉斯会把小邦越磨越小）。迭代数随环的跨度增加，
-  // 让 20° 宽的疆域把 90° 硬角磨成 1° 量级的圆弧，小邦则只做轻修。
-  const relaxIterations = Math.round(Math.max(8, Math.min(36, span * 1.5)));
+  // 而几乎不改面积（单纯拉普拉斯会把小邦越磨越小）。迭代数随环的跨度增加：
+  // 20° 以上的疆域把 90° 硬角磨成 1° 量级的圆弧；起义区这类十度内的小环
+  // 是矩形数据，也要把四个角磨圆，才读得出「地盘」而不是一个方框。
+  const relaxIterations = Math.round(Math.max(14, Math.min(36, span * 2.2)));
   const build = (amp: number) =>
     taubinLoop(undulateRing(smoothed, options.seed, amp, clearance), relaxIterations);
   let detail = build(amplitude);
@@ -1206,13 +1331,10 @@ export function smoothRing(
     }
     detail = fixed ?? taubinLoop(smoothed, relaxIterations);
   }
-  // 最后一步：贴海的边界吸附到海岸线（数据里的海岸段多是两三个点连成的
-  // 斜线，平滑只会把斜线磨成弧线，仍然不贴海）。吸附后如出现自交则放弃吸附，
-  // 宁可留弧线也不留打结的边界。
-  const caught = snapRingToCoast(detail);
-  const final = ringSelfIntersects(caught) ? detail : caught;
-  final.push([final[0][0], final[0][1]]);
-  return final;
+  // 海岸不再在这里吸附：伸到海里的部分由陆地掩模（真实岸线）在收尾时裁掉，
+  // 见 `finalizeShapes`。把顶点拉到概化折线上反而会让边界离真实岸线差出零点几度。
+  detail.push([detail[0][0], detail[0][1]]);
+  return detail;
 }
 
 /** 闭合环自交检测：逐对非相邻边求交，带包围盒快速排除。 */
@@ -1263,9 +1385,10 @@ function resampleLoop(
     arc.push(arc[i - 1] + segLength(ring[i - 1], ring[i % n]));
   }
   const total = arc[n];
-  // 上限 560 点：概览尺度下已足够圆滑，同时把后续布尔运算（扣除 / 陆地裁剪）
-  // 的输入规模压在扫线算法的舒适区内。
-  const count = Math.max(minCount, Math.min(560, Math.round(total / step)));
+  // 上限 1600 点：周长 320° 以内的环都能保持 0.2° 的采样密度，大王朝的长边
+  // 在放大后不会露出折线；再往上封顶，把后续布尔运算的输入规模压在扫线算法
+  // 的舒适区内。放大后的进一步圆滑由 `refineRing` 的样条加密负责，不必加点多算。
+  const count = Math.max(minCount, Math.min(1600, Math.round(total / step)));
   const out: Array<[number, number]> = [];
   let seg = 1;
   for (let s = 0; s < count; s += 1) {
