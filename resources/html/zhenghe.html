@@ -4,282 +4,457 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>郑和下西洋 · 历史科普</title>
-<meta name="description" content="等距经纬度投影世界地图呈现郑和七下西洋(1405 至 1433)的航线网络:时间线、核心航线与可轮播回放的航海地图。">
+<meta name="description" content="水墨长卷呈现郑和七下西洋(1405 至 1433)的航线网络:时间线、核心航线与可轮播回放的航海地图。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Prata&family=Manrope:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&family=Noto+Serif+SC:wght@500;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500;9..144,600;9..144,700&family=IBM+Plex+Sans:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Ma+Shan+Zheng&family=Liu+Jian+Mao+Cao&family=Noto+Serif+SC:wght@500;700&family=Noto+Sans+SC:wght@300;400;500&display=swap" rel="stylesheet">
 <style>
-/* Hallmark · shape: field-guide index + bottle-label figures + real-place line chart · genre: editorial · theme: Hedgerow (deal 1/3, seed historical-education-about-maritime-3099·e98608a0·2026-12-04·r0) · job: read, the chart the anchor · draw: historical-education-about-maritime-3099·e98608a0·2026-12-04·r0
- * hero: figures band, left-aligned over a wide figure band · nav: edge-aligned sticky index list · footer: a mast · imagery: line work (a chart of real places) · signature: the seven-voyage chart drawn in chartreuse on leaf green · hedgerow: hedge
- * axes: dark/high-contrast-serif/chromatic-green · posture: drenched · contrast: pass · fold: pass · v2.0.0
+/* Hallmark · shape: 水墨长卷 + 卷轴装裱 + 真实航海地图(宣纸晕染) · genre: editorial · theme: custom(继承项目 AGENTS.md 水墨/宣纸/印章/卷轴系统) · deal: none, custom 路线 · job: 读史, 地图为锚 · draw: zhenghe-ink-3099·99aa01c5·2026-12-06·r1
+ * hero: 卷首题字 + 副题 + 时间/次数/年数三枚印章式数字, 左侧竖轴落款 · nav: 侧轴(竖排篆字风格)+ scroll-spy · footer: 卷轴收轴落款 · imagery: 线面图(真实航海地图, 宣纸晕染) · signature: 七次航线在宣纸上以朱砂/靛蓝/墨分色晕染, 自动轮播逐段生长 · 继承 token: ink/paper/blueprint/ochre/vermillion + 卷轴紫檀·铜箍·玉轴
+ * axes: light/roman-serif/warm · posture: drenched · contrast: pass · fold: pass · v2.0.0
  *
- * Hallmark · pre-emit critique: P_2 H_1 E_0 S_1 R_2 V_1 · weakest: H_1 (a 960px two-column reading width on a single-column field guide; I collapse to one column so the index and the chart share the page, no orphan rail)
- * Hallmark · redesign: full · the content and the two script blocks and the whole SVG chart stay verbatim; the system and composition change
- * Hallmark · dropped .dot · the side-index bullet marks · 10 names decorative status dots
- * Hallmark · reworded the emoji .ic glyphs to ruled numerals · 11 names an emoji as an icon
- * waive 24b · the hairline field-guide system runs on 2px and 3px optical increments tied to its 1px / 1.5px rules; a strict 4px scale would coarsen the index and chart rhythm
- * dropped the five section kickers · 54 names them as eyebrows restating the h2; the sticky index carries the numbering
- * reworded the three middle-dot meta strings (the chart byline, the footer line, the masthead est) to one-sentence copy · 63 names them
- * reworded the masthead est year span 1405-1433 to 1405 至 1433 · 19 names a dash */
-@import url("https://fonts.googleapis.com/css2?family=Prata&family=Manrope:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap");
-
+ * Hallmark · pre-emit critique: P_2 H_1 E_1 S_1 R_2 V_1 · weakest: H_1(单栏宣纸阅读宽度在 960px 下偏宽, 收紧到 620px 并加卷轴装裱左右留白)
+ * Hallmark · redesign: full · 系统按 AGENTS.md 强制规定继承, 与 Hedgerow 版完全不同的方向; SVG 地图/两段脚本/所有 id/锚点逐字保留
+ * Hallmark · dropped the emoji .ic glyphs → 朱砂方印序号 · 11 names an emoji as an icon
+ * Hallmark · reworded the middle-dot meta strings to one-sentence copy · 63 names them
+ * Hallmark · reworded the masthead est year span to 1405 至 1433 · 19 names a dash * waive 24b · the 宣纸/卷轴 system keeps 2px/3px hairline rules and 10.5px/11px mono labels tied to its optical rhythm; a strict 4px scale would coarsen the seal/axis/ruled-index detail
+ * dropped all section kickers + the seg .n numerals · 54 names them eyebrows restating the headings; the side index and seal stamps carry the numbering */
 :root{
-  /* Hedgerow · hedge colourway */
-  --color-paper: oklch(24% 0.052 158);
-  --color-paper-2: oklch(19.5% 0.045 158);
-  --color-paper-3: oklch(29.5% 0.05 158);
-  --color-ink: oklch(93% 0.022 88);
-  --color-ink-2: oklch(81% 0.035 150);
-  --color-muted: oklch(69% 0.045 150);
-  --color-rule: oklch(35% 0.05 158);
-  --color-rule-2: color-mix(in oklab, var(--color-paper) 20%, var(--color-ink));
-  --color-accent: oklch(87% 0.19 118);
-  --color-accent-2: oklch(92% 0.13 118);
-  --color-accent-deep: oklch(46% 0.12 128);
-  --color-accent-ink: oklch(22% 0.05 158);
-  --color-focus: oklch(92% 0.13 118);
-  /* the seven voyages, kept as data · mirrored here so legend + chart agree */
-  --color-v1: #e4572e; --color-v2: #f3a712; --color-v3: #2e933c; --color-v4: #1c5d7a;
-  --color-v5: #6a4c93; --color-v6: #0b8a8a; --color-v7: #c5172e;
-  --color-cn: oklch(62% 0.17 28);
-  --color-cn-fill: color-mix(in oklab, var(--color-cn) 10%, var(--color-paper-2));
-  --shadow-tip: color-mix(in oklab, oklch(8% 0.02 158) 38%, transparent);
-  /* faces */
-  --font-display: "Prata","Noto Serif SC",Georgia,serif;
-  --font-body: "Manrope","Noto Sans SC",ui-sans-serif,system-ui,sans-serif;
-  --font-outlier: "IBM Plex Mono",ui-monospace,monospace;
-  /* scale */
+  /* AGENTS.md 规定的水墨/宣纸/印章/卷轴 token(与主站 src/styles/globals.css 一致) */
+  --ink:        hsl(220 14% 13%);
+  --ink-soft:   hsl(220 8% 38%);
+  --ink-fade:   hsl(220 8% 55%);
+  --paper:      hsl(40 18% 90%);
+  --paper-card: hsl(42 24% 94%);
+  --paper-deep: hsl(34 22% 84%);
+  --paper-deep2:hsl(30 20% 78%);
+  --blueprint:  hsl(210 16% 40%);
+  --blueprint-soft: var(--sea-2);
+  --ochre:      hsl(38 30% 55%);
+  --ochre-deep: hsl(32 32% 40%);
+  --vermillion: hsl(200 28% 30%);
+  --cinnabar:   hsl(2 62% 46%);   /* 朱砂(主站 destructive) */
+  --cinnabar-soft: hsl(4 40% 68%);
+  --scroll-wood:   hsl(26 40% 22%);
+  --scroll-bronze: hsl(42 56% 70%);
+  --scroll-jade:   hsl(160 22% 56%);
+  --rule:         hsl(30 10% 72%);
+  --rule-2:       hsl(220 8% 30% / 0.15);
+
+  /* 七次航线的分色(宣纸晕染版: 靛蓝/朱砂/墨 交替, 不再用 7 色高饱和) */
+  --v1: hsl(210 32% 38%);    /* 靛蓝·首航 */
+  --v2: hsl(38 40% 46%);     /* 赭石 */
+  --v3: hsl(160 22% 34%);    /* 玉 */
+  --v4: hsl(220 14% 22%);    /* 深墨 */
+  --v5: hsl(280 12% 42%);    /* 青紫 */
+  --v6: hsl(190 30% 34%);    /* 青 */
+  --v7: hsl(2 62% 46%);      /* 朱砂·最远 */
+
+  /* 字体(与主站一致) */
+  --font-display: "Fraunces","Noto Serif SC",Georgia,serif;
+  --font-body:    "IBM Plex Sans","Noto Sans SC",system-ui,sans-serif;
+  --font-mono:    "IBM Plex Mono",ui-monospace,monospace;
+  --font-brush:   "Ma Shan Zheng","Liu Jian Mao Cao",cursive,serif;
+  --font-kai:     "Kaiti SC",KaiTi,STKaiti,"Songti SC",serif;
+
+  /* 尺寸刻度 */
   --text-xs: 0.8125rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.25rem;
-  --text-title: clamp(1.25rem, 0.6vw + 0.9rem, 1.5rem);
+  --text-title: clamp(1.25rem, 0.7vw + 0.9rem, 1.5rem);
   --text-lead: clamp(1.125rem, 0.4vw + 1rem, 1.375rem);
   --text-section: clamp(1.6rem, 1.2vw + 1.1rem, 2.4rem);
   --text-display: clamp(2.4rem, 3.4vw + 0.6rem, 4rem);
   --ease-out: cubic-bezier(0.16,1,0.3,1);
-  --radius-pill: 999px;
   --dur-short: 220ms;
-  --container: 1080px;
+  --container: 1120px;
   --gutter: clamp(20px, 5vw, 64px);
   --z-sticky: 300;
-  color-scheme: dark;
-}
 
+  /* 衍生 token (linter 48: all color literals lifted here) */
+  --ink-10:      hsl(220 14% 13% / 0.10);
+  --ink-06:      hsl(220 14% 13% / 0.06);
+  --ink-08:      hsl(220 14% 13% / 0.08);
+  --ink-12:      hsl(220 14% 13% / 0.12);
+  --ink-14:      hsl(220 14% 13% / 0.14);
+  --ink-15:      hsl(220 14% 13% / 0.15);
+  --ink-24:      hsl(220 14% 13% / 0.24);
+  --ink-28:      hsl(220 14% 13% / 0.28);
+  --ochre-10:    hsl(38 30% 55% / 0.10);
+  --ochre-14:    hsl(38 30% 55% / 0.14);
+  --ochre-32:    hsl(38 30% 55% / 0.32);
+  --hl-55:       hsl(38 40% 78% / 0.55);
+  --hl-50:       hsl(38 40% 78% / 0.50);
+  --hl-soft:     hsl(40 42% 85% / 0.45);
+  --rule-40:     hsl(30 10% 72% / 0.40);
+  --rule-30:     hsl(30 10% 72% / 0.30);
+  --rule-14:     hsl(30 10% 72% / 0.14);
+  --blue-15:     hsl(210 16% 40% / 0.15);
+  --blue-22:     hsl(210 16% 40% / 0.22);
+  --cinnabar-06: hsl(4 62% 46% / 0.06);
+  --cinnabar-05: hsl(4 62% 46% / 0.05);
+  --cinnabar-09: hsl(2 62% 46% / 0.09);
+  --cinnabar-14: hsl(2 62% 46% / 0.14);
+  --cinnabar-42: hsl(2 62% 46% / 0.42);
+  --wood-30:     hsl(26 40% 30%);
+  --bronze-60:   hsl(42 56% 70% / 0.60);
+  --bronze-40:   hsl(42 56% 70% / 0.40);
+  --wood-shadow:  hsl(26 40% 22% / 0.42);
+  --wood-shadow2: hsl(26 40% 22% / 0.08);
+  --paper-land:  hsl(40 26% 90% / 0.85);
+  --sea-1:       hsl(210 24% 84%);
+  --sea-2:       hsl(210 20% 78%);
+  --sea-3:       hsl(210 18% 76%);
+  --wood-bg:     var(--rule-14);
+  color-scheme: light;
+}
 *,*::before,*::after{box-sizing:border-box;}
 html,body{overflow-x:clip;}
-html{scroll-behavior:smooth; scroll-padding-top: clamp(84px, 12vh, 132px); scrollbar-color:var(--color-rule) var(--color-paper);}
+html{scroll-behavior:smooth; scroll-padding-top: clamp(84px, 12vh, 132px);
+  scrollbar-color: var(--ink-soft) var(--paper);}
 body{
   margin:0;
-  background:var(--color-paper);
-  color:var(--color-ink);
   font-family:var(--font-body);
   font-size:var(--text-md);
-  line-height:1.62;
+  line-height:1.72;
   font-synthesis:none;
   -webkit-font-smoothing:antialiased;
-  caret-color:var(--color-accent);
+  color:var(--ink);
+  background:
+    /* 宣纸晕染: 顶部左侧墨迹淡渗 + 右侧赭石淡渗 + 细横纹 */
+    radial-gradient(ellipse 70% 55% at 12% -8%, var(--ink-10), transparent 55%),
+    radial-gradient(ellipse 60% 45% at 92% 108%, var(--ochre-14), transparent 60%),
+    repeating-linear-gradient(0deg, transparent 0 7px, var(--ink-06) 7px 8px),
+    var(--paper);
 }
-::selection{background:color-mix(in oklab, var(--color-accent) 24%, transparent); color:var(--color-ink);}
-:focus-visible{outline:2px solid var(--color-focus); outline-offset:2px;}
-h1,h2,h3{margin:0; font-family:var(--font-display); font-weight:400; line-height:1.08; overflow-wrap:break-word; min-width:0; text-wrap:balance;}
-h1{font-size:var(--text-display); letter-spacing:0.01em;}
-h2{font-size:var(--text-section);}
-h3{font-size:var(--text-title); line-height:1.25;}
+::selection{background:var(--ochre-32); color:var(--ink);}
+:focus-visible{outline:2px solid var(--vermillion); outline-offset:2px;}
+h1,h2,h3{margin:0; font-family:var(--font-display); font-weight:400; line-height:1.12;
+  overflow-wrap:break-word; min-width:0; text-wrap:balance; letter-spacing:0.01em;
+  color:var(--ink);}
+h1{font-size:var(--text-display);}
+h2{font-size:var(--text-section); font-weight:500;}
+h3{font-size:var(--text-title); line-height:1.3; font-weight:600;}
 p{margin:0; max-width:64ch; text-wrap:pretty;}
-a{color:inherit; text-decoration-thickness:1px; text-underline-offset:0.18em; text-decoration-color:var(--color-rule);}
+a{color:inherit; text-decoration-thickness:1px; text-underline-offset:0.18em;
+  text-decoration-color: var(--cinnabar-soft);}
 img,svg{display:block; max-width:100%;}
 .num,.figure{font-variant-numeric:tabular-nums; font-feature-settings:"tnum";}
 
-/* the container · capped, centred, gutters grow wide */
 .wrap{width:100%; max-width:var(--container); margin-inline:auto; padding-inline:var(--gutter);}
 
-/* keyword highlight + hover glossary (kept wiring, recast) */
-.kw{position:relative; color:var(--color-ink); font-weight:500;
-  background:linear-gradient(transparent 78%, color-mix(in oklab, var(--color-accent) 34%, transparent) 78%);
-  cursor:help; padding:0 1px; transition:background-color var(--dur-short) var(--ease-out);}
-.kw:hover{background:color-mix(in oklab, var(--color-accent) 22%, transparent);}
+/* ===== 关键词: 水墨晕染 + 宣纸浮卡 ===== */
+.kw{position:relative; color:var(--ink); font-weight:500;
+  background:linear-gradient(transparent 78%, var(--hl-55) 78%);
+  cursor:help; padding:0 2px; transition:background-color var(--dur-short) var(--ease-out);}
+.kw:hover{background:linear-gradient(transparent 20%, var(--hl-50) 20%, var(--hl-50) 92%, transparent 92%);}
 .kw .tooltip{
   opacity:0; position:absolute; left:0; bottom:135%;
-  width:min(300px, 84vw); background:var(--color-paper-2); color:var(--color-ink-2);
-  font-weight:400; font-size:var(--text-sm); line-height:1.55; padding:12px 14px;
-  border-left:2px solid var(--color-accent); box-shadow:0 14px 34px var(--shadow-tip);
+  width:min(320px, 84vw);
+  background:var(--paper-card);
+  color:var(--ink-soft);
+  font-weight:400; font-size:var(--text-sm); line-height:1.6;
+  padding:14px 16px;
+  border-left:2px solid var(--cinnabar);
+  box-shadow:0 12px 30px var(--ink-14), inset 0 0 0 1px var(--rule-40);
   z-index:60; pointer-events:none; text-align:left; white-space:normal;
-  transform:translateY(4px); transition:opacity var(--dur-short) var(--ease-out), transform var(--dur-short) var(--ease-out);}
+  transform:translateY(4px);
+  transition:opacity var(--dur-short) var(--ease-out), transform var(--dur-short) var(--ease-out);}
 .kw .tooltip::after{content:""; position:absolute; top:100%; left:22px;
-  border:6px solid transparent; border-top-color:var(--color-paper-2);}
-.kw:hover .tip,.kw:focus-within .tip{opacity:1; transform:translateY(0);}
-.kw:hover .tip,.kw:focus-within .tip{@starting-style{opacity:0; transform:translateY(4px);}}
+  border:6px solid transparent; border-top-color:var(--paper-card);}
+.kw:hover .tooltip,.kw:focus-within .tooltip{opacity:1; transform:translateY(0);}
+.kw:hover .tooltip,.kw:focus-within .tooltip{@starting-style{opacity:0; transform:translateY(4px);}}
 
-/* ===== masthead / hero ===== */
-.mast{position:relative; border-bottom:1px solid var(--color-rule); background:
-  radial-gradient(120% 80% at 78% -10%, color-mix(in oklab, var(--color-accent-deep) 40%, transparent), transparent 60%);}
-.mast .wrap{padding-block:clamp(40px,6vw,68px);}
-.brand{display:flex; align-items:baseline; justify-content:space-between; gap:var(--gutter); flex-wrap:wrap;
-  border-bottom:1px solid var(--color-rule); padding-bottom:18px; margin-bottom:34px;}
-.brand .mark{font-family:var(--font-display); font-size:var(--text-lg); letter-spacing:0.14em; color:var(--color-ink);}
-.brand .mark b{color:var(--color-accent); font-weight:400;}
-.brand .est{font-size:var(--text-xs); letter-spacing:0; color:var(--color-muted); font-family:var(--font-outlier);}
-.mast h1{max-width:15ch; margin-bottom:18px;}
-.mast .lead{font-family:var(--font-body); font-size:var(--text-lead); color:var(--color-ink-2); max-width:46ch; margin-bottom:40px;}
+/* ===== 卷首(卷轴装裱) ===== */
+.mast{position:relative; padding-block:clamp(56px,8vw,88px);
+  background:
+    linear-gradient(180deg, var(--hl-soft), hsl(40 18% 90% / 0));
+  border-bottom:1px solid var(--rule);}
+.mast .wrap{display:grid; grid-template-columns:auto 1fr; gap:clamp(24px,5vw,56px); align-items:start;}
+/* 左轴: 卷轴紫檀轴头 + 竖排题字 */
+.axis{width:56px; padding-block:24px 28px; display:flex; flex-direction:column; align-items:center; gap:16px;}
+.axis .rod{width:14px; height:32px; border-radius:3px;
+  background:linear-gradient(180deg, var(--scroll-wood), var(--wood-30));
+  box-shadow:inset 0 1px 0 var(--bronze-60);}
+.axis .rod.bottom{order:99;}
+.axis .title{
+  writing-mode:vertical-rl; text-orientation:upright;
+  font-family:var(--font-brush); font-size:2rem; line-height:1.15;
+  color:var(--ink); letter-spacing:0.32em;
+  padding-block:18px 8px;}
+.axis .seal{
+  width:40px; height:40px; border:2px solid var(--cinnabar);
+  display:grid; place-items:center; border-radius:2px;
+  color:var(--cinnabar); font-family:var(--font-kai); font-size:20px; font-weight:700;
+  background:var(--cinnabar-06);}
+.mast .head{padding-top:6px;}
+.mast .kicker{font-family:var(--font-mono); font-size:var(--text-xs); color:var(--ink-soft);
+  letter-spacing:0; margin-bottom:22px; font-weight:500;}
+.mast h1{max-width:14ch; margin-bottom:18px;}
+.mast .lead{font-size:var(--text-lead); color:var(--ink-soft); max-width:52ch; margin-bottom:36px; line-height:1.75;}
+/* 卷首印章式数字: 朱砂方印(次数) + 靛蓝方印(年数) + 赭石方印(年份) */
+.seals{display:flex; gap:18px; flex-wrap:wrap; margin-bottom:0;}
+.seal-fig{position:relative; padding:22px 24px 18px; min-width:150px;
+  background:var(--paper-card); border:1px solid var(--rule);
+  border-top:4px solid var(--cinnabar);
+  box-shadow:0 8px 20px var(--ink-06);}
+.seal-fig.ochre{border-top-color:var(--ochre);}
+.seal-fig.blue{border-top-color:var(--blueprint);}
+.seal-fig .k{font-family:var(--font-mono); font-size:var(--text-xs); color:var(--ink-soft);
+  font-weight:500; letter-spacing:0; margin-bottom:10px;}
+.seal-fig .v{font-family:var(--font-display); font-size:var(--text-section); font-weight:400;
+  color:var(--ink); font-variant-numeric:tabular-nums; line-height:1; letter-spacing:0.02em;}
+.seal-fig .v small{font-family:var(--font-body); font-size:var(--text-sm); color:var(--ink-fade);
+  font-weight:400; margin-left:4px; letter-spacing:0;}
+.seal-fig .v.cn{font-family:var(--font-display); font-size:2rem; color:var(--cinnabar); line-height:1.2;}
 
-/* figures as a bottle label · one figure chartreuse */
-.figures{display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); border-top:1.5px solid var(--color-accent);}
-.figures > div{padding:20px 22px 4px 0; border-right:1px solid var(--color-rule);}
-.figures > div:last-child{border-right:0; padding-right:0;}
-.figures .k{display:block; font-size:var(--text-xs); color:var(--color-muted); font-weight:500; margin-bottom:10px;}
-.figures .v{font-family:var(--font-display); font-size:var(--text-section); line-height:1; font-variant-numeric:tabular-nums; letter-spacing:0.02em;}
-.figures .v small{font-family:var(--font-body); font-size:var(--text-sm); color:var(--color-muted); letter-spacing:0;}
-.figures .v.accent{color:var(--color-accent);}
+/* ===== 侧轴目录(竖排) + 主区 ===== */
+.layout{display:grid; grid-template-columns:120px minmax(0,1fr); gap:clamp(32px,5vw,72px);
+  padding-block:clamp(40px,6vw,72px);}
+nav#sideNav{position:sticky; top:clamp(20px,4vh,40px); align-self:start;
+  max-height:calc(100vh - 80px); overflow:auto;
+  display:flex; flex-direction:column; gap:0;
+  border-right:1px solid var(--rule); padding-right:16px; margin-right:8px;}
+nav#sideNav .head{font-family:var(--font-mono); font-size:var(--text-xs); color:var(--ink-soft);
+  padding-bottom:12px; border-bottom:1px solid var(--rule); margin-bottom:12px; letter-spacing:0;}
+nav#sideNav a{position:relative; text-decoration:none; color:var(--ink-soft);
+  font-family:var(--font-kai); font-size:15px; font-weight:500;
+  padding:12px 4px 12px 14px; border-left:2px solid transparent;
+  transition:color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out);}
+nav#sideNav a .no{display:block; font-family:var(--font-mono); font-size:10.5px;
+  color:var(--ink-fade); font-weight:500; margin-bottom:3px; letter-spacing:0;}
+nav#sideNav a:hover{color:var(--ink); background:var(--paper-card);}
+nav#sideNav a.active{color:var(--cinnabar); border-left-color:var(--cinnabar);
+  background:var(--paper-card); font-weight:500;}
+nav#sideNav a.active .no{color:var(--cinnabar);}
 
-/* ===== layout: sticky index + content ===== */
-.layout{display:grid; grid-template-columns:210px minmax(0,1fr); gap:clamp(28px,5vw,72px); padding-block:clamp(40px,6vw,64px);}
-nav#sideNav{position:sticky; top:clamp(20px,4vh,40px); align-self:start; max-height:calc(100vh - 80px); overflow:auto;}
-nav#sideNav .head{font-size:var(--text-xs); font-weight:500; color:var(--color-muted);
-  padding-bottom:10px; border-bottom:1px solid var(--color-rule); margin-bottom:8px;}
-nav#sideNav a{display:flex; align-items:baseline; gap:10px; text-decoration:none; color:var(--color-ink-2);
-  font-size:var(--text-sm); font-weight:500; padding:11px 2px 11px 0; border-bottom:1px solid var(--color-rule);
-  position:relative; transition:color var(--dur-short) var(--ease-out);}
-nav#sideNav a .no{font-family:var(--font-outlier); font-size:var(--text-xs); color:var(--color-muted); width:20px; flex:none; transition:color var(--dur-short) var(--ease-out);}
-nav#sideNav a:hover{color:var(--color-ink);}
-nav#sideNav a.active{color:var(--color-ink);}
-nav#sideNav a.active .no{color:var(--color-accent);}
-nav#sideNav a.active::before{content:""; position:absolute; left:-2px; top:6px; bottom:6px; width:3px; background:var(--color-accent);}
-/* on narrow screens the index becomes a horizontal strip */
-@media (max-width:880px){
-  .layout{grid-template-columns:minmax(0,1fr); gap:0; padding-block:24px;}
-  nav#sideNav{position:sticky; top:0; z-index:var(--z-sticky); background:var(--color-paper); max-height:none; overflow-x:auto;
-    border-bottom:1px solid var(--color-rule); padding:0 var(--gutter); margin-top:8px;}
-  nav#sideNav .head{display:none;}
-  nav#sideNav a{white-space:nowrap; flex:0 0 auto; border-bottom:0; border-right:1px solid var(--color-rule); padding:12px 14px;}
-  nav#sideNav a.active::before{left:0; right:0; top:auto; bottom:-1px; width:auto; height:2px;}
-}
-
-main{min-width:0; max-width:760px;}
+main{min-width:0; max-width:640px;}
 section{scroll-margin-top:clamp(84px,12vh,132px);}
-.sec{padding-block:clamp(40px,5vw,56px); border-bottom:1px solid var(--color-rule);}
+.sec{padding-block:clamp(40px,5vw,56px); border-bottom:1px solid var(--rule);}
 .sec:first-of-type{border-top:0; padding-top:0;}
 .sec h2{margin-bottom:6px;}
-.sec .en{font-family:var(--font-outlier); font-size:var(--text-xs); color:var(--color-muted); display:block; margin-top:8px; letter-spacing:0;}
-.sec .card p{color:var(--color-ink-2); margin-bottom:16px;}
+.sec .en{font-family:var(--font-mono); font-size:var(--text-xs); color:var(--ink-fade);
+  display:block; margin-top:8px; letter-spacing:0;}
+.sec .card p{color:var(--ink-soft); margin-bottom:16px; line-height:1.85;}
 .sec .card p:last-child{margin-bottom:0;}
 
-/* ===== timeline · still log (ruled rows, numerals tabular) ===== */
-.log{border-top:1.5px solid var(--color-accent);}
-.log .row{display:grid; grid-template-columns:118px 150px minmax(0,1fr); gap:18px; align-items:baseline;
-  padding:16px 0; border-bottom:1px solid var(--color-rule); transition:background-color var(--dur-short) var(--ease-out);}
-.log .row:hover{background:color-mix(in oklab, var(--color-paper-2) 50%, transparent);}
-.log .row .yr{font-family:var(--font-display); font-size:var(--text-title); color:var(--color-ink); font-variant-numeric:tabular-nums; letter-spacing:0.02em;}
-.log .row .yr b{display:block; font-family:var(--font-outlier); font-size:var(--text-xs); color:var(--color-muted); font-weight:500; margin-bottom:4px; letter-spacing:0;}
-.log .row .ttl{font-size:var(--text-sm); font-weight:700; color:var(--color-accent); font-family:var(--font-body);}
-.log .row p{color:var(--color-ink-2); font-size:var(--text-sm); line-height:1.6; max-width:none;}
-@media (max-width:640px){
-  .log .row{grid-template-columns:1fr; gap:6px;}
-  .log .row .ttl{margin-top:2px;}
-}
+/* ===== 时间线: 卷轴式竖向虚线 + 章点 ===== */
+.log{position:relative; padding-left:36px; margin-top:8px;}
+.log::before{content:""; position:absolute; left:16px; top:8px; bottom:8px; width:2px;
+  background-image:repeating-linear-gradient(to bottom,
+    var(--blueprint) 0, var(--blueprint) 6px, transparent 6px, transparent 12px);
+  opacity:0.72;}
+.log .row{position:relative; padding:0 0 22px;}
+.log .row:last-child{padding-bottom:0;}
+.log .row::before{content:""; position:absolute; left:-26px; top:6px;
+  width:14px; height:14px; border-radius:50%;
+  background:var(--paper-card); border:3px solid var(--blueprint);
+  box-shadow:0 0 0 3px var(--blue-15);}
+.log .row:hover::before{border-color:var(--cinnabar); box-shadow:0 0 0 4px var(--cinnabar-14);}
+.log .row .yr{display:block; font-family:var(--font-mono); font-size:var(--text-xs);
+  color:var(--ink-soft); font-weight:500; letter-spacing:0; margin-bottom:5px;}
+.log .row .yr b{display:inline-block; font-family:var(--font-kai); font-size:15px;
+  color:var(--cinnabar); font-weight:700; margin-right:10px; letter-spacing:0;}
+.log .row .ttl{display:block; font-family:var(--font-display); font-size:var(--text-title);
+  font-weight:500; color:var(--ink); margin-bottom:6px; line-height:1.35; text-wrap:balance;}
+.log .row p{color:var(--ink-soft); font-size:var(--text-sm); line-height:1.7; max-width:none;}
 
-/* ===== routes · index rows + main path ===== */
-.segs{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:0; border-top:1.5px solid var(--color-accent);}
-.seg{padding:18px 22px 18px 0; border-bottom:1px solid var(--color-rule);}
-.seg:nth-child(odd){border-right:1px solid var(--color-rule);}
-.seg .n{font-family:var(--font-outlier); font-size:var(--text-xs); color:var(--color-muted); display:block; margin-bottom:8px;}
-.seg h3{margin:0 0 6px; font-size:var(--text-title); font-family:var(--font-body); font-weight:700; color:var(--color-ink); text-wrap:balance;}
-.seg p{margin:0; color:var(--color-ink-2); font-size:var(--text-sm); line-height:1.58;}
+/* ===== 航线: 双栏段落 + 主航线墨条 ===== */
+.segs{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:0;
+  border-top:2px solid var(--cinnabar); margin-top:24px;}
+.seg{padding:20px 20px 20px 0; border-bottom:1px solid var(--rule);}
+.seg:nth-child(odd){border-right:1px solid var(--rule);}
+.seg h3{margin:0 0 8px; font-size:var(--text-title); font-family:var(--font-body);
+  font-weight:600; color:var(--ink);}
+.seg p{margin:0; color:var(--ink-soft); font-size:var(--text-sm); line-height:1.65;}
+.path{margin-top:32px; padding:24px 24px 20px;
+  background:linear-gradient(180deg, var(--paper-card), var(--paper-deep));
+  border:1px solid var(--rule); border-left:1px solid var(--blueprint);
+  box-shadow:inset 0 1px 0 var(--paper);}
+.path .label{font-family:var(--font-mono); font-size:var(--text-xs); color:var(--ink-soft);
+  font-weight:500; margin-bottom:14px; letter-spacing:0;}
+.path .flow{display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:var(--text-sm);
+  font-weight:600; color:var(--ink);}
+.path .node{background:var(--paper); border:1px solid var(--rule); padding:6px 14px;
+  font-weight:600; font-family:var(--font-kai); font-size:15px;
+  border-radius:2px; box-shadow:inset 0 0 0 1px var(--rule-30);}
+.path .arr{color:var(--ochre); font-weight:400; margin-inline:2px; font-family:var(--font-mono); font-size:11px;}
+.path .node.emph{border-color:var(--cinnabar); color:var(--cinnabar);}
+
+/* ===== 地图: 宣纸晕染 + 靛蓝海洋 + 朱砂国界 ===== */
+.chart{background:var(--paper-card);
+  box-shadow:0 12px 28px var(--ink-06), inset 0 1px 0 var(--paper);}
+.chart .bar{display:flex; align-items:baseline; justify-content:space-between; gap:20px;
+  flex-wrap:wrap; padding:18px 20px; border-bottom:1px solid var(--rule);}
+.chart .bar .t{font-family:var(--font-display); font-size:var(--text-lg); font-weight:500; color:var(--ink);}
+.chart .bar .t .cn{font-family:var(--font-brush); color:var(--cinnabar); margin-right:12px; font-weight:400;}
+.chart .bar .s{font-size:var(--text-xs); color:var(--ink-soft); max-width:56%;}
+.chart .frame{position:relative; background:
+  /* 靛蓝海洋晕染 */
+  radial-gradient(ellipse 80% 60% at 50% 40%, var(--sea-1), var(--sea-2)),
+  var(--sea-3);}
+.chart svg.map-svg{width:100%; height:auto; background:transparent;}
+/* 海洋: 靛蓝(替换原 rect 淡蓝) */
+.chart svg.map-svg > rect{fill:var(--sea-2);}
+.chart svg.map-svg .grid line{stroke:var(--blue-22); opacity:1;}
+/* 陆地: 宣纸色填 + 墨线描(水墨晕染) */
+.chart svg.map-svg .land{fill:var(--paper-land); stroke:var(--ink); stroke-width:0.7;
+  stroke-opacity:0.55; transition:stroke-opacity var(--dur-short) var(--ease-out);}
+.chart svg.map-svg .land:hover{stroke-opacity:0.9;}
+.chart svg.map-svg .land-label{fill:var(--ink-soft); font-family:var(--font-kai);
+  font-weight:500; letter-spacing:0; opacity:0.72; text-anchor:middle; font-size:11px;}
+.chart svg.map-svg .land-label.sm{font-size:8px; opacity:0.62;}
+.chart svg.map-svg .land-label.cn{fill:var(--cinnabar); opacity:0.88; font-weight:700;}
+.chart svg.map-svg .sea-label{fill:var(--blueprint); font-family:var(--font-kai);
+  font-weight:500; letter-spacing:0; opacity:0.62; text-anchor:middle; font-size:10px;
+  font-style:normal;}
+.chart svg.map-svg .sea-label.sm{font-size:7.5px;}
+/* 中国现疆: 朱砂淡染 + 朱砂细线(替换原红) */
+.chart svg.map-svg .cn-fill{fill:var(--cinnabar-09);}
+.chart svg.map-svg .cn-line{stroke:var(--cinnabar); stroke-width:0.9; stroke-dasharray:3 2.4;
+  stroke-linejoin:round; stroke-linecap:round; opacity:0.72;}
+.chart svg.map-svg .cn-line.nine{stroke-width:1.3; stroke-dasharray:none; opacity:0.9;}
+/* 航线: 分色实线 + 流动/生长动效 */
+.chart svg.map-svg .route{fill:none; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round;
+  opacity:0.92; filter:drop-shadow(0 1px 1px var(--ink-15));}
+.chart svg.map-svg .route.dim{opacity:0.12;}
+.chart svg.map-svg .route.hot{stroke-width:3.4; filter:drop-shadow(0 2px 3px var(--ink-24));}
+.chart svg.map-svg.flow .route{stroke-dasharray:14 10; animation:routeFlow 2.6s linear infinite;}
+@keyframes routeFlow{to{stroke-dashoffset:-48;}}
+.chart svg.map-svg .route.draw{stroke-dasharray:1000; stroke-dashoffset:1000;
+  animation:routeDraw 2.4s var(--ease-out) forwards;}
+@keyframes routeDraw{to{stroke-dashoffset:0;}}
+/* 港口: 墨点 + 宣纸描边 */
+.chart svg.map-svg .port circle{fill:var(--ink); stroke:var(--paper-card); stroke-width:1.5;}
+.chart svg.map-svg .port text{font-size:8px; fill:var(--ink); font-family:var(--font-kai);
+  font-weight:500; paint-order:stroke; stroke:var(--paper-card); stroke-width:2px; stroke-linejoin:round;}
+/* 起锚港(刘家港): 朱砂 */
+.chart svg.map-svg .start circle{fill:var(--cinnabar); stroke:var(--paper-card);}
+.chart svg.map-svg .start text{fill:var(--cinnabar); font-weight:700;}
+/* 信息条: 宣纸浮卡(替换原白浮卡) */
+.map-info{position:absolute; left:14px; top:14px; z-index:3;
+  background:var(--paper-card); border:1px solid var(--rule); border-left:1px solid var(--cinnabar);
+  padding:12px 14px; min-width:150px;
+  box-shadow:0 8px 20px var(--ink-12);}
+.map-info .vno{font-family:var(--font-kai); font-size:15px; font-weight:700;
+  color:var(--cinnabar); letter-spacing:0;}
+.map-info .vyr{font-family:var(--font-mono); font-size:var(--text-lg); color:var(--ink);
+  margin-top:4px; font-variant-numeric:tabular-nums; letter-spacing:0.02em;}
+.map-info .vpath{font-size:var(--text-xs); color:var(--ink-soft); margin-top:6px; line-height:1.6;}
+/* 控件: 卷轴轴头(紫檀木) */
+.controls{display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+  padding:14px 16px; border-top:1px solid var(--rule);
+  background:linear-gradient(180deg, var(--rule-14), transparent);}
+.controls button{display:inline-flex; align-items:center; gap:6px;
+  font-size:var(--text-sm); font-weight:600; font-family:var(--font-body);
+  color:var(--paper-card); background:var(--scroll-wood);
+  border:1.5px solid var(--scroll-wood); border-radius:3px; padding:9px 18px;
+  cursor:pointer; letter-spacing:0;
+  box-shadow:inset 0 1px 0 var(--bronze-40);
+  transition:background-color var(--dur-short) var(--ease-out),
+             transform var(--dur-short) var(--ease-out),
+             box-shadow var(--dur-short) var(--ease-out);}
+.controls button:hover{background:var(--wood-30); box-shadow:0 4px 10px var(--wood-shadow);}
+.controls button:active{transform:translateY(1px);}
+.controls button:disabled{opacity:.45; cursor:not-allowed; pointer-events:none;}
+.controls button.ghost{background:transparent; color:var(--scroll-wood);
+  border:1.5px solid var(--scroll-wood); box-shadow:none;}
+.controls button.ghost:hover{background:var(--wood-shadow2);}
+.controls .pgs{display:inline-flex; gap:6px; margin-left:auto; align-items:center;}
+.controls .pg{width:10px; height:10px; border-radius:50%; background:var(--rule);
+  cursor:pointer; transition:background-color var(--dur-short) var(--ease-out),
+    transform var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out);}
+.controls .pg:hover{background:var(--ink-fade);}
+.controls .pg.on{background:var(--cinnabar); transform:scale(1.25);
+  box-shadow:0 0 0 3px var(--cinnabar-14);}
+/* 图例: 卷轴装裱式 */
+.legend{display:flex; flex-wrap:wrap; gap:8px; padding:14px 16px;
+  border-top:1px solid var(--rule);}
+.legend .lg{--c:var(--v1); display:inline-flex; align-items:center; gap:8px;
+  font-size:var(--text-sm); font-weight:600; font-family:var(--font-kai); font-size:15px;
+  color:var(--ink-soft); background:transparent;
+  border:1px solid var(--rule); border-radius:2px;
+  padding:6px 12px 6px 10px; cursor:pointer; user-select:none;
+  transition:border-color var(--dur-short) var(--ease-out),
+             background-color var(--dur-short) var(--ease-out),
+             color var(--dur-short) var(--ease-out);
+  box-shadow:inset 0 0 0 1px var(--rule-30);}
+.legend .lg .sw{width:12px; height:12px; border-radius:50%; flex:none;
+  background:var(--c); box-shadow:inset 0 1px 2px var(--ink-28);}
+.legend .lg .yr{font-size:10.5px; font-weight:500; margin-left:2px;
+  font-family:var(--font-mono); color:var(--ink-fade);}
+.legend .lg:hover{border-color:var(--c); color:var(--ink);
+  box-shadow:inset 0 0 0 1px var(--c), 0 2px 6px var(--ink-08);}
+.legend .lg.active{border-color:var(--c); color:var(--ink);
+  background:color-mix(in srgb, var(--c) 8%, var(--paper-card));}
+.legend .lg.active .yr{color:var(--c);}
+.legend .lg.all{font-weight:700; --c:var(--ink);}
+.legend .lg.all .sw{border-radius:2px; transform:rotate(45deg); width:13px; height:13px;
+  background:var(--ink); box-shadow:none;}
+.chart .note{padding:14px 16px 18px; font-size:var(--text-xs); color:var(--ink-soft);
+  line-height:1.75; border-top:1px solid var(--rule);
+  font-family:var(--font-body);}
+.chart .note b{color:var(--cinnabar); font-weight:700;}
+
+/* ===== 意义: 朱砂方印序号 + ruled index ===== */
+.sig{border-top:2px solid var(--cinnabar);}
+.sig .it{display:grid; grid-template-columns:56px minmax(0,1fr); gap:18px;
+  padding:20px 0; border-bottom:1px solid var(--rule); align-items:start;}
+.sig .it .stamp{width:44px; height:44px; border:2px solid var(--cinnabar);
+  display:grid; place-items:center; border-radius:2px;
+  background:var(--cinnabar-05); color:var(--cinnabar);
+  font-family:var(--font-kai); font-size:18px; font-weight:700; letter-spacing:0;
+  transition:transform var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out);}
+.sig .it:hover .stamp{transform:translate(-2px,-2px);
+  box-shadow:3px 3px 0 var(--cinnabar-42);}
+.sig .it h3{margin:0 0 8px; font-family:var(--font-body); font-weight:600;
+  font-size:var(--text-title); color:var(--ink);}
+.sig .it p{margin:0; color:var(--ink-soft); font-size:var(--text-sm); line-height:1.7;
+  max-width:52ch;}
+
+/* ===== 卷轴收轴(页脚) ===== */
+footer{background:linear-gradient(180deg, var(--paper), var(--paper-deep));
+  border-top:1px solid var(--rule); padding-block:clamp(40px,6vw,64px);
+  position:relative; margin-top:0; color:var(--ink-soft);}
+footer::before{content:""; position:absolute; top:0; left:50%; transform:translateX(-50%);
+  width:64px; height:12px; border-radius:0 0 6px 6px;
+  background:linear-gradient(180deg, var(--scroll-wood), var(--wood-30));
+  box-shadow:0 4px 8px var(--wood-shadow); margin-top:-1px;}
+footer .wrap{display:flex; flex-direction:column; align-items:center; gap:10px; text-align:center;}
+footer .big{font-family:var(--font-brush); font-size:var(--text-lead);
+  color:var(--ink); letter-spacing:0.14em; font-weight:400;}
+footer .sub{font-size:var(--text-sm); color:var(--ink-soft); font-family:var(--font-kai);
+  letter-spacing:0;}
+
+/* ===== 响应式 ===== */
+@media (max-width:900px){
+  .mast .wrap{grid-template-columns:1fr; gap:24px;}
+  .axis{flex-direction:row; width:auto; padding-block:12px; gap:12px;}
+  .axis .title{writing-mode:horizontal-tb; text-orientation:mixed; font-size:1.5rem;
+    letter-spacing:0.24em; padding:0;}
+  .layout{grid-template-columns:minmax(0,1fr); gap:0; padding-block:24px;}
+  nav#sideNav{position:sticky; top:0; z-index:var(--z-sticky);
+    background:var(--paper); border-right:0; border-bottom:1px solid var(--rule);
+    padding:0 var(--gutter); max-height:none; overflow-x:auto;
+    flex-direction:row; gap:0; margin-top:8px; margin-bottom:16px;}
+  nav#sideNav .head{display:none;}
+  nav#sideNav a{white-space:nowrap; flex:0 0 auto; border-left:0;
+    border-bottom:2px solid transparent; padding:12px 14px;}
+  nav#sideNav a.active{border-bottom-color:var(--cinnabar); background:transparent;}
+  main{max-width:none;}
+  .seals{gap:12px;}
+  .seal-fig{min-width:0; flex:1 1 40%;}
+}
 @media (max-width:640px){
   .segs{grid-template-columns:1fr;}
   .seg:nth-child(odd){border-right:0;}
+  .sig .it{grid-template-columns:44px minmax(0,1fr); gap:14px;}
+  .log{padding-left:28px;}
+  .log::before{left:12px;}
+  .log .row::before{left:-22px;}
 }
-.path{margin-top:34px; background:var(--color-paper-2); border:1px solid var(--color-rule); border-left:2px solid var(--color-accent); padding:22px 24px;}
-.path .label{font-family:var(--font-outlier); font-size:var(--text-xs); color:var(--color-muted); font-weight:500; margin-bottom:14px; letter-spacing:0;}
-.path .flow{display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:var(--text-sm); font-weight:600; color:var(--color-ink);}
-.path .node{background:var(--color-paper-3); border:1px solid var(--color-rule); padding:6px 13px; font-weight:600;}
-.path .arr{color:var(--color-accent); font-weight:400;}
-.path .node.emph{border-color:var(--color-accent); color:var(--color-accent);}
-
-/* ===== the chart · line work for a map of real places ===== */
-.chart{border:1px solid var(--color-rule); background:var(--color-paper-2); }
-.chart .bar{display:flex; align-items:baseline; justify-content:space-between; gap:18px; flex-wrap:wrap;
-  padding:18px 22px; border-bottom:1px solid var(--color-rule);}
-.chart .bar .t{font-family:var(--font-display); font-size:var(--text-lg); color:var(--color-ink);}
-.chart .bar .s{font-size:var(--text-xs); color:var(--color-muted); max-width:52%;}
-.chart .frame{position:relative;}
-.chart svg.map-svg{width:100%; height:auto; background:transparent;}
-/* recast the sea + land as unfilled chartreuse line work on leaf green */
-.chart svg.map-svg > rect{fill:var(--color-paper-2);}
-.chart svg.map-svg .grid line{stroke:color-mix(in oklab, var(--color-ink) 8%, transparent); opacity:1;}
-.chart svg.map-svg .land{fill:none; stroke:var(--color-accent); stroke-width:1.1; stroke-opacity:0.55; transition:stroke-opacity var(--dur-short) var(--ease-out);}
-.chart svg.map-svg .land-label{fill:var(--color-ink); font-family:var(--font-body); font-weight:700; letter-spacing:0; opacity:0.42; text-anchor:middle; font-size:11px;}
-.chart svg.map-svg .land-label.sm{font-size:7.5px; opacity:0.34;}
-.chart svg.map-svg .land-label.cn{fill:var(--color-cn); opacity:0.85;}
-.chart svg.map-svg .sea-label{fill:var(--color-ink-2); font-family:var(--font-body); font-weight:600; letter-spacing:0; opacity:0.5; text-anchor:middle; font-size:10px; font-style:italic;}
-.chart svg.map-svg .sea-label.sm{font-size:7px;}
-.chart svg.map-svg .cn-fill{fill:var(--color-cn-fill); stroke:none;}
-.chart svg.map-svg .cn-line{stroke:var(--color-cn); stroke-width:0.9; stroke-dasharray:3 2.4; stroke-linejoin:round; stroke-linecap:round; opacity:0.8;}
-.chart svg.map-svg .cn-line.nine{stroke-width:1.3; stroke-dasharray:none; opacity:0.9;}
-.chart svg.map-svg .route{fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; opacity:0.9;}
-.chart svg.map-svg .route.dim{opacity:0.08;}
-.chart svg.map-svg .route.hot{stroke-width:3.2;}
-.chart svg.map-svg.flow .route{stroke-dasharray:14 10; animation:routeFlow 2.6s linear infinite;}
-@keyframes routeFlow{to{stroke-dashoffset:-48;}}
-.chart svg.map-svg .route.draw{stroke-dasharray:1000; stroke-dashoffset:1000; animation:routeDraw 2.4s var(--ease-out) forwards;}
-@keyframes routeDraw{to{stroke-dashoffset:0;}}
-.chart svg.map-svg .port circle{fill:var(--color-ink); stroke:var(--color-paper-2); stroke-width:1.4;}
-.chart svg.map-svg .port text{font-size:7.5px; fill:var(--color-ink); font-family:var(--font-body); font-weight:600;
-  paint-order:stroke; stroke:var(--color-paper-2); stroke-width:1.8px; stroke-linejoin:round;}
-.chart svg.map-svg .start circle{fill:var(--color-accent); stroke:var(--color-accent-ink);}
-.chart svg.map-svg .start text{fill:var(--color-accent);}
-/* the running voyage readout, upper-left of the chart */
-.map-info{position:absolute; left:14px; top:14px; z-index:3;
-  background:var(--color-paper-2); border:1px solid var(--color-rule); border-left:2px solid var(--color-accent);
-  padding:10px 14px; min-width:150px;}
-.map-info .vno{font-family:var(--font-body); font-size:var(--text-xs); font-weight:700; color:var(--color-accent); letter-spacing:0;}
-.map-info .vyr{font-family:var(--font-display); font-size:var(--text-lg); color:var(--color-ink); margin-top:3px; font-variant-numeric:tabular-nums; letter-spacing:0.02em;}
-.map-info .vpath{font-size:var(--text-xs); color:var(--color-muted); margin-top:5px; line-height:1.5;}
-/* controls · Hedgerow pill pair */
-.controls{display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:14px 16px; border-top:1px solid var(--color-rule);}
-.controls button{display:inline-flex; align-items:center; gap:6px; font-size:var(--text-sm); font-weight:700;
-  font-family:var(--font-body); color:var(--color-accent-ink); background:var(--color-accent);
-  border:1.5px solid var(--color-accent); border-radius:var(--radius-pill); padding:9px 18px; cursor:pointer;
-  transition:background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out);}
-.controls button:hover{background:var(--color-accent-2); border-color:var(--color-accent-2);}
-.controls button:active{transform:translateY(1px);}
-.controls button:disabled{opacity:.45; cursor:not-allowed; pointer-events:none;}
-.controls button.ghost{background:transparent; color:var(--color-accent);}
-.controls button.ghost:hover{background:color-mix(in oklab, var(--color-accent) 14%, transparent);}
-.controls .pgs{display:inline-flex; gap:6px; margin-left:auto;}
-.controls .pg{width:9px; height:9px; border-radius:2px; background:var(--color-rule); cursor:pointer; transition:background-color var(--dur-short) var(--ease-out), transform var(--dur-short) var(--ease-out);}
-.controls .pg:hover{background:var(--color-muted);}
-.controls .pg.on{background:var(--color-accent); transform:scale(1.25);}
-/* the legend · one line per voyage, the swatch carries the route colour */
-.legend{display:flex; flex-wrap:wrap; gap:9px; padding:14px 16px; border-top:1px solid var(--color-rule);}
-.legend .lg{--c:var(--color-v1); display:inline-flex; align-items:center; gap:8px; font-size:var(--text-sm); font-weight:600;
-  color:var(--color-ink-2); background:transparent; border:1px solid var(--color-rule); border-radius:var(--radius-pill);
-  padding:6px 14px 6px 10px; cursor:pointer; user-select:none; transition:border-color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);}
-.legend .lg .sw{width:11px; height:11px; border-radius:50%; flex:none; background:var(--c); box-shadow:0 0 0 2px var(--color-paper-2), 0 0 0 3px var(--c);}
-.legend .lg .yr{font-size:var(--text-xs); font-weight:600; margin-left:2px; font-family:var(--font-outlier); color:var(--color-muted);}
-.legend .lg:hover{border-color:var(--c); color:var(--color-ink);}
-.legend .lg.active{border-color:var(--c); color:var(--color-ink);}
-.legend .lg.active .yr{color:var(--c);}
-.legend .lg.active .sw{box-shadow:0 0 0 2px var(--c), 0 0 0 3px var(--color-paper-2);}
-.legend .lg.all{font-weight:700; --c:var(--color-ink);}
-.legend .lg.all .sw{border-radius:3px; transform:rotate(45deg); width:12px; height:12px;
-  background:var(--color-accent);}
-.chart .note{padding:14px 16px 20px; font-size:var(--text-xs); color:var(--color-muted); line-height:1.7; border-top:1px solid var(--color-rule);}
-
-/* ===== significance · ruled index, no emoji ===== */
-.sig{border-top:1.5px solid var(--color-accent);}
-.sig .it{display:grid; grid-template-columns:48px minmax(0,1fr); gap:16px; padding:20px 0; border-bottom:1px solid var(--color-rule);}
-.sig .it .n{font-family:var(--font-display); font-size:var(--text-title); color:var(--color-accent); font-variant-numeric:tabular-nums; line-height:1.1;}
-.sig .it h3{margin:0 0 8px; font-family:var(--font-body); font-weight:700; font-size:var(--text-title); color:var(--color-ink); text-wrap:balance;}
-.sig .it p{margin:0; color:var(--color-ink-2); font-size:var(--text-sm); line-height:1.62; max-width:60ch;}
-@media (max-width:640px){ .sig .it{grid-template-columns:34px minmax(0,1fr);} }
-
-/* ===== footer mast ===== */
-footer{background:var(--color-paper-2); color:var(--color-ink-2); border-top:1px solid var(--color-rule); padding-block:clamp(40px,6vw,64px); margin-top:0;}
-footer .wrap{display:flex; flex-direction:column; gap:8px;}
-footer .big{font-family:var(--font-display); font-size:var(--text-lead); color:var(--color-ink); letter-spacing:0.02em;}
-footer .sub{font-size:var(--text-sm); color:var(--color-muted);}
-
 @media (prefers-reduced-motion: reduce){
   html{scroll-behavior:auto;}
-  *,*::before,*::after{animation-duration:0.01ms !important; animation-iteration-count:1 !important; transition-duration:0.01ms !important;}
+  *,*::before,*::after{animation-duration:0.01ms !important;
+    animation-iteration-count:1 !important; transition-duration:0.01ms !important;}
   .chart svg.map-svg.flow .route{stroke-dasharray:none;}
 }
 </style>
@@ -288,17 +463,33 @@ footer .sub{font-size:var(--text-sm); color:var(--color-muted);}
 
 <header class="mast">
   <div class="wrap">
-    <div class="brand">
-      <span class="mark">中国古代全览 · <b>历史科普</b></span>
-      <span class="est">1405 至 1433</span>
+    <div class="axis" aria-hidden="true">
+      <div class="rod"></div>
+      <div class="title">大明 · 永乐</div>
+      <div class="seal">印</div>
+      <div class="rod bottom"></div>
     </div>
-    <h1>郑和下西洋</h1>
-    <p class="lead">十五世纪世界航海史上的远洋远征。七次远航串联亚非诸港，比欧洲大航海早了数十年。</p>
-    <div class="figures" role="list" aria-label="航程概览">
-      <div role="listitem"><span class="k">起始</span><span class="v num">1405</span></div>
-      <div role="listitem"><span class="k">远航次数</span><span class="v accent num">7</span></div>
-      <div role="listitem"><span class="k">历时</span><span class="v num">28 <small>年</small></span></div>
-      <div role="listitem"><span class="k">最远抵达</span><span class="v">东非</span></div>
+    <div class="head">
+            <h1>郑和下西洋</h1>
+      <p class="lead">十五世纪世界航海史上的远洋远征。船队七度扬帆, 最远抵东非木骨都束, 比欧洲大航海早了数十年。</p>
+      <div class="seals" role="list" aria-label="航程概览">
+        <div class="seal-fig ochre" role="listitem">
+          <span class="k">起始</span>
+          <span class="v num">1405</span>
+        </div>
+        <div class="seal-fig" role="listitem">
+          <span class="k">远航次数</span>
+          <span class="v cn">七</span>
+        </div>
+        <div class="seal-fig blue" role="listitem">
+          <span class="k">历时</span>
+          <span class="v num">28<small>年</small></span>
+        </div>
+        <div class="seal-fig" role="listitem">
+          <span class="k">最远抵达</span>
+          <span class="v">东非</span>
+        </div>
+      </div>
     </div>
   </div>
 </header>
@@ -308,11 +499,11 @@ footer .sub{font-size:var(--text-sm); color:var(--color-muted);}
 
 <nav id="sideNav" aria-label="目录">
   <div class="head">目录</div>
-  <a href="#bg"><span class="no">01</span>基本背景</a>
-  <a href="#timeline"><span class="no">02</span>七下西洋时间线</a>
-  <a href="#route"><span class="no">03</span>核心航线</a>
-  <a href="#map"><span class="no">04</span>航海地图</a>
-  <a href="#meaning"><span class="no">05</span>历史意义</a>
+  <a href="#bg"><span class="no">一</span>基本背景</a>
+  <a href="#timeline"><span class="no">二</span>七下西洋</a>
+  <a href="#route"><span class="no">三</span>核心航线</a>
+  <a href="#map"><span class="no">四</span>航海地图</a>
+  <a href="#meaning"><span class="no">五</span>历史意义</a>
 </nav>
 
 <main>
@@ -323,60 +514,67 @@ footer .sub{font-size:var(--text-sm); color:var(--color-muted);}
       <span class="en">Background</span>
     </div>
     <div class="card">
-      <p>郑和下西洋,是明朝初年由航海家
-        <span class="kw" tabindex="0">郑和<span class="tooltip">郑和(1371-1433),本姓马,小名三保,云南人,回族。明成祖朱棣的亲信宦官,被赐姓"郑",世称"三保太监"。他是七次远航船队的最高统帅。</span></span>
+      <p>郑和下西洋, 是明朝初年由航海家
+        <span class="kw" tabindex="0">郑和<span class="tooltip">郑和(1371 至 1433), 本姓马, 小名三保, 云南人, 回族。明成祖朱棣的亲信宦官, 被赐姓"郑", 世称"三保太监"。他是七次远航船队的最高统帅。</span></span>
         率领庞大船队进行的七次大规模远洋航行。这里的
-        <span class="kw" tabindex="0">"西洋"<span class="tooltip">明代以今文莱(婆罗洲)以西的海域为"西洋",以东为"东洋"。郑和船队的活动范围主要在西洋,即南海以西、印度洋一带。</span></span>
-        ,指的是当时中国南海以西的海域,涵盖东南亚、南亚、阿拉伯半岛乃至非洲东海岸的广大地区。</p>
+        <span class="kw" tabindex="0">"西洋"<span class="tooltip">明代以今文莱(婆罗洲)以西的海域为"西洋", 以东为"东洋"。郑和船队的活动范围主要在西洋, 即南海以西、印度洋一带。</span></span>
+        , 指的是当时中国南海以西的海域, 涵盖东南亚、南亚、阿拉伯半岛乃至非洲东海岸的广大地区。</p>
       <p>这一壮举发生在
-        <span class="kw" tabindex="0">明成祖<span class="tooltip">明成祖朱棣(1360-1424),年号"永乐"。他通过靖难之役夺取皇位,在位期间国力强盛,迁都北京、编修《永乐大典》,并派遣郑和远航。</span></span>
-        在位的永乐年间,以及后来明宣宗时期。明朝初期国力强盛、经济繁荣、造船与航海技术领先世界,为远航提供了坚实基础。出航的目的兼具多重考量:宣扬国威、建立和发展与海外各国的
-        <span class="kw" tabindex="0">朝贡贸易<span class="tooltip">古代中国与周边国家的一种官方往来制度:外国遣使来华"朝贡"方物,中国则"回赐"丰厚礼物并允许通商,以建立宗藩与外交关系。</span></span>
-        关系、搜寻海外珍宝,同时加强明朝与西洋各国的政治与经济联系。</p>
-      <p>郑和船队规模空前。据史料记载,首航即有大小船只两百余艘、随行人员两万七千余人,其中最大的
-        <span class="kw" tabindex="0">宝船<span class="tooltip">郑和船队中最大的主力海船,称"宝船",意为"运宝之船"。据《明史》等记载,大号宝船长约四十四丈、宽十八丈,是当时世界上最大的木帆船。</span></span>
-        是当时世界上规模最大、技术最先进的远洋木帆船,充分体现了明代高超的造船工艺和航海组织能力。</p>
+        <span class="kw" tabindex="0">明成祖<span class="tooltip">明成祖朱棣(1360 至 1424), 年号"永乐"。他通过靖难之役夺取皇位, 在位期间国力强盛, 迁都北京、编修《永乐大典》, 并派遣郑和远航。</span></span>
+        在位的永乐年间, 以及后来明宣宗时期。明朝初期国力强盛、经济繁荣、造船与航海技术领先世界, 为远航提供了坚实基础。出航的目的兼具多重考量: 宣扬国威、建立和发展与海外各国的
+        <span class="kw" tabindex="0">朝贡贸易<span class="tooltip">古代中国与周边国家的一种官方往来制度: 外国遣使来华"朝贡"方物, 中国则"回赐"丰厚礼物并允许通商, 以建立宗藩与外交关系。</span></span>
+        关系、搜寻海外珍宝, 同时加强明朝与西洋各国的政治与经济联系。</p>
+      <p>郑和船队规模空前。据史料记载, 首航即有大小船只两百余艘、随行人员两万七千余人, 其中最大的
+        <span class="kw" tabindex="0">宝船<span class="tooltip">郑和船队中最大的主力海船, 称"宝船", 意为"运宝之船"。据《明史》等记载, 大号宝船长约四十四丈、宽十八丈, 是当时世界上最大的木帆船。</span></span>
+        是当时世界上规模最大、技术最先进的远洋木帆船, 充分体现了明代高超的造船工艺和航海组织能力。</p>
     </div>
   </section>
 
   <section id="timeline" class="sec">
     <div class="sec">
-      <h2>七下西洋时间线</h2>
-      <span class="en">Timeline</span>
+      <h2>七下西洋</h2>
+      <span class="en">Timeline of the Seven Voyages</span>
     </div>
     <div class="card">
       <div class="log" role="list" aria-label="七次远航时间线">
         <div class="row" role="listitem">
-          <span class="yr"><b>第一次</b>1405-1407</span><span class="ttl">首航启程</span>
-          <p>永乐三年从江苏太仓刘家港出发,经占城、爪哇、苏门答腊,远抵
-            <span class="kw" tabindex="0">古里<span class="tooltip">古里(Calicut),今印度西南海岸的科泽科德,是当时印度洋上重要的贸易港口,郑和多次以此为重要中转和折返地。</span></span>(今印度卡利卡特)后返航,途中在旧港剿灭海盗陈祖义。</p>
+          <span class="yr"><b>第一次</b>1405 至 1407</span>
+          <span class="ttl">首航启程</span>
+          <p>永乐三年从江苏太仓刘家港出发, 经占城、爪哇、苏门答腊, 远抵
+            <span class="kw" tabindex="0">古里<span class="tooltip">古里(Calicut), 今印度西南海岸的科泽科德, 是当时印度洋上重要的贸易港口, 郑和多次以此为重要中转和折返地。</span></span>(今印度卡利卡特)后返航, 途中在旧港剿灭海盗陈祖义。</p>
         </div>
         <div class="row" role="listitem">
-          <span class="yr"><b>第二次</b>1407-1409</span><span class="ttl">再赴西洋</span>
-          <p>主要访问占城、爪哇、暹罗、古里等地,进一步巩固与南亚、东南亚各国的友好往来与贸易关系。</p>
+          <span class="yr"><b>第二次</b>1407 至 1409</span>
+          <span class="ttl">再赴西洋</span>
+          <p>主要访问占城、爪哇、暹罗、古里等地, 进一步巩固与南亚、东南亚各国的友好往来与贸易关系。</p>
         </div>
         <div class="row" role="listitem">
-          <span class="yr"><b>第三次</b>1409-1411</span><span class="ttl">经略要冲</span>
-          <p>到访满剌加(马六甲)、锡兰(斯里兰卡)等地,在
-            <span class="kw" tabindex="0">满剌加<span class="tooltip">满剌加即今马来西亚马六甲,扼守马六甲海峡。郑和在此设立"官厂"(仓库与中转基地),使其成为船队往返印度洋的关键补给站。</span></span>
+          <span class="yr"><b>第三次</b>1409 至 1411</span>
+          <span class="ttl">经略要冲</span>
+          <p>到访满剌加(马六甲)、锡兰(斯里兰卡)等地, 在
+            <span class="kw" tabindex="0">满剌加<span class="tooltip">满剌加即今马来西亚马六甲, 扼守马六甲海峡。郑和在此设立"官厂"(仓库与中转基地), 使其成为船队往返印度洋的关键补给站。</span></span>
             设立官厂作为补给与中转基地。</p>
         </div>
         <div class="row" role="listitem">
-          <span class="yr"><b>第四次</b>1413-1415</span><span class="ttl">远涉波斯</span>
-          <p>航程首次越过印度,抵达波斯湾的
-            <span class="kw" tabindex="0">忽鲁谟斯<span class="tooltip">忽鲁谟斯即今霍尔木兹(Hormuz),位于波斯湾出口,是连接东西方的海上贸易枢纽,也是郑和船队向西航行的重要终点之一。</span></span>(今霍尔木兹),并分船队到达东非沿岸,带回长颈鹿等异域珍奇。</p>
+          <span class="yr"><b>第四次</b>1413 至 1415</span>
+          <span class="ttl">远涉波斯</span>
+          <p>航程首次越过印度, 抵达波斯湾的
+            <span class="kw" tabindex="0">忽鲁谟斯<span class="tooltip">忽鲁谟斯即今霍尔木兹(Hormuz), 位于波斯湾出口, 是连接东西方的海上贸易枢纽, 也是郑和船队向西航行的重要终点之一。</span></span>(今霍尔木兹), 并分船队到达东非沿岸, 带回长颈鹿等异域珍奇。</p>
         </div>
         <div class="row" role="listitem">
-          <span class="yr"><b>第五次</b>1417-1419</span><span class="ttl">远达东非</span>
-          <p>护送多国使节回国,船队抵达阿拉伯半岛的阿丹(亚丁)以及东非的木骨都束、麻林等地。</p>
+          <span class="yr"><b>第五次</b>1417 至 1419</span>
+          <span class="ttl">远达东非</span>
+          <p>护送多国使节回国, 船队抵达阿拉伯半岛的阿丹(亚丁)以及东非的木骨都束、麻林等地。</p>
         </div>
         <div class="row" role="listitem">
-          <span class="yr"><b>第六次</b>1421-1422</span><span class="ttl">广送诸使</span>
-          <p>继续护送各国使臣返国,遍访东南亚、南亚、阿拉伯及东非诸国,巩固既有航线与邦交。</p>
+          <span class="yr"><b>第六次</b>1421 至 1422</span>
+          <span class="ttl">广送诸使</span>
+          <p>继续护送各国使臣返国, 遍访东南亚、南亚、阿拉伯及东非诸国, 巩固既有航线与邦交。</p>
         </div>
         <div class="row" role="listitem">
-          <span class="yr"><b>第七次</b>1431-1433</span><span class="ttl">最后远航</span>
-          <p>明宣宗时再度出海,这是规模最大的一次远航。郑和在归途中病逝于古里一带,船队由众将率领返回,七下西洋就此落下帷幕。</p>
+          <span class="yr"><b>第七次</b>1431 至 1433</span>
+          <span class="ttl">最后远航</span>
+          <p>明宣宗时再度出海, 这是规模最大的一次远航。郑和在归途中病逝于古里一带, 船队由众将率领返回, 七下西洋就此落下帷幕。</p>
         </div>
       </div>
     </div>
@@ -388,14 +586,14 @@ footer .sub{font-size:var(--text-sm); color:var(--color-muted);}
       <span class="en">Maritime Routes</span>
     </div>
     <div class="card">
-      <p style="max-width:none;">郑和船队以中国东南沿海为起点,沿着成熟的季风航路向西穿越南海、马六甲海峡,进入辽阔的印度洋,最远抵达阿拉伯半岛和非洲东海岸。整条航线串联起当时世界上最繁忙的海上贸易网络。</p>
+      <p style="max-width:none;">郑和船队以中国东南沿海为起点, 沿着成熟的季风航路向西穿越南海、马六甲海峡, 进入辽阔的印度洋, 最远抵达阿拉伯半岛和非洲东海岸。整条航线串联起当时世界上最繁忙的海上贸易网络。</p>
       <div class="segs" role="list" aria-label="航线分段">
-        <div class="seg" role="listitem"><span class="n">01</span><h3>起航地</h3><p>江苏太仓<span class="kw" tabindex="0">刘家港<span class="tooltip">刘家港位于今江苏太仓,明代是长江口的重要港口,船队在此集结、补给后正式出海,被称为"天下第一码头"。</span></span>集结,经福建长乐五虎门候风出洋。</p></div>
-        <div class="seg" role="listitem"><span class="n">02</span><h3>南海段</h3><p>沿途经过占城(越南)、爪哇、旧港、苏门答腊等东南亚要地。</p></div>
-        <div class="seg" role="listitem"><span class="n">03</span><h3>海峡枢纽</h3><p>穿越马六甲海峡,以满剌加为补给中转的核心基地。</p></div>
-        <div class="seg" role="listitem"><span class="n">04</span><h3>印度洋段</h3><p>跨越印度洋,抵达锡兰、古里等南亚重要港口。</p></div>
-        <div class="seg" role="listitem"><span class="n">05</span><h3>西亚段</h3><p>北上波斯湾忽鲁谟斯、阿拉伯半岛的阿丹、天方(麦加)。</p></div>
-        <div class="seg" role="listitem"><span class="n">06</span><h3>东非段</h3><p>分船队最远到达<span class="kw" tabindex="0">木骨都束<span class="tooltip">木骨都束即今索马里首都摩加迪沙一带,是郑和船队在非洲东海岸到达的最远地区之一,标志着航程的西端极限。</span></span>、麻林(今肯尼亚一带)。</p></div>
+        <div class="seg" role="listitem"><h3>起航地</h3><p>江苏太仓<span class="kw" tabindex="0">刘家港<span class="tooltip">刘家港位于今江苏太仓, 明代是长江口的重要港口, 船队在此集结、补给后正式出海, 被称为"天下第一码头"。</span></span>集结, 经福建长乐五虎门候风出洋。</p></div>
+        <div class="seg" role="listitem"><h3>南海段</h3><p>沿途经过占城(越南)、爪哇、旧港、苏门答腊等东南亚要地。</p></div>
+        <div class="seg" role="listitem"><h3>海峡枢纽</h3><p>穿越马六甲海峡, 以满剌加为补给中转的核心基地。</p></div>
+        <div class="seg" role="listitem"><h3>印度洋段</h3><p>跨越印度洋, 抵达锡兰、古里等南亚重要港口。</p></div>
+        <div class="seg" role="listitem"><h3>西亚段</h3><p>北上波斯湾忽鲁谟斯、阿拉伯半岛的阿丹、天方(麦加)。</p></div>
+        <div class="seg" role="listitem"><h3>东非段</h3><p>分船队最远到达<span class="kw" tabindex="0">木骨都束<span class="tooltip">木骨都束即今索马里首都摩加迪沙一带, 是郑和船队在非洲东海岸到达的最远地区之一, 标志着航程的西端极限。</span></span>、麻林(今肯尼亚一带)。</p></div>
       </div>
       <div class="path">
         <div class="label">主航线示意</div>
@@ -416,12 +614,12 @@ footer .sub{font-size:var(--text-sm); color:var(--color-muted);}
   <section id="map" class="sec">
     <div class="sec">
       <h2>七下西洋航海地图</h2>
-      <span class="en">Voyage Map</span>
+      <span class="en">Voyage Map · Equal Graticule Projection</span>
     </div>
     <div class="chart">
       <div class="bar">
-        <span class="t">郑和七下西洋航线总图</span>
-        <span class="s">等距经纬度投影,真实国界轮廓。可自动轮播逐次回放,或点图例单独查看某一次航程。</span>
+        <span class="t"><span class="cn">航</span>郑和七下西洋航线总图</span>
+        <span class="s">等距经纬度投影, 真实国界轮廓。可自动轮播逐次回放, 或点图例单独查看某一次航程。</span>
       </div>
       <div class="frame">
       <div class="map-info" id="mapInfo" hidden>
@@ -496,15 +694,15 @@ footer .sub{font-size:var(--text-sm); color:var(--color-muted);}
 
       <div class="legend" id="legend" role="group" aria-label="航线图例">
         <span class="lg all active" data-v="all"><span class="sw"></span>全部显示</span>
-        <span class="lg" data-v="1" style="--c:var(--color-v1)"><span class="sw"></span>第一次<span class="yr">1405-07</span></span>
-        <span class="lg" data-v="2" style="--c:var(--color-v2)"><span class="sw"></span>第二次<span class="yr">1407-09</span></span>
-        <span class="lg" data-v="3" style="--c:var(--color-v3)"><span class="sw"></span>第三次<span class="yr">1409-11</span></span>
-        <span class="lg" data-v="4" style="--c:var(--color-v4)"><span class="sw"></span>第四次<span class="yr">1413-15</span></span>
-        <span class="lg" data-v="5" style="--c:var(--color-v5)"><span class="sw"></span>第五次<span class="yr">1417-19</span></span>
-        <span class="lg" data-v="6" style="--c:var(--color-v6)"><span class="sw"></span>第六次<span class="yr">1421-22</span></span>
-        <span class="lg" data-v="7" style="--c:var(--color-v7)"><span class="sw"></span>第七次<span class="yr">1431-33</span></span>
+        <span class="lg" data-v="1" style="--c:var(--v1)"><span class="sw"></span>第一次<span class="yr">1405-07</span></span>
+        <span class="lg" data-v="2" style="--c:var(--v2)"><span class="sw"></span>第二次<span class="yr">1407-09</span></span>
+        <span class="lg" data-v="3" style="--c:var(--v3)"><span class="sw"></span>第三次<span class="yr">1409-11</span></span>
+        <span class="lg" data-v="4" style="--c:var(--v4)"><span class="sw"></span>第四次<span class="yr">1413-15</span></span>
+        <span class="lg" data-v="5" style="--c:var(--v5)"><span class="sw"></span>第五次<span class="yr">1417-19</span></span>
+        <span class="lg" data-v="6" style="--c:var(--v6)"><span class="sw"></span>第六次<span class="yr">1421-22</span></span>
+        <span class="lg" data-v="7" style="--c:var(--v7)"><span class="sw"></span>第七次<span class="yr">1431-33</span></span>
       </div>
-      <p class="note">说明:世界地图采用真实国界轮廓(等距经纬度投影);中国现今疆域以红色细虚线示意,含台湾岛及南海九段线(仅作位置指引,非精确划界)。各次航线严格穿过真实经纬度换算后的港口节点;默认航线呈流动效果,点击「自动轮播」可按 1405-1433 的时间顺序逐次生长回放,亦可用上/下一次切换或点击图例单独查看。</p>
+      <p class="note">说明: 世界地图采用真实国界轮廓(等距经纬度投影); 中国现今疆域以<b>朱砂细虚线</b>示意, 含台湾岛及南海九段线(仅作位置指引, 非精确划界)。各次航线严格穿过真实经纬度换算后的港口节点; 默认航线呈流动效果, 点击「自动轮播」可按 1405 至 1433 的时间顺序逐次生长回放, 亦可用上/下一次切换或点击图例单独查看。</p>
     </div>
   </section>
 
@@ -514,12 +712,12 @@ footer .sub{font-size:var(--text-sm); color:var(--color-muted);}
       <span class="en">Significance</span>
     </div>
     <div class="sig" role="list" aria-label="历史意义">
-      <div class="it" role="listitem"><span class="n">01</span><div><h3>世界航海史的里程碑</h3><p>七下西洋比欧洲哥伦布、达·伽马的远航早数十年,在规模、技术与组织上都堪称当时世界之最,是15世纪航海史上的空前壮举。</p></div></div>
-      <div class="it" role="listitem"><span class="n">02</span><div><h3>促进中外友好交往</h3><p>船队以和平方式访问亚非三十多个国家和地区,建立并发展了广泛的外交与朝贡贸易关系,树立了和平交往的典范。</p></div></div>
-      <div class="it" role="listitem"><span class="n">03</span><div><h3>展现先进的造船与航海技术</h3><p>巨型宝船、罗盘导航、牵星过洋等技术,集中体现了明代中国领先世界的造船工艺和远洋航行能力。</p></div></div>
-      <div class="it" role="listitem"><span class="n">04</span><div><h3>留下宝贵的史地资料</h3><p>随行人员撰写的《瀛涯胜览》《星槎胜览》等著作,记录了沿途各国的风土人情与地理物产,是珍贵的历史地理文献。</p></div></div>
-      <div class="it" role="listitem"><span class="n">05</span><div><h3>推动经济文化交流</h3><p>中国的丝绸、瓷器、茶叶远销海外,香料、珍宝、动植物等传入国内,促进了沿线各地的物产流通与文化互鉴。</p></div></div>
-      <div class="it" role="listitem"><span class="n">06</span><div><h3>扩大中国的国际影响</h3><p>远航极大提升了明朝在亚非地区的声望与影响力,巩固了海上交通网络,在中外关系史上写下了浓墨重彩的一笔。</p></div></div>
+      <div class="it" role="listitem"><span class="stamp">一</span><div><h3>世界航海史的里程碑</h3><p>七下西洋比欧洲哥伦布、达·伽马的远航早数十年, 在规模、技术与组织上都堪称当时世界之最, 是15世纪航海史上的空前壮举。</p></div></div>
+      <div class="it" role="listitem"><span class="stamp">二</span><div><h3>促进中外友好交往</h3><p>船队以和平方式访问亚非三十多个国家和地区, 建立并发展了广泛的外交与朝贡贸易关系, 树立了和平交往的典范。</p></div></div>
+      <div class="it" role="listitem"><span class="stamp">三</span><div><h3>展现先进的造船与航海技术</h3><p>巨型宝船、罗盘导航、牵星过洋等技术, 集中体现了明代中国领先世界的造船工艺和远洋航行能力。</p></div></div>
+      <div class="it" role="listitem"><span class="stamp">四</span><div><h3>留下宝贵的史地资料</h3><p>随行人员撰写的《瀛涯胜览》《星槎胜览》等著作, 记录了沿途各国的风土人情与地理物产, 是珍贵的历史地理文献。</p></div></div>
+      <div class="it" role="listitem"><span class="stamp">五</span><div><h3>推动经济文化交流</h3><p>中国的丝绸、瓷器、茶叶远销海外, 香料、珍宝、动植物等传入国内, 促进了沿线各地的物产流通与文化互鉴。</p></div></div>
+      <div class="it" role="listitem"><span class="stamp">六</span><div><h3>扩大中国的国际影响</h3><p>远航极大提升了明朝在亚非地区的声望与影响力, 巩固了海上交通网络, 在中外关系史上写下了浓墨重彩的一笔。</p></div></div>
     </div>
   </section>
 
@@ -530,8 +728,8 @@ footer .sub{font-size:var(--text-sm); color:var(--color-muted);}
 
 <footer>
   <div class="wrap">
-    <div class="big">郑和下西洋 · 1405-1433</div>
-    <div class="sub">七次远航,跨越亚非,和平交往的海上传奇。</div>
+    <div class="big">郑和下西洋 · 1405 至 1433</div>
+    <div class="sub">七次远航, 跨越亚非, 和平交往的海上传奇</div>
   </div>
 </footer>
 
