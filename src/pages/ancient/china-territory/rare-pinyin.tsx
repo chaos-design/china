@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Fragment } from "react";
 
 /**
  * 生僻字 / 奇异字注音：只覆盖本页人物名与古地名中确实难读的字，
@@ -74,13 +75,25 @@ export function rarePinyinOf(text: string): string[] {
   return result;
 }
 
-/** 带注音的名字：原名旁直接补「(pinyin)」，不重复生僻字本身。 */
+/** 带注音的名字：每个生僻字后紧跟其注音（小字、不折行），如「逄(páng)」；
+ *  多个生僻字各注各的，紧跟在对应字后，不集中在末尾。 */
 export function RareName({ name }: { name: string }): ReactNode {
-  const pinyin = rarePinyinOf(name);
+  const seen = new Set<string>();
   return (
     <>
-      {name}
-      {pinyin.length > 0 ? <span className="tch-pinyin">({pinyin.join(" ")})</span> : null}
+      {Array.from(name).map((char, i) => {
+        const pinyin = RARE_PINYIN[char];
+        if (pinyin && !seen.has(char)) {
+          seen.add(char);
+          return (
+            <Fragment key={`${char}-${i}`}>
+              {char}
+              <span className="tch-pinyin-inline">{pinyin}</span>
+            </Fragment>
+          );
+        }
+        return <Fragment key={`c-${i}`}>{char}</Fragment>;
+      })}
     </>
   );
 }

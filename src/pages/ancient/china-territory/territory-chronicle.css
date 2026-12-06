@@ -1232,6 +1232,15 @@
   font-family: Consolas, Monaco, monospace;
   white-space: nowrap;
 }
+/* 内联注音：紧跟在每个生僻字后（无左外边距、不折行），如「逄(páng)」；
+   多个生僻字各注各的。比末尾汇总式 .tch-pinyin 更贴近读音所在字。 */
+.tch-pinyin-inline {
+  font-size: 9px;
+  font-weight: 400;
+  color: #c9a05a;
+  font-family: Consolas, Monaco, monospace;
+  white-space: nowrap;
+}
 /* ---------- 折叠块（默认收起） ---------- */
 .tch-fold {
   margin-top: 12px;
@@ -4083,13 +4092,14 @@
 /* 原生 <details> 折叠标记由上面的 ::-webkit-details-marker 隐藏，箭头只剩
    自定义的 .tch-control-expand 一个；它沿用基础 .tch-control-expand 的
    margin-left:auto 贴到 summary 行最右，chips 换行也不会把它挤下去。 */
-/* chips 组：默认内部换行（展开态保持原样——chips 多时可折到第二行）。
-   吃掉 summary 除箭头外的全部宽度，箭头（.tch-control-expand）永远贴最右。 */
+/* chips 组：始终单行不换行（展开 / 折叠一致）。吃掉 summary 除箭头外的
+   全部宽度，箭头（.tch-control-expand）永远贴最右；单行也保证箭头在垂直方向
+   与 chips 居中对齐（不会再因折到第二行而掉到右下角）。 */
 .tch-map-legend > summary .tch-control-chips {
   flex: 1 1 auto;
   min-width: 0;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 4px 6px;
 }
@@ -4116,6 +4126,11 @@
 .tch-map-legend:not([open]) .tch-control-expand {
   margin-left: 2px;
   padding-left: 0;
+}
+/* 展开态：chips 单行（见上 flex-wrap:nowrap），卡片宽度跟随最长 chip 行放大，
+   上限按视口收，避免压到右侧详情栏；箭头因此始终与唯一一行 chips 垂直居中。 */
+.tch-map-legend[open] {
+  max-width: min(460px, calc(100% - 24px));
 }
 
 /* ---------- 图集风格疆域：实色面 + 外圈色带 ---------- */

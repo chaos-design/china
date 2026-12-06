@@ -583,6 +583,11 @@ describe("TerritoryChroniclePage", () => {
       if (group instanceof HTMLDetailsElement) expect(group).toHaveAttribute("open");
     }
     const figures = screen.getByRole("group", { name: "人物志" });
-    expect(figures).toHaveTextContent("(páng)");
+    // 生僻字「逄」的注音现在紧跟在字后（内联 .tch-pinyin-inline），不再是末尾的「(páng)」
+    const inlinePinyin = within(figures)
+      .getAllByText("páng", { selector: ".tch-pinyin-inline" })
+      .map((el) => el.textContent);
+    expect(inlinePinyin.length).toBeGreaterThan(0);
+    expect(figures).not.toHaveTextContent("(páng)");
   });
 });
