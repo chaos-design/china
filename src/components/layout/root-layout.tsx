@@ -1,4 +1,4 @@
-import { Asterisk } from "lucide-react";
+import { Asterisk, Bot } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, matchPath, Outlet, useLocation } from "react-router-dom";
 import { useAccent } from "../../hooks/use-accent";
@@ -139,11 +139,26 @@ export function RootLayout() {
               search/state 变化也触发重挂载而丢失页面内部状态。 */}
           <Outlet key={location.pathname} context={{ homeEntered } satisfies HomeOutletContext} />
         </RouteErrorBoundary>
+      </main>
 
-        {showFooter ? (
-          <footer className="relative z-10 bg-paper/85 backdrop-blur">
-            <div className="mx-auto flex w-full max-w-5xl flex-col items-start justify-between gap-2 px-6 py-6 font-mono-tech text-muted-foreground text-xs sm:flex-row sm:items-center">
-              <span>© {new Date().getFullYear()} 中国古代全览</span>
+      {/* 吸底页脚：随 showFooter 只在首页渲染。放在 <main> 滚动容器之外、根 flex 列
+          的最后一个子（shrink-0）：内容不足一屏时贴住视口底部而非浮在 <main> 中部，
+          内容超一屏时 main 内部滚动、页脚始终可见。 */}
+      {showFooter ? (
+        <footer className="relative z-10 shrink-0 border-ink/8 border-t bg-paper/85 backdrop-blur">
+          <div className="mx-auto flex w-full max-w-5xl flex-col items-start justify-between gap-3 px-6 py-6 font-mono-tech text-muted-foreground text-xs sm:flex-row sm:items-center">
+            <span>© {new Date().getFullYear()} 中国古代全览</span>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 sm:justify-end">
+              <a
+                href="/llm.txt"
+                target="_blank"
+                rel="noreferrer noopener"
+                title="供 Agent / 大模型读取"
+                className="inline-flex items-center gap-1.5 text-ink transition-colors hover:text-primary"
+              >
+                <Bot aria-hidden="true" className="h-4 w-4 text-vermillion" />
+                llm.txt
+              </a>
               <a
                 href="https://github.com/chaos-design/china"
                 target="_blank"
@@ -154,9 +169,9 @@ export function RootLayout() {
                 chaos-design/china
               </a>
             </div>
-          </footer>
-        ) : null}
-      </main>
+          </div>
+        </footer>
+      ) : null}
 
       {showThemePicker ? (
         <div className={cn(homeEntrancePlaying && "pointer-events-none invisible opacity-0")}>
