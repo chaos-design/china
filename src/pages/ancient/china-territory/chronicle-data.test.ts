@@ -205,6 +205,107 @@ describe("chronicle data invariants", () => {
     expect(offenders).toEqual([]);
   });
 
+  /** 射线法点在闭合环内判定（[lng,lat]）。 */
+  function insideRing(
+    pt: readonly [number, number],
+    ring: ReadonlyArray<readonly [number, number]>,
+  ): boolean {
+    const [x, y] = pt;
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, yi] = ring[i];
+      const [xj, yj] = ring[j];
+      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+    return inside;
+  }
+
+  it("qing peak ring holds the pre-1858 Amur/Coast claims but excludes Korea, Japan and the Kazakh steppe", () => {
+    const qing = CHRONICLE_PERIODS.find((period) => period.id === "qing")!;
+    const ring = qing.polities.find((polity) => polity.id === "qing-empire")!.territory!;
+    // 1858/1860 割让前属清的外东北与沿海（真实数据：《尼布楚条约》1689—瑷珲1858—北京1860）。
+    expect(insideRing([135.1, 48.5], ring)).toBe(true); // 阿穆尔（黑龙江）流域
+    expect(insideRing([131.9, 43.1], ring)).toBe(true); // 日本海沿岸
+    expect(insideRing([141.5, 50.0], ring)).toBe(true); // 库页岛西缘（名义版图）
+    expect(insideRing([81.3, 43.9], ring)).toBe(true); // 伊犁
+    expect(insideRing([87.6, 43.8], ring)).toBe(true); // 乌鲁木齐
+    expect(insideRing([75.99, 39.47], ring)).toBe(true); // 喀什
+    expect(insideRing([91.1, 29.65], ring)).toBe(true); // 拉萨
+    expect(insideRing([97.17, 31.14], ring)).toBe(true); // 昌都
+    // 朝鲜是藩属而非清朝实控疆域；日本列岛与斋桑泊以西草原同样不在环内。
+    expect(insideRing([127.0, 39.0], ring)).toBe(false); // 平壤
+    expect(insideRing([139.8, 41.0], ring)).toBe(false); // 本州
+    expect(insideRing([76.0, 48.0], ring)).toBe(false); // 巴尔喀什湖以西
+  });
+
+  const ringOf = (periodId: string, polityId: string) =>
+    CHRONICLE_PERIODS.find((period) => period.id === periodId)!.polities.find(
+      (polity) => polity.id === polityId,
+    )!.territory!;
+
+  it("tang ring keeps the Hexi corridor connected to the Western Regions and stops at Silla", () => {
+    const ring = ringOf("tang", "tang-empire");
+    for (const [name, ll] of [
+      ["凉州", [102.64, 37.93]],
+      ["张掖", [100.45, 38.93]],
+      ["酒泉", [98.49, 39.73]],
+      ["敦煌", [94.66, 40.14]],
+      ["玉门", [97.05, 40.29]],
+      ["北庭", [87.6, 43.8]],
+      ["疏勒", [75.99, 39.47]],
+    ] as const) {
+      expect(insideRing(ll, ring), `${name} 应在唐河西—西域之内`).toBe(true);
+    }
+    expect(insideRing([126.98, 37.57], ring)).toBe(false); // 新罗汉城
+  });
+
+  it("sui ring reaches Qiemo and Jiaozhou but not the Western Regions", () => {
+    const ring = ringOf("sui", "sui-empire");
+    expect(insideRing([85.53, 38.13], ring)).toBe(true); // 且末
+    expect(insideRing([94.66, 40.14], ring)).toBe(true); // 敦煌
+    expect(insideRing([105.85, 21.03], ring)).toBe(true); // 交州
+    expect(insideRing([87.6, 43.8], ring)).toBe(false); // 北庭（隋未及）
+  });
+
+  it("xixia ring covers the four Hexi prefectures in both snapshots", () => {
+    for (const ring of [ringOf("beisong", "xixia"), ringOf("nansong-jin", "xixia-1206")]) {
+      for (const ll of [
+        [94.66, 40.14],
+        [95.77, 40.52],
+        [100.45, 38.93],
+        [102.64, 37.93],
+        [106.27, 38.47],
+      ] as const) {
+        expect(insideRing(ll, ring)).toBe(true);
+      }
+    }
+  });
+
+  it("menggu 1206 ring spans the Mongolian plateau without taking Yanjing yet", () => {
+    const ring = ringOf("nansong-jin", "menggu-1206");
+    for (const ll of [
+      [102.8, 47.2],
+      [88.0, 47.0],
+      [118.0, 47.0],
+      [110.0, 48.0],
+    ] as const) {
+      expect(insideRing(ll, ring)).toBe(true);
+    }
+    expect(insideRing([116.4, 39.9], ring)).toBe(false); // 燕京 1215 才取
+  });
+
+  it("rouran ring covers the steppe from the Altai to the Khingan", () => {
+    const ring = ringOf("nanbeichao", "rouran");
+    for (const ll of [
+      [102.8, 47.2],
+      [110.0, 49.0],
+      [95.0, 46.0],
+      [118.0, 45.0],
+    ] as const) {
+      expect(insideRing(ll, ring)).toBe(true);
+    }
+  });
+
   it("wars carry sides, dates, outcome and sources; ops are well formed", () => {
     for (const period of CHRONICLE_PERIODS) {
       expect(period.wars.length).toBeGreaterThanOrEqual(1);

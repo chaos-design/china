@@ -439,6 +439,39 @@ export const TERRITORY_EVOLUTION: Record<string, TerritoryEvolution> = {
         ],
         note: "太平军从广西金田一隅发展到占据南京，再在湘军进攻下逐步收缩直至败亡。",
       },
+      {
+        id: "yudu-realm",
+        name: "叶尔羌汗国（哲德沙尔）",
+        kind: "uprising",
+        polityId: "qing-empire",
+        sinceYear: 1865,
+        untilYear: 1878,
+        ring: rect(78, 40, 84, 44),
+        ringStages: [
+          {
+            year: 1865,
+            month: 5,
+            ring: rect(78, 40, 84, 44),
+            note: "阿古柏据喀什，建哲德沙尔政权，新疆失中枢",
+          },
+          { year: 1870, ring: rect(74.5, 36, 90, 44), note: "东扩乌鲁木齐，新疆大部被割据" },
+          {
+            year: 1877,
+            ring: rect(78, 40, 82, 43),
+            note: "左宗棠抬棺出关，肃州、乌鲁木齐相继收复，叛据退缩",
+          },
+        ],
+        changes: [
+          { year: 1865, month: 5, by: null, note: "阿古柏在喀什建号，俄国支持，新疆脱离清廷控制" },
+          {
+            year: 1878,
+            month: 1,
+            by: "qing-empire",
+            note: "左宗棠平定新疆，阿古柏败亡，设新疆建省之基",
+          },
+        ],
+        note: "哲德沙尔从喀什一隅扩张到新疆大部，再随左宗棠西征收复逐步收缩直至败亡。",
+      },
     ],
     patches: [
       // 「割让变大」：香港由岛到九龙再到新界，分三步割让，范围逐次扩大。

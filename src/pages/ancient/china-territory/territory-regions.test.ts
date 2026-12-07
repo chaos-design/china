@@ -144,6 +144,84 @@ describe("territory regions", () => {
     expect(offenders).toEqual([]);
   });
 
+  /**
+   * 区域裁剪窗必须把本政权的真实治所罩住：漏一块，地图上就是一块凹口，
+   * 而不是「这一区尚未取得」。这里对几个曾经被切掉的枢纽（河西、准噶尔、藏北、
+   * 兰州、胶东）做定点校验。
+   */
+  it("covers the historical hubs that region clip windows used to cut off", () => {
+    const hubs: Array<[string, string, Array<[string, [number, number]]>]> = [
+      [
+        "tang",
+        "tang-empire",
+        [
+          ["凉州", [102.64, 37.93]],
+          ["敦煌", [94.66, 40.14]],
+          ["北庭", [87.6, 43.8]],
+          ["交州", [105.85, 21.03]],
+          ["登州", [120.75, 37.8]],
+        ],
+      ],
+      [
+        "sui",
+        "sui-empire",
+        [
+          ["敦煌", [94.66, 40.14]],
+          ["且末", [85.53, 38.13]],
+          ["交州", [105.85, 21.03]],
+          ["登州", [120.75, 37.8]],
+        ],
+      ],
+      [
+        "qing",
+        "qing-empire",
+        [
+          ["伊犁", [81.3, 43.9]],
+          ["乌鲁木齐", [87.6, 43.8]],
+          ["喀什", [75.99, 39.47]],
+          ["敦煌", [94.66, 40.14]],
+          ["兰州", [103.8, 36.06]],
+          ["西宁", [101.78, 36.62]],
+          ["拉萨", [91.1, 29.65]],
+          ["昌都", [97.17, 31.14]],
+        ],
+      ],
+      [
+        "ming",
+        "ming-empire",
+        [
+          ["登州", [120.75, 37.8]],
+          ["泉州", [118.58, 24.91]],
+        ],
+      ],
+      [
+        "xi-han",
+        "han-empire",
+        [
+          ["疏勒", [75.99, 39.47]],
+          ["交趾", [105.85, 21.03]],
+        ],
+      ],
+    ];
+    const offenders: string[] = [];
+    for (const [periodId, polityId, points] of hubs) {
+      const period = CHRONICLE_PERIODS.find((entry) => entry.id === periodId)!;
+      const regions =
+        period.polities.find((polity) => polity.id === polityId)!.territoryRegions ?? [];
+      for (const [name, [lng, lat]] of points) {
+        const covered = regions.some(
+          (region) =>
+            lng >= region.clip[0] &&
+            lng <= region.clip[2] &&
+            lat >= region.clip[1] &&
+            lat <= region.clip[3],
+        );
+        if (!covered) offenders.push(`${periodId}/${polityId}: ${name} 不在任何区域裁剪窗内`);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
   it("ships region timelines for the principal dynasty of every unified period", () => {
     const unified = [
       "xia",
