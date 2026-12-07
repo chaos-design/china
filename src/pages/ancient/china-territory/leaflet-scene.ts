@@ -559,17 +559,24 @@ function scaleRingFromCenter(
   return ring.map(([a, b]) => [lat + (a - lat) * factor, lng + (b - lng) * factor]);
 }
 
-/** 缓慢沿进攻路线移动的前锋点（与箭头尖端异色，避免混淆）。 */
+/**
+ * 缓慢沿进攻路线移动的前锋军旗（与箭头尖端异色，避免混淆）。
+ * 旗面 = 燕尾战旗，颜色取自 --front-color；旗杆独立浅色，保证暗底可读。
+ */
 function startFrontAnimation(
   group: L.LayerGroup,
   path: Array<[number, number]>,
   color: string,
+  pane: string,
 ): { stop: () => void } {
   if (path.length < 2 || !isFiniteLatLng(path[0])) return { stop: () => undefined };
   const marker = L.marker(path[0], {
+    // 压到战争 icon 同层，盖过普通都城 / 州府标记。主图 / Inset 各自传自己的
+    // 战争顶层 pane（Leaflet 找不到该地图实例上的 pane 会在 appendChild 处崩）。
+    pane,
     icon: L.divIcon({
       className: "tch-label-anchor",
-      html: `<span class="tch-front" style="--front-color:${color}"></span>`,
+      html: `<span class="tch-front" style="--front-color:${color}"><svg viewBox="0 0 16 22" aria-hidden="true"><line x1="3" y1="1" x2="3" y2="21.5" stroke="#e8d8a8" stroke-width="1.4"/><path d="M4.5 2.5H14v12.5l-4.75-3.5L4.5 15z" fill="currentColor"/></svg></span>`,
     }),
     interactive: false,
   });
@@ -705,6 +712,8 @@ export function createTerritoryScene(
     /** 新块最终顶点：给出时按 fromScale → 1 插值，表达「逐渐占下这块地」。 */
     ring?: Array<[number, number]>;
     fromScale?: number;
+    /** 动画启动后的延迟（ms）：换朝时旧疆先逐块丢地、新朝随后才长出。 */
+    delay?: number;
   }
   let transitions: TerritoryTransition[] = [];
   let transitionFrame = 0;
@@ -738,9 +747,11 @@ export function createTerritoryScene(
     // easeInOutCubic：起步慢、中段快、收住缓，比纯 easeOut 更丝滑。
     const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
     const tick = () => {
-      const t = Math.min(1, (Date.now() - startedAt) / duration);
-      const k = ease(t);
+      const now = Date.now() - startedAt;
+      let allDone = true;
       for (const item of transitions) {
+        const t = Math.min(1, Math.max(0, (now - (item.delay ?? 0)) / duration));
+        const k = ease(t);
         item.layer.setStyle({
           opacity: item.fromOpacity + (item.toOpacity - item.fromOpacity) * k,
           fillOpacity: item.fromFill + (item.toFill - item.fromFill) * k,
@@ -750,8 +761,9 @@ export function createTerritoryScene(
             scaleRingFromCenter(item.ring, item.fromScale + (1 - item.fromScale) * k),
           );
         }
+        if (t < 1) allDone = false;
       }
-      if (t < 1) {
+      if (!allDone) {
         transitionFrame = window.requestAnimationFrame(tick);
       } else {
         transitionFrame = 0;
@@ -972,7 +984,7 @@ export function createTerritoryScene(
     }
     const primary = spec.arrows.find((arrow) => arrow.kind === "advance" && arrow.priority === 1);
     if (primary) {
-      frontAnim = startFrontAnimation(warGroup, primary.path, "#f3c46b");
+      frontAnim = startFrontAnimation(warGroup, primary.path, "#f3c46b", "tchWarTopPane");
     }
     applyGroupVisibility();
     // 当前战役的战场/箭头尖已就位，重排标签使其绕开这些固定图标。
@@ -988,6 +1000,9 @@ export function createTerritoryScene(
     ghostGroup.clearLayers();
     const leaving: TerritoryTransition[] = [];
     const entering: TerritoryTransition[] = [];
+    // 换朝（期 id 变化）与期内推演不同：先让旧政权逐块丢地，新政权随后才长出，
+    // 读起来是「王朝更替」而不是「地图一下变成另一个朝代」。
+    const periodSwitch = currentPeriod !== null && currentPeriod.id !== period.id;
     /** 新块从自身中心收缩起步，配合透明度渐显，扩张有「长出来」的质感。 */
     const reveal = (
       layer: L.Polygon | L.Polyline,
@@ -1516,6 +1531,15 @@ export function createTerritoryScene(
     finishLabels();
     applyGroupVisibility();
     if (animate) {
+      if (periodSwitch) {
+        // 丢地级联：残影逐块错峰淡出；新朝领地统一压后 900ms 再长出。
+        leaving.forEach((item, i) => {
+          item.delay = i * 140;
+        });
+        entering.forEach((item, i) => {
+          item.delay = 900 + i * 120;
+        });
+      }
       startTerritoryTransition([...leaving, ...entering], () => ghostGroup.clearLayers());
     }
   }
@@ -2029,7 +2053,8 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
     }
     finishInsetLabels();
     const primary = spec.arrows.find((arrow) => arrow.kind === "advance" && arrow.priority === 1);
-    if (primary) insetFront = startFrontAnimation(group, primary.path, "#f3c46b");
+    if (primary)
+      insetFront = startFrontAnimation(group, primary.path, "#f3c46b", "tchInsetWarTopPane");
     const bounds: L.LatLngBoundsExpression =
       spec.bounds[0][0] === spec.bounds[1][0] && spec.bounds[0][1] === spec.bounds[1][1]
         ? [

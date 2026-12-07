@@ -2588,25 +2588,27 @@
     stroke-dashoffset: -24;
   }
 }
-/* 沿进攻路线缓慢推进的前锋点：与墨色/水青箭头异色 */
+/* 沿进攻路线缓慢推进的前锋军旗：燕尾战旗 + 旗杆，与墨色/水青箭头异色；
+   旗帜造型由 marker 内联 SVG 绘制，这里只定尺寸 / 颜色 / 摆动。 */
 .tch-front {
   display: block;
-  width: 9px;
-  height: 9px;
-  margin: -4px 0 0 -4px;
-  border-radius: 50%;
-  background: var(--front-color, #f3c46b);
-  border: 1px solid rgba(255, 255, 255, 0.9);
-  box-shadow:
-    0 0 0 3px rgba(243, 196, 107, 0.25),
-    0 0 8px rgba(243, 196, 107, 0.9);
-  animation: tch-front-pulse 1.2s ease-in-out infinite;
+  width: 16px;
+  height: 22px;
+  margin: -11px 0 0 -8px;
+  color: var(--front-color, #f3c46b);
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.9));
+  animation: tch-front-sway 1.6s ease-in-out infinite;
+  transform-origin: 3px 1px;
   pointer-events: none;
 }
-@keyframes tch-front-pulse {
+.tch-front svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+@keyframes tch-front-sway {
   50% {
-    transform: scale(1.35);
-    opacity: 0.75;
+    transform: rotate(-7deg);
   }
 }
 @keyframes tch-arrow-breathe {
@@ -4214,7 +4216,9 @@
   min-width: 0;
   max-width: calc(100% - 140px);
   padding: 5px 10px;
-  background: rgba(13, 17, 23, 0.88);
+  /* 背景必须不透明：半透明（0.88）会让地图上的疆域亮线/时代色带从卡缘
+     透出来，折叠态在卡片左缘形成一根「多余的 border」。 */
+  background: #0d1117;
   border: 1px solid var(--tch-border);
   border-radius: 6px;
   color: #c9d1d9;
