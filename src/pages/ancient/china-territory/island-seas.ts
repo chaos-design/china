@@ -37,7 +37,12 @@ const taiwan: IslandSeaRegion = {
     [120.1, 22.7],
     [120.2, 22.0],
   ],
-  note: "元澎湖巡检司渐及台湾，清 1684 设台湾府隶福建",
+  // 台湾本岛实控仅清 1684 设台湾府（隶福建）起，1895《马关条约》割日本止；
+  // 元设澎湖巡检司、明清设巡检司，都未实际管辖台湾本岛，故不列入元/明。
+  sinceYear: 1684,
+  untilYear: 1895,
+  untilMonth: 4,
+  note: "清 1684 设台湾府隶福建，1895《马关条约》割日本；元/明仅有澎湖巡检司，未及台湾本岛",
 };
 const penghu: IslandSeaRegion = {
   name: "澎湖列岛",
@@ -85,7 +90,9 @@ const sakhalin: IslandSeaRegion = {
     [141.0, 48.0],
     [141.2, 46.0],
   ],
-  note: "清初属吉林将军辖区，1689《尼布楚条约》后仍属清",
+  // 清初属吉林将军辖区（吉里密），1858《瑷珲条约》后库页随外东北归俄（1875 日俄再划定）。
+  untilYear: 1858,
+  note: "清初属吉林将军辖区，1858《瑷珲条约》后随外东北割俄",
 };
 const zhoushan: IslandSeaRegion = {
   name: "舟山群岛",
@@ -110,7 +117,8 @@ export const ISLAND_SEAS: Record<string, Record<string, readonly IslandSeaRegion
   tang: { "tang-empire": [hainan, nanhai] },
   beisong: { "beisong-empire": [hainan, nanhai] },
   "nansong-jin": { nansong: [hainan, penghu, nanhai] },
-  yuan: { "yuan-empire": [hainan, penghu, taiwan, nanhai] },
-  ming: { "ming-empire": [hainan, penghu, taiwan, zhoushan, nanhai] },
+  // 元/明仅有澎湖巡检司，未实际管辖台湾本岛——台湾岛（清 1684–1895）不列入。
+  yuan: { "yuan-empire": [hainan, penghu, nanhai] },
+  ming: { "ming-empire": [hainan, penghu, zhoushan, nanhai] },
   qing: { "qing-empire": [hainan, penghu, taiwan, zhoushan, sakhalin, nanhai] },
 };

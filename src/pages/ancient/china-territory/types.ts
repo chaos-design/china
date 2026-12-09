@@ -514,6 +514,14 @@ export interface IslandSeaRegion {
   /** island = 岛屿实控；sea = 海域 / 群岛示意（虚线）。 */
   kind: "island" | "sea";
   ring: readonly LngLat[];
+  /**
+   * 归属时间窗（按月生效，缺省 = 全期）：有些岛屿并非政权建国即实控
+   * （如台湾 1684 设府方入清版、1895 割日本），或只在某段时间内归属。
+   */
+  sinceYear?: number;
+  sinceMonth?: number;
+  untilYear?: number;
+  untilMonth?: number;
   note: string;
 }
 

@@ -314,18 +314,28 @@ export function resolvePeriodAt(period: ChroniclePeriod, month: number): Resolve
             sinceYear: stage?.stage.sinceYear,
           },
         ];
+    // 岛屿 / 海域按归属时间窗生效：建国未必即实控（如台湾 1684 设府、1895 割日）。
+    const islandRings = (polity.islands ?? [])
+      .filter((region) => {
+        if (
+          region.sinceYear != null &&
+          month < toMonthIndex(region.sinceYear, region.sinceMonth ?? 1)
+        )
+          return false;
+        if (region.untilYear != null && month > endMonth(region.untilYear, region.untilMonth))
+          return false;
+        return true;
+      })
+      .map((region) => ({
+        polity,
+        ring: region.ring,
+        kind: region.kind,
+        fromName: region.name,
+        note: region.note,
+      }));
     return {
       polity,
-      rings: [
-        ...ownRings,
-        ...(polity.islands ?? []).map((region) => ({
-          polity,
-          ring: region.ring,
-          kind: region.kind,
-          fromName: region.name,
-          note: region.note,
-        })),
-      ],
+      rings: [...ownRings, ...islandRings],
       absorbedNames: [],
       active,
       absorbedBy,

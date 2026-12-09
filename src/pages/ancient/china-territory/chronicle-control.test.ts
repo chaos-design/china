@@ -238,6 +238,27 @@ describe("chronicle control resolution", () => {
     expect(loss(at1898).some((ring) => ring.stageId?.includes("1898"))).toBe(true);
   });
 
+  it("gates islands by their ownership window (taiwan only 清 1684–1895, sakhalin ≤1858)", () => {
+    const islandNames = (periodId: string, polityId: string, year: number, month: number) =>
+      resolvePeriodAt(
+        CHRONICLE_PERIODS.find((period) => period.id === periodId)!,
+        toMonthIndex(year, month),
+      )
+        .polities.find((entry) => entry.polity.id === polityId)!
+        .rings.filter((ring) => ring.kind === "island")
+        .map((ring) => ring.fromName);
+    // 台湾岛：清 1684 设府起、1895《马关》割日止，前后均不在图面
+    expect(islandNames("qing", "qing-empire", 1650, 1)).not.toContain("台湾岛");
+    expect(islandNames("qing", "qing-empire", 1700, 1)).toContain("台湾岛");
+    expect(islandNames("qing", "qing-empire", 1900, 1)).not.toContain("台湾岛");
+    // 库页岛：1858《瑷珲》后随外东北割俄，退出图面
+    expect(islandNames("qing", "qing-empire", 1700, 1)).toContain("库页岛");
+    expect(islandNames("qing", "qing-empire", 1870, 1)).not.toContain("库页岛");
+    // 元/明仅有澎湖巡检司，未实际管辖台湾本岛
+    expect(islandNames("yuan", "yuan-empire", 1300, 1)).not.toContain("台湾岛");
+    expect(islandNames("ming", "ming-empire", 1400, 1)).not.toContain("台湾岛");
+  });
+
   it("resolves every shipped period without overlapping control", () => {
     for (const period of CHRONICLE_PERIODS) {
       for (const month of [
