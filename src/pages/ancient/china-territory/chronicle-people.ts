@@ -131,8 +131,11 @@ export const PERIOD_ANNALS: Record<string, readonly ChronicleAnnal[]> = {
     { year: 1127, kind: "war", text: "靖康之变，金掳徽钦二帝，北宋亡。" },
   ],
   "nansong-jin": [
+    { year: 1125, kind: "war", text: "金灭辽取燕云，联金之盟成空，北宋危亡在即。" },
     { year: 1127, kind: "politics", text: "赵构在南京应天府即位，南宋建立。" },
+    { year: 1130, kind: "territory", text: "富平之战宋军溃，关中入金，川陕防线退大散关。" },
     { year: 1141, kind: "politics", text: "绍兴和议，宋金以淮河—大散关为界。" },
+    { year: 1153, kind: "territory", text: "割熙河、甘肃地予金，宋失河湟旧拓。" },
     { year: 1206, kind: "war", text: "开禧北伐，宋军败退。" },
     { year: 1234, kind: "territory", text: "蒙古灭金，蔡州城破。" },
     { year: 1273, kind: "territory", text: "襄阳陷落，元军顺汉水南下。" },

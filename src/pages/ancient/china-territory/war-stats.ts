@@ -95,6 +95,11 @@ export const WAR_STATS: Record<string, WarStat> = {
     losses: "城陷，徐禧等战死，军民死者史称二十万（数字有争议）",
   },
   jingkang: { scale: "金军约十余万，宋军数万", losses: "汴京陷落，徽钦二帝被掳" },
+  lianjimieliao: {
+    scale: "金军主力入幽燕，宋军援辽残部数万",
+    losses: "辽亡，燕云归金，宋「借兵」引狼入室",
+  },
+  fuping: { scale: "宋军号称十万、实约八万，金军数万", losses: "吴玠军溃，张浚军十万皆没，关中失" },
   yancheng: { scale: "宋军数万，金军数万", losses: "金军败退，岳飞追至朱仙镇" },
   caishi: { scale: "宋军约万余，金军号称数十万、实数万", losses: "金军渡江失败，完颜亮被部下所杀" },
   xiangyang: { scale: "宋军数万守城，元军约十余万围城", losses: "守将吕文焕降，荆襄门户洞开" },

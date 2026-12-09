@@ -386,7 +386,13 @@ describe("territory-overlays", () => {
 
   it("war list mirrors period.wars order and fields", () => {
     const list = buildWarList(getChroniclePeriod("nansong-jin"));
-    expect(list.map((w) => w.name)).toEqual(["郾城之战", "采石之战", "襄阳之战", "崖山海战"]);
+    expect(list.map((w) => w.name)).toEqual([
+      "富平之战",
+      "郾城之战",
+      "采石之战",
+      "襄阳之战",
+      "崖山海战",
+    ]);
   });
 
   it("period bounds wrap all polities with padding; 小邦按数据环取景", () => {
