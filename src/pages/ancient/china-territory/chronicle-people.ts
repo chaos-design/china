@@ -118,8 +118,16 @@ export const PERIOD_ANNALS: Record<string, readonly ChronicleAnnal[]> = {
   ],
   beisong: [
     { year: 960, kind: "politics", text: "赵匡胤称帝，建北宋，定都开封。" },
+    { year: 982, kind: "politics", text: "党项李继迁叛宋走地斤泽，夏州割据复起。" },
+    { year: 1002, kind: "war", text: "李继迁攻陷灵州，改置西平府，据河套粮仓。" },
     { year: 1004, kind: "war", text: "澶渊之盟，宋辽议和。" },
+    { year: 1038, kind: "politics", text: "元昊称帝，建国号大夏（西夏）。" },
+    { year: 1040, kind: "war", text: "三川口之战，宋援军覆没于延州城下。" },
+    { year: 1041, kind: "war", text: "好水川之战，任福军全军覆没。" },
+    { year: 1042, kind: "war", text: "定川砦之战，宋军再败。" },
+    { year: 1044, kind: "politics", text: "庆历和议：夏称臣，宋岁赐银绢茶二十五万五千。" },
     { year: 1069, kind: "politics", text: "王安石变法开始。" },
+    { year: 1082, kind: "war", text: "永乐城之战，宋军大败，徐禧死。" },
     { year: 1127, kind: "war", text: "靖康之变，金掳徽钦二帝，北宋亡。" },
   ],
   "nansong-jin": [
@@ -134,6 +142,11 @@ export const PERIOD_ANNALS: Record<string, readonly ChronicleAnnal[]> = {
     { year: 1271, kind: "politics", text: "忽必烈定国号元，定都大都。" },
     { year: 1279, kind: "territory", text: "元灭南宋，统一全国。" },
     { year: 1351, kind: "war", text: "红巾军起义爆发。" },
+    { year: 1353, kind: "war", text: "张士诚起于泰州白驹场，据高邮称诚王。" },
+    { year: 1356, kind: "politics", text: "朱元璋取集庆，改应天府，据江东。" },
+    { year: 1360, kind: "politics", text: "陈友谅弑徐寿辉称帝，国号汉。" },
+    { year: 1363, month: 8, kind: "war", text: "鄱阳湖之战，朱元璋火攻破陈友谅，汉亡。" },
+    { year: 1367, kind: "war", text: "朱元璋灭张士诚，统一江南。" },
     { year: 1368, kind: "politics", text: "明军攻入大都，元亡。" },
   ],
   ming: [

@@ -77,7 +77,23 @@ export const WAR_STATS: Record<string, WarStat> = {
   // 宋元
   "song-mie-nantang": { scale: "宋军约十余万，南唐军数万", losses: "金陵陷落，李煜出降" },
   chanyuan: { scale: "宋辽各十余万", losses: "澶渊议和，双方罢兵，岁币约三十万" },
+  lingzhou: {
+    scale: "夏军数万围城，宋守城兵民数千",
+    losses: "灵州陷落，知州裴济死之，宋廷议弃灵州",
+  },
+  sanchuankou: {
+    scale: "夏军号称十万，宋军援兵万余",
+    losses: "援军覆没，刘平、石元孙被俘",
+  },
   haoshuichuan: { scale: "宋夏各数万", losses: "宋军大败，任福等将校战死" },
+  dingchuanzhai: {
+    scale: "夏军号称十万，宋军约万",
+    losses: "葛怀敏以下十六将战死，士卒九千四百余没",
+  },
+  yonglecheng: {
+    scale: "夏军号称三十万，宋军守城军民数万",
+    losses: "城陷，徐禧等战死，军民死者史称二十万（数字有争议）",
+  },
   jingkang: { scale: "金军约十余万，宋军数万", losses: "汴京陷落，徽钦二帝被掳" },
   yancheng: { scale: "宋军数万，金军数万", losses: "金军败退，岳飞追至朱仙镇" },
   caishi: { scale: "宋军约万余，金军号称数十万、实数万", losses: "金军渡江失败，完颜亮被部下所杀" },

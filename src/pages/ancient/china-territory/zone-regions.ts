@@ -68,14 +68,12 @@ export const ZONE_REGIONS: Record<string, Record<string, readonly TerritoryRegio
       rg("hj-zhongyuan", "中原", [113, 33, 119, 36], 1355, "红巾军数路并进，中原大乱。", {
         sinceMonth: 1,
       }),
-      rg("hj-jiangnan", "江南", [114, 30, 119, 33], 1356, "朱元璋取集庆，据江东。", {
-        sinceMonth: 3,
-      }),
       rg("hj-shandong", "山东", [117, 36, 120, 40], 1358, "毛贵北上，逼近大都。", {
         sinceMonth: 1,
         untilYear: 1359,
         untilNote: "察罕帖木儿反攻，红巾军退出山东。",
       }),
+      // 朱元璋取集庆后的江东地盘由 territory-evolution 的 zhuwu-realm 单独叙述。
     ],
   },
   ming: {

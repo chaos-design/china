@@ -41,7 +41,7 @@ describe("territory-overlays", () => {
   for (const period of CHRONICLE_PERIODS) {
     it(`builds closed rings and label anchors for ${period.id}`, () => {
       const specs = buildPolitySpecs(period);
-      // 区域时间线尚未登场的政权（吴、越、西夏、蒙古）在期初不绘制。
+      // 区域时间线尚未登场的政权（吴、越、蒙古）在期初不绘制。
       const visible = period.polities.filter((polity) => {
         const regions = polity.territoryRegions ?? [];
         if (regions.length === 0) return true;
@@ -72,7 +72,7 @@ describe("territory-overlays", () => {
     }, 90000);
   }
 
-  it("战国 produces seven polity rings; 明 three; 北宋 starts with three (西夏 later)", () => {
+  it("战国 produces seven polity rings; 明 three; 北宋西夏自宋初即据夏州", () => {
     expect(buildPolitySpecs(getChroniclePeriod("zhanguo")).map((s) => s.name)).toEqual([
       "秦国",
       "赵国",
@@ -83,8 +83,8 @@ describe("territory-overlays", () => {
       "楚国",
     ]);
     expect(buildPolitySpecs(getChroniclePeriod("ming"))).toHaveLength(3);
-    // 西夏 1036 年才取河西、1038 年称帝，960 年图面只有宋、辽、大理。
-    expect(buildPolitySpecs(getChroniclePeriod("beisong"))).toHaveLength(3);
+    // 党项夏州政权承唐末定难军，宋初即据夏州五州；1036 取河西、1038 称帝后区域扩为全夏。
+    expect(buildPolitySpecs(getChroniclePeriod("beisong"))).toHaveLength(4);
     expect(buildPolitySpecs(getChroniclePeriod("beisong"), toMonthIndex(1040, 1))).toHaveLength(4);
   });
 
