@@ -691,6 +691,9 @@ export function createTerritoryScene(
   map.createPane("tchWarTopPane");
   const warTopPane = map.getPane("tchWarTopPane");
   if (warTopPane) warTopPane.style.zIndex = "650";
+  // hover tooltip 层级最高：提到 tooltipPane(700)，压过战争 icon(650)/区划/标记。
+  const tooltipPane = map.getPane("tooltipPane");
+  if (tooltipPane) tooltipPane.style.zIndex = "700";
 
   const layerVisible: Record<TerritoryLayerKey, boolean> = {
     territory: true,
@@ -1207,6 +1210,18 @@ export function createTerritoryScene(
     }
     for (const polity of politySpecs) {
       const late = lateFade > 0;
+      // 同一政权只保留「核心」注记：各附加环/故地不再逐块重画同名文字，
+      // 读图时一个政权一个核心标签，旧疆悬停可查。去重键按归属名归一
+      // （「金旧疆」「金故地」同算「金」），避免同一块失地名不副实地标两次。
+      const labelSeen = new Set<string>();
+      const labelKey = (text: string): string => text.replace(/(旧疆|故地)$/, "");
+      const labelOnce = (text: string): boolean => {
+        const key = labelKey(text);
+        if (labelSeen.has(key)) return false;
+        labelSeen.add(key);
+        return true;
+      };
+      labelSeen.add(labelKey(polity.name));
       const fillColor = late ? fadeTowardLate(polity.color, lateFade * 0.65) : polity.color;
       const bandColor = late
         ? fadeTowardLate(lightenHex(polity.color, 0.2), lateFade * 0.65)
@@ -1300,6 +1315,8 @@ export function createTerritoryScene(
         }
         baseGroup.addLayer(extra);
         reveal(extra, 0.6, 0);
+        // 同名旧疆/故地只标一次：多块旧疆不再满屏重复同一文字。
+        if (!labelOnce(text)) continue;
         addLabel(
           baseGroup,
           bboxCenterLatLng(ring.ring),
@@ -1321,16 +1338,19 @@ export function createTerritoryScene(
           className: "tch-territory is-gain",
         }).addTo(baseGroup);
       }
-      // 吞并 / 战争所得的「故地」文字标注。
+      // 核心注记：一个政权只画一次（占掉同名文字），附加环/故地不再重画。
+      const labelText = polity.name;
+      addLabel(baseGroup, polity.labelAt, labelText, 14, 0, "rgba(255,255,255,.4)", (dx, dy) =>
+        polityLabelIcon(labelText, polity.color, false, dx, dy),
+      );
+      labelOnce(labelText);
+      // 吞并 / 战争所得的「故地」文字标注：同名已有核心注记时不重画。
       for (const mark of polity.marks) {
+        if (!labelOnce(mark.text)) continue;
         addLabel(baseGroup, mark.at, mark.text, 12, 1, "rgba(255,255,255,.35)", (dx, dy) =>
           polityLabelIcon(mark.text, polity.color, true, dx, dy),
         );
       }
-      const labelText = polity.regional ? `${polity.name}（割据）` : polity.name;
-      addLabel(baseGroup, polity.labelAt, labelText, 14, 0, "rgba(255,255,255,.4)", (dx, dy) =>
-        polityLabelIcon(labelText, polity.color, false, dx, dy),
-      );
     }
     // 新增疆域：在既有色面上叠一层提亮面并渐显，读作「这一块是新占的」。
     for (const patch of addedPatches) {
@@ -1702,6 +1722,9 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
   map.createPane("tchInsetWarTopPane");
   const insetWarTopPane = map.getPane("tchInsetWarTopPane");
   if (insetWarTopPane) insetWarTopPane.style.zIndex = "650";
+  // hover tooltip 层级最高：提到 tooltipPane(700)。
+  const insetTooltipPane = map.getPane("tooltipPane");
+  if (insetTooltipPane) insetTooltipPane.style.zIndex = "700";
   let currentWar: WarEvent | null = null;
   let currentPeriod: ChroniclePeriod | null = null;
   let currentMonth = 0;
