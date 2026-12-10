@@ -343,7 +343,7 @@ export const TERRITORY_EVOLUTION: Record<string, TerritoryEvolution> = {
       },
       {
         id: "zhuwu-realm",
-        name: "朱元璋（西吴）",
+        name: "西吴",
         kind: "regional",
         polityId: "yuan-empire",
         sinceYear: 1356,
@@ -430,7 +430,7 @@ export const TERRITORY_EVOLUTION: Record<string, TerritoryEvolution> = {
       },
       {
         id: "chenhan-realm",
-        name: "陈友谅（陈汉）",
+        name: "陈汉",
         kind: "regional",
         polityId: "yuan-empire",
         sinceYear: 1357,
@@ -484,7 +484,7 @@ export const TERRITORY_EVOLUTION: Record<string, TerritoryEvolution> = {
       },
       {
         id: "zhangzhou-realm",
-        name: "张士诚（东吴）",
+        name: "东吴",
         kind: "regional",
         polityId: "yuan-empire",
         sinceYear: 1353,

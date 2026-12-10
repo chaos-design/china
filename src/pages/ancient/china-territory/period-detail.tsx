@@ -27,7 +27,7 @@ import {
 import type { PolityHoverInfo, WarOpHoverInfo } from "./leaflet-scene";
 import { RareName } from "./rare-pinyin";
 import { type StageItem, StageTrack } from "./stage-track";
-import { buildPolitySpecs, buildWarList, divisionsAt, polityColorMap } from "./territory-overlays";
+import { buildWarList, divisionsAt, polityColorMap } from "./territory-overlays";
 import {
   type ChronicleFigure,
   type ChroniclePeriod,
@@ -160,11 +160,6 @@ export function PeriodDetail({
   // 在场政权色块与地图同色（polityColors 会轻微挪开撞车的色相）。
   const palette = polityColorMap(period);
   const currentDivisions = divisionsAt(period, month);
-  const regionalIds = new Set(
-    buildPolitySpecs(period, month)
-      .filter((spec) => spec.regional)
-      .map((spec) => spec.id),
-  );
   const date = fromMonthIndex(month);
   const dateText = formatYearMonth(date);
   const periodStart = periodStartMonth(period);
@@ -541,9 +536,7 @@ export function PeriodDetail({
                   return (
                     <div key={entry.zone.id} className="tch-zone-row">
                       <p>
-                        <strong>
-                          {entry.zone.kind === "uprising" ? "▲" : "割据"} {entry.zone.name}
-                        </strong>
+                        <strong>{entry.zone.name}</strong>
                         <span>{entry.polity ? `现属${entry.polity.name}` : "叛军占据"}</span>
                         <em>
                           {regions.length > 0
@@ -699,9 +692,6 @@ export function PeriodDetail({
                   <i style={{ background: entry.polity.color }} />
                   <strong>
                     <RareName name={entry.polity.name} />
-                    {regionalIds.has(entry.polity.id) ? (
-                      <em className="tch-regional-tag">割据</em>
-                    ) : null}
                   </strong>
                   <span>
                     {capitals.length > 0
