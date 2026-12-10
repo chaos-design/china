@@ -16,6 +16,7 @@ import { SUI_TANG_PERIODS } from "./era-sui-tang";
 import { WEI_JIN_PERIODS } from "./era-wei-jin";
 import { ISLAND_SEAS } from "./island-seas";
 import { EXTRA_MONARCHS } from "./monarch-supplement";
+import { SUCCESSION_PATCHES, SUCCESSION_ZONES } from "./succession-transitions";
 import { TERRITORY_EVOLUTION } from "./territory-evolution";
 import { TERRITORY_PATCHES } from "./territory-patches";
 import { TERRITORY_REGIONS } from "./territory-regions";
@@ -47,6 +48,7 @@ export const CHRONICLE_PERIODS: readonly ChroniclePeriod[] = BASE_PERIODS.map((p
   const patchIds = new Set<string>();
   for (const patch of [
     ...(evolution.patches ?? []),
+    ...(SUCCESSION_PATCHES[period.id] ?? []),
     ...(period.territoryPatches ?? TERRITORY_PATCHES[period.id] ?? []),
   ]) {
     if (patchIds.has(patch.id)) continue;
@@ -72,7 +74,11 @@ export const CHRONICLE_PERIODS: readonly ChroniclePeriod[] = BASE_PERIODS.map((p
         ],
       };
     }),
-    controlZones: [...(period.controlZones ?? []), ...(evolution.zones ?? [])].map((zone) => {
+    controlZones: [
+      ...(period.controlZones ?? []),
+      ...(evolution.zones ?? []),
+      ...(SUCCESSION_ZONES[period.id] ?? []),
+    ].map((zone) => {
       const regions = zone.regions ?? ZONE_REGIONS[period.id]?.[zone.id] ?? [];
       return {
         ...zone,
