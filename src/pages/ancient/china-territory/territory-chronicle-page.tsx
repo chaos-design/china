@@ -192,7 +192,7 @@ export function TerritoryChroniclePage() {
     return () => document.removeEventListener("visibilitychange", onVisibilityChange);
   }, [playing]);
 
-  // 键盘：←/→ 逐月推进、Space 播放暂停；焦点在控件上时让位给控件自身行为。
+  // 键盘：←/→ 按当前速度推进、Space 播放暂停；焦点在控件上时让位给控件自身行为。
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const element = event.target as HTMLElement | null;
@@ -208,12 +208,12 @@ export function TerritoryChroniclePage() {
         event.preventDefault();
         setPlaying(false);
         setSelectedWarId(null);
-        setMonth((current) => Math.max(minMonth, current - 1));
+        setMonth((current) => Math.max(minMonth, current - speed));
       } else if (event.key === "ArrowRight") {
         event.preventDefault();
         setPlaying(false);
         setSelectedWarId(null);
-        setMonth((current) => Math.min(maxMonth, current + 1));
+        setMonth((current) => Math.min(maxMonth, current + speed));
       } else if (event.code === "Space") {
         event.preventDefault();
         setPlaying((current) => !current);
@@ -221,7 +221,7 @@ export function TerritoryChroniclePage() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [minMonth, maxMonth]);
+  }, [minMonth, maxMonth, speed]);
 
   const seekMonth = useCallback(
     (value: number) => {
@@ -232,13 +232,14 @@ export function TerritoryChroniclePage() {
     [clampMonth],
   );
 
+  // 左右按钮/方向键的步长取自下方速度档（1 月 / 1 季 / 半年 / 1 年 / …）。
   const stepMonth = useCallback(
-    (delta: number) => {
+    (direction: number) => {
       setPlaying(false);
       setSelectedWarId(null);
-      setMonth((current) => clampMonth(current + delta));
+      setMonth((current) => clampMonth(current + Math.sign(direction) * speed));
     },
-    [clampMonth],
+    [clampMonth, speed],
   );
 
   const selectPeriod = useCallback(

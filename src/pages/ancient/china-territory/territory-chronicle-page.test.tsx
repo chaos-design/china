@@ -178,9 +178,11 @@ describe("TerritoryChroniclePage", () => {
     expect(slider).toHaveAttribute("min", String(firstMonth));
     expect(slider).toHaveAttribute("max", String(lastMonth));
     expect(slider).toHaveAttribute("step", "1");
+    // 速度档 1 = 每次一步推进一月
+    fireEvent.change(screen.getByLabelText("播放速度"), { target: { value: "1" } });
 
-    const next = screen.getByRole("button", { name: "下一个月" });
-    const prev = screen.getByRole("button", { name: "上一个月" });
+    const next = screen.getByRole("button", { name: "下一档" });
+    const prev = screen.getByRole("button", { name: "上一档" });
     expect(prev).toBeDisabled();
     fireEvent.click(next);
     expect(Number((slider as HTMLInputElement).value)).toBe(firstMonth + 1);
@@ -193,6 +195,21 @@ describe("TerritoryChroniclePage", () => {
     // 滑杆按月跳转，直接改变读数
     fireEvent.change(slider, { target: { value: String(firstMonth + 40) } });
     expect(Number((slider as HTMLInputElement).value)).toBe(firstMonth + 40);
+  });
+
+  it("steps the timeline by the selected speed with arrow buttons and keyboard", async () => {
+    renderPage();
+    await waitFor(() => expect(mocks.setPeriod).toHaveBeenCalled());
+    const slider = screen.getByRole("slider", { name: /推进时间轴/ });
+    fireEvent.change(screen.getByLabelText("播放速度"), { target: { value: "12" } });
+    fireEvent.click(screen.getByRole("button", { name: "下一档" }));
+    expect(Number((slider as HTMLInputElement).value)).toBe(firstMonth + 12);
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(Number((slider as HTMLInputElement).value)).toBe(firstMonth + 24);
+    fireEvent.click(screen.getByRole("button", { name: "上一档" }));
+    expect(Number((slider as HTMLInputElement).value)).toBe(firstMonth + 12);
+    fireEvent.keyDown(window, { key: "ArrowLeft" });
+    expect(Number((slider as HTMLInputElement).value)).toBe(firstMonth);
   });
 
   it("shows a short dynasty name for every period on the timeline", async () => {
@@ -231,10 +248,11 @@ describe("TerritoryChroniclePage", () => {
     expect(mocks.setModernLabels).toHaveBeenLastCalledWith(true);
   });
 
-  it("keyboard arrows step a single month and space toggles playback", async () => {
+  it("keyboard arrows step by the selected speed and space toggles playback", async () => {
     renderPage();
     await waitFor(() => expect(mocks.setPeriod).toHaveBeenCalled());
     const slider = screen.getByRole("slider", { name: /推进时间轴/ });
+    fireEvent.change(screen.getByLabelText("播放速度"), { target: { value: "1" } });
     fireEvent.keyDown(window, { key: "ArrowRight" });
     expect(Number((slider as HTMLInputElement).value)).toBe(firstMonth + 1);
     fireEvent.keyDown(window, { key: "ArrowLeft" });

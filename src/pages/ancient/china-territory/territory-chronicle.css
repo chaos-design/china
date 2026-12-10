@@ -2334,6 +2334,20 @@
     0 1px 3px rgba(0, 0, 0, 1);
   white-space: nowrap;
 }
+/* 势力区归属注记：只写归属名，不描述性质；字号明确小于政权/都城标签。 */
+.tch-zone-label {
+  display: inline-block;
+  transform: translate(-50%, -50%);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  color: var(--polity-color, #fff);
+  filter: brightness(1.4) saturate(1.1);
+  text-shadow:
+    0 0 2px rgba(0, 0, 0, 1),
+    0 1px 3px rgba(0, 0, 0, 1);
+  white-space: nowrap;
+}
 .tch-capital {
   display: inline-flex;
   align-items: center;

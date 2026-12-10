@@ -199,8 +199,8 @@ export function ChronicleTimeline({
           className="tch-tool-btn tch-step-btn"
           onClick={() => onStep(-1)}
           disabled={month <= minMonth}
-          aria-label="上一个月"
-          title="上一个月（←）"
+          aria-label="上一档"
+          title={`上一档 ${speed} 个月（←）`}
         >
           <PrevIcon />
         </button>
@@ -218,8 +218,8 @@ export function ChronicleTimeline({
           className="tch-tool-btn tch-step-btn"
           onClick={() => onStep(1)}
           disabled={month >= maxMonth}
-          aria-label="下一个月"
-          title="下一个月（→）"
+          aria-label="下一档"
+          title={`下一档 ${speed} 个月（→）`}
         >
           <NextIcon />
         </button>

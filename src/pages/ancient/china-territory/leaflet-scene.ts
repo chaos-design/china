@@ -252,6 +252,14 @@ function polityLabelIcon(
   });
 }
 
+/** 势力归属注记：仅写势力名，字号小于政权标签，避免喧宾夺主。 */
+function zoneLabelIcon(name: string, color: string, dx = 0, dy = 0): L.DivIcon {
+  return L.divIcon({
+    className: "tch-label-anchor",
+    html: `<span class="tch-zone-label" style="--polity-color:${color};${labelOffsetStyle(dx, dy)}">${escapeHtml(name)}</span>`,
+  });
+}
+
 function capitalIcon(
   color: string,
   kind: "main" | "secondary",
@@ -1360,15 +1368,16 @@ export function createTerritoryScene(
         }).addTo(baseGroup);
         reveal(polygon, 0.9, 0.18, shape.outer, 0.9);
       }
-      const zoneText = zone.kind === "uprising" ? `▲ ${zone.name}` : `割据 · ${zone.name}`;
+      // 只标注归属，不叠「割据 / ▲」等定性前缀；字号缩放至次级注记，避免压过政权的标签。
+      const zoneText = zone.name;
       addLabel(
         baseGroup,
         bboxCenterLatLng(zone.ring),
         zoneText,
-        12,
-        1,
-        "rgba(224,83,63,.45)",
-        (dx, dy) => polityLabelIcon(zoneText, color, true, dx, dy),
+        10,
+        2,
+        "rgba(224,83,63,.35)",
+        (dx, dy) => zoneLabelIcon(zoneText, color, dx, dy),
       );
     }
 

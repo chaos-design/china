@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { toMonthIndex } from "./chronicle-time";
-import { CHRONICLE_ERAS, CHRONICLE_PERIODS, periodsOfEra } from "./registry";
-import { divisionsAt } from "./territory-overlays";
+import { CHRONICLE_ERAS, CHRONICLE_PERIODS, getChroniclePeriod, periodsOfEra } from "./registry";
+import { pointInPolygon } from "./territory-geometry";
+import { buildPolitySpecs, divisionsAt } from "./territory-overlays";
 import { ERA_LABELS } from "./types";
 
 /**
@@ -278,6 +279,26 @@ describe("chronicle data invariants", () => {
       ] as const) {
         expect(insideRing(ll, ring)).toBe(true);
       }
+    }
+  });
+
+  it("北宋 southeast coast includes the prefectures Song actually held", () => {
+    // 海岸示意点曾画在离岸数公里处，宁波、台州、福州、泉州等被漏出版图。
+    const song = buildPolitySpecs(getChroniclePeriod("beisong"), toMonthIndex(1105, 1))[0];
+    const contains = (ll: readonly [number, number]) =>
+      song.polygons.some((poly) =>
+        pointInPolygon(ll, [poly.outer.map(([lat, lng]) => [lng, lat] as [number, number])]),
+      );
+    for (const [name, ll] of [
+      ["扬州", [119.42, 32.39]],
+      ["上海", [121.47, 31.23]],
+      ["宁波", [121.55, 29.87]],
+      ["台州", [121.42, 28.66]],
+      ["温州", [120.7, 28.0]],
+      ["福州", [119.3, 26.08]],
+      ["泉州", [118.58, 24.91]],
+    ] as const) {
+      expect(contains(ll), `${name} 应在北宋实控疆域内`).toBe(true);
     }
   });
 

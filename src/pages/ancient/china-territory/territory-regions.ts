@@ -379,6 +379,7 @@ export const TERRITORY_REGIONS: Record<string, Record<string, readonly Territory
   beisong: {
     "beisong-empire": [
       rg("bs-zhongyuan", "中原", [108, 32, 116, 36], 960, "赵匡胤都开封，据中原。"),
+      rg("bs-huainan", "淮南", [116, 32, 122, 34], 960, "淮南东路、两浙北缘，扬州、楚州内属。"),
       rg("bs-guanzhong", "关中", [104, 32, 108, 36], 960, "承后周之关中。"),
       rg(
         "bs-shandong",
