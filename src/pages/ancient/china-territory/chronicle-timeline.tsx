@@ -281,7 +281,6 @@ export function ChronicleTimeline({
                   fromMonthIndex(band.startMonth).year,
                 )} — ${formatYear(fromMonthIndex(band.endMonth).year)}`}
                 className="tch-era-label"
-                title={`跳到${ERA_LABELS[band.era]}`}
                 onClick={() => onSeek(band.startMonth)}
                 style={{
                   left: `${left}%`,
@@ -362,9 +361,6 @@ export function ChronicleTimeline({
                   top: `${(labelRows[band.period.id] ?? 0) * 13}px`,
                   color: ERA_COLORS[band.era],
                 }}
-                title={`${fullName} · ${band.period.yearLabel}（起 ${formatYearMonth(
-                  fromMonthIndex(band.startMonth),
-                )} / 止 ${formatYearMonth(fromMonthIndex(band.endMonth))}）`}
                 onClick={() => onSeek(band.startMonth)}
                 onMouseEnter={() => setHoveredPeriod(band.period.id)}
                 onMouseLeave={() => setHoveredPeriod(null)}
@@ -482,12 +478,23 @@ export function ChronicleTimeline({
         </div>
 
         <div className="tch-cursor" aria-hidden="true" style={{ left: `${ratio * 100}%` }} />
-        {hover ? (
-          <div className="tch-timeline-tip" style={{ left: "50%" }} role="status">
-            <strong>{hover.label}</strong>
-            <span>{hover.detail}</span>
-          </div>
-        ) : null}
+        {(() => {
+          // 手动悬停某时段 → 卡片钉在该时段中心；否则播放中跟随游标，读出其指向的朝代与最近事件。
+          const at = hover ? hover.ratio : ratio;
+          const label = hover ? hover.label : (period.display ?? period.name);
+          const detail = hover
+            ? hover.detail
+            : (currentEvent?.label ?? `${period.polities.length} 政权 · ${period.wars.length} 战`);
+          const shown = hover || playing;
+          if (!shown) return null;
+          const clamped = Math.min(0.98, Math.max(0.02, at)) * 100;
+          return (
+            <div className="tch-timeline-tip" style={{ left: `${clamped}%` }} role="status">
+              <strong>{label}</strong>
+              <span>{detail}</span>
+            </div>
+          );
+        })()}
       </section>
 
       <div className="tch-timeline-readout">
