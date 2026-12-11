@@ -681,10 +681,11 @@ export function createTerritoryScene(
   // 州府「示意辖区」单独成层：只在放大到能看清一州一府时才出现。
   // 概览尺度下画一圈圈虚线圆，会被读成「伪造的边界」，与真实疆域打架。
   const divisionRegionGroup = L.layerGroup();
-  // 战争要素单独一层，压在同区划/疆域之上（但仍在都城等 marker 之下）。
+  // 战争缎带 / 包围圈压过疆域(400)、区划(430)、都城标签(600)，尽量靠最上，
+  // 仅低于 hover 气泡(tooltipPane 700) 与战场 icon(tchWarTopPane 650)。
   map.createPane("tchWarPane");
   const warPane = map.getPane("tchWarPane");
-  if (warPane) warPane.style.zIndex = "450";
+  if (warPane) warPane.style.zIndex = "640";
   const warGroup = L.layerGroup().addTo(map);
   // 战场 / 箭头尖 / 前锋等「战争 icon」放在默认 markerPane(600) 之上，
   // 保证永远压住都城、城池、区划等普通标记，不被盖住。
@@ -821,7 +822,6 @@ export function createTerritoryScene(
         const marker = L.marker(battle.latlng, {
           icon: battleIcon(battle.side),
           opacity: fade,
-          interactive: false,
           pane: "tchWarTopPane",
         });
         marker.bindTooltip(tooltipHtml(`${battle.name}（${past.year}）`, undefined, "历史战场"), {
@@ -830,6 +830,16 @@ export function createTerritoryScene(
           offset: [0, 10],
           opacity: 1,
         });
+        marker.on("mouseover", () =>
+          callbacks.onWarOpHover?.({
+            warId: past.id,
+            name: battle.name,
+            side: battle.side,
+            kind: "battle",
+            note: battle.note,
+          }),
+        );
+        marker.on("mouseout", () => callbacks.onWarOpHover?.(null));
         warGroup.addLayer(marker);
       }
     }
