@@ -141,6 +141,12 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         label: "丝绸之路与海疆",
         to: "/silk-road",
       },
+      {
+        dimensions: ["军事", "历史"],
+        highlights: ["1405—1433 七次远航", "航线地图自动轮播", "亚非港口串联"],
+        label: "郑和下西洋",
+        to: "/zhenghe",
+      },
     ],
     label: "文化与交通",
     mapZone: "culture",
