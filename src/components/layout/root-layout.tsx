@@ -1,9 +1,11 @@
-import { Asterisk } from "lucide-react";
+import { Asterisk, Bot } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, matchPath, Outlet, useLocation } from "react-router-dom";
 import { useAccent } from "../../hooks/use-accent";
 import { hasFreshHomeEntranceMark, markHomeEntranceShown } from "../../lib/home-entrance-storage";
+import { pageTitleForPath, setDocumentTitle } from "../../lib/page-title";
 import { cn } from "../../lib/utils";
+import { HTML_RESOURCES } from "../../pages/html-resources/resource";
 import { ROUTE_LAYOUT_CONFIGS } from "../../route-layout-config";
 import { AccentPicker } from "../accent-picker";
 import { HomeEntranceAnimation } from "../home-entrance-animation";
@@ -76,6 +78,17 @@ export function RootLayout() {
 
   const homeEntrancePlaying = isHomeRoute && !homeEntered;
 
+  // 标签标题随路由切换。layout effect 先于页面自身的 passive effect 执行，
+  // 所以孙子兵法页可以再覆写一层「某计 · 某幕」的细标题而不被这里盖回去。
+  const htmlResource = HTML_RESOURCES.find((resource) => resource.path === location.pathname);
+  const htmlResourceTitle = htmlResource
+    ? (htmlResource.resource.homeEntries?.find((entry) => entry.path === location.pathname)
+        ?.title ?? htmlResource.path.slice(1))
+    : undefined;
+  useLayoutEffect(() => {
+    setDocumentTitle(pageTitleForPath(location.pathname, htmlResourceTitle));
+  }, [location.pathname, htmlResourceTitle]);
+
   // 切路由时把滚动位置清回顶部。外层 <main> 是所有路由共用的滚动容器，
   // 从一条 HTML 资源跳到另一条（iframe srcDoc）或跳到政策/时间页时，
   // 否则残留的 scroll 会停在旧位置，造成"路由变了但内容没刷新"的错觉。
@@ -126,11 +139,26 @@ export function RootLayout() {
               search/state 变化也触发重挂载而丢失页面内部状态。 */}
           <Outlet key={location.pathname} context={{ homeEntered } satisfies HomeOutletContext} />
         </RouteErrorBoundary>
+      </main>
 
-        {showFooter ? (
-          <footer className="relative z-10 bg-paper/85 backdrop-blur">
-            <div className="mx-auto flex w-full max-w-5xl flex-col items-start justify-between gap-2 px-6 py-6 font-mono-tech text-muted-foreground text-xs sm:flex-row sm:items-center">
-              <span>© {new Date().getFullYear()} 中国古代全览</span>
+      {/* 吸底页脚：随 showFooter 只在首页渲染。放在 <main> 滚动容器之外、根 flex 列
+          的最后一个子（shrink-0）：内容不足一屏时贴住视口底部而非浮在 <main> 中部，
+          内容超一屏时 main 内部滚动、页脚始终可见。 */}
+      {showFooter ? (
+        <footer className="relative z-10 shrink-0 border-ink/8 border-t bg-paper/85 backdrop-blur">
+          <div className="mx-auto flex w-full max-w-5xl flex-col items-start justify-between gap-3 px-6 py-6 font-mono-tech text-muted-foreground text-xs sm:flex-row sm:items-center">
+            <span>© {new Date().getFullYear()} 中国古代全览</span>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 sm:justify-end">
+              <a
+                href="/llm.txt"
+                target="_blank"
+                rel="noreferrer noopener"
+                title="供 Agent / 大模型读取"
+                className="inline-flex items-center gap-1.5 text-ink transition-colors hover:text-primary"
+              >
+                <Bot aria-hidden="true" className="h-4 w-4 text-vermillion" />
+                llm.txt
+              </a>
               <a
                 href="https://github.com/chaos-design/china"
                 target="_blank"
@@ -141,9 +169,9 @@ export function RootLayout() {
                 chaos-design/china
               </a>
             </div>
-          </footer>
-        ) : null}
-      </main>
+          </div>
+        </footer>
+      ) : null}
 
       {showThemePicker ? (
         <div className={cn(homeEntrancePlaying && "pointer-events-none invisible opacity-0")}>

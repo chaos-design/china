@@ -169,10 +169,7 @@ describe("<App /> routing", () => {
     expect(trigger).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByLabelText("全览目录")).not.toBeInTheDocument();
 
-    expect(screen.getByRole("link", { name: /chaos-design\/china/i })).toHaveAttribute(
-      "href",
-      "https://github.com/chaos-design/china",
-    );
+    expect(screen.getByText(/© \d{4} 中国古代全览/)).toBeInTheDocument();
   });
 
   it("lists every destination inside the header mega menu", async () => {
@@ -214,10 +211,7 @@ describe("<App /> routing", () => {
   it("shows the footer only on the home route", async () => {
     renderAt("/");
     expect(await screen.findByRole("contentinfo")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /chaos-design\/china/i })).toHaveAttribute(
-      "href",
-      "https://github.com/chaos-design/china",
-    );
+    expect(screen.getByText(/© \d{4} 中国古代全览/)).toBeInTheDocument();
   });
 
   it("hides the footer on content routes", async () => {
@@ -329,8 +323,8 @@ describe("<App /> routing", () => {
     fireEvent.click(within(nav).getByRole("button", { name: /全览目录/ }));
     const panel = await screen.findByLabelText("全览目录");
 
-    // 四列分类 + 右缘地图带，全部挂在顶栏 DOM 里
-    expect(panel.querySelectorAll(".mega-col")).toHaveLength(4);
+    // 五列分类 + 右缘地图带，全部挂在顶栏 DOM 里
+    expect(panel.querySelectorAll(".mega-col")).toHaveLength(5);
     expect(panel.querySelector(".mega-map")).toBeInTheDocument();
     // 装饰地图不进无障碍树
     expect(panel.querySelector(".hand-drawn-map")).toHaveAttribute("aria-hidden", "true");

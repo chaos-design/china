@@ -13,6 +13,15 @@ interface RouteErrorBoundaryState {
 }
 
 /**
+ * 用户可见的详情只保留能说明问题的核心信息。
+ * Leaflet 等第三方库在坐标非法时抛出的 `(NaN, NaN)` 之类的细节对读者没有意义，
+ * 统一收敛成 404；原始错误仍在 componentDidCatch 里完整写进控制台供排障。
+ */
+function userFacingMessage(message: string): string {
+  return /NaN|LatLng/i.test(message) ? "404" : message;
+}
+
+/**
  * 路由级错误边界。挂在 <RootLayout> 的 <Outlet> 外层，兜住两件事：
  *
  * 1. 某个懒加载路由 chunk（React.lazy 的动态 import）拉取或求值失败时抛错——
@@ -31,7 +40,8 @@ export class RouteErrorBoundary extends Component<
   state: RouteErrorBoundaryState = { hasError: false, message: "" };
 
   static getDerivedStateFromError(error: unknown): RouteErrorBoundaryState {
-    return { hasError: true, message: error instanceof Error ? error.message : String(error) };
+    const message = error instanceof Error ? error.message : String(error);
+    return { hasError: true, message: userFacingMessage(message) };
   }
 
   componentDidCatch(error: unknown, info: ErrorInfo) {
