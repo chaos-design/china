@@ -479,17 +479,14 @@ export function ChronicleTimeline({
 
         <div className="tch-cursor" aria-hidden="true" style={{ left: `${ratio * 100}%` }} />
         {(() => {
-          // 手动悬停某时段 → 卡片钉在该时段中心；否则播放中跟随游标，读出其指向的朝代与最近事件。
-          const at = hover ? hover.ratio : ratio;
+          // 读数卡常驻时间轴正中央（不再跟随游标 / 悬停横移），常显示当前指向的
+          // 朝代与最近事件；手动悬停某时段时仍更新卡片内容，但位置保持居中不动。
           const label = hover ? hover.label : (period.display ?? period.name);
           const detail = hover
             ? hover.detail
             : (currentEvent?.label ?? `${period.polities.length} 政权 · ${period.wars.length} 战`);
-          const shown = hover || playing;
-          if (!shown) return null;
-          const clamped = Math.min(0.98, Math.max(0.02, at)) * 100;
           return (
-            <div className="tch-timeline-tip" style={{ left: `${clamped}%` }} role="status">
+            <div className="tch-timeline-tip is-pinned" role="status">
               <strong>{label}</strong>
               <span>{detail}</span>
             </div>

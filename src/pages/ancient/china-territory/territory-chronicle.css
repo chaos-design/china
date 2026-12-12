@@ -2150,7 +2150,6 @@
 .tch-timeline-tip {
   position: absolute;
   bottom: calc(100% + 22px);
-  transform: translateX(-50%);
   z-index: 800;
   min-width: 150px;
   max-width: 250px;
@@ -2160,6 +2159,11 @@
   border-radius: 5px;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
   pointer-events: none;
+}
+/* 读数卡常驻正中央：不再跟随游标横移，也不因「只在播放 / 悬停时出现」而时有时无。 */
+.tch-timeline-tip.is-pinned {
+  left: 50%;
+  transform: translateX(-50%);
 }
 .tch-timeline-tip strong {
   display: block;

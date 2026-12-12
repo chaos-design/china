@@ -1195,15 +1195,15 @@ function undulateRing(
   }
   const total = arc[n - 1] || 1;
   const rng = mulberry32(hashSeed(seed));
-  // 三个倍频：f 取整数，保证 t=1 与 t=0 相位衔接；振幅按 0.58/0.28/0.14 分配。
-  // 三个倍频各有分工：低频出大湾，中频出丘陵，高频保证「没有一段是直的」
-  // ——只给 2–4 个波峰时，长边正好落在正弦过零点上就会保持笔直。
-  // 权重偏向低频：以大湾、长弧为主，高频只留一点细碎波折——高频占比过大时
-  // 边界会读成一排扇贝似的锯齿，像花边而不像岸线。
+  // 三个倍频：f 取整数，保证 t=1 与 t=0 相位衔接。低频出大湾、中频出丘陵，
+  // 高频只保留极轻的细碎波折（权重 0.06）——高频正弦在大疆域长边上会排出一串
+  // 扇贝似的锯齿、露出「缺齿」错觉（像花边而不像岸线）。权重压到 0.06 后边界
+  // 读起来是一条手绘的弧，与图集参考的平滑程度一致；「没有一段是直的」由前
+  // 两个倍频已能保证，高频不再是必需品。
   const waves = [
     { freq: 2 + Math.floor(rng() * 3), phase: rng() * Math.PI * 2, weight: 0.58 },
-    { freq: 6 + Math.floor(rng() * 4), phase: rng() * Math.PI * 2, weight: 0.28 },
-    { freq: 13 + Math.floor(rng() * 7), phase: rng() * Math.PI * 2, weight: 0.14 },
+    { freq: 6 + Math.floor(rng() * 4), phase: rng() * Math.PI * 2, weight: 0.3 },
+    { freq: 13 + Math.floor(rng() * 5), phase: rng() * Math.PI * 2, weight: 0.06 },
   ];
   const out: Array<[number, number]> = [];
   for (let i = 0; i < n; i += 1) {
