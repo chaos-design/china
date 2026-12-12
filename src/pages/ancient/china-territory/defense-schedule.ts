@@ -1,0 +1,157 @@
+import type { DefenseFeature } from "./types";
+
+/**
+ * 边防 / 工程的时间表：长城、边墙、关隘、军镇不是「一朝全有」，
+ * 而是按修筑、迁镇、废弃的年份逐步出现或退出。
+ *
+ * 只填有明确纪年的节点；年份为通行的设置 / 兴筑之年，具体月无载者不补。
+ * 明九镇、清卡伦等边界防御的置镇年代取《明史·兵志》《清史稿·地理志》
+ * 的通行说法，属于**示意年代**，不当作精确到年的工程断代。
+ */
+export const DEFENSE_SCHEDULE: Record<string, Record<string, Partial<DefenseFeature>>> = {
+  chunqiu: {
+    fangcheng: { sinceYear: -680 },
+    "ex-chu-fangcheng": { sinceYear: -680 },
+    "qi-changcheng": { sinceYear: -500 },
+    "ex-qi-wall2": { sinceYear: -500 },
+    "ex-xintian": { sinceYear: -585 },
+    "ex-hele": { sinceYear: -514 },
+  },
+  zhanguo: {
+    "qin-zhao-wang-changcheng": { sinceYear: -270 },
+    "zhao-changcheng": { sinceYear: -300 },
+    "yan-changcheng": { sinceYear: -290 },
+    "ex-yan-wall": { sinceYear: -290 },
+    "ex-zhao-wall": { sinceYear: -300 },
+    "qi-changcheng-2": { sinceYear: -475 },
+    "ex-hangu": { sinceYear: -475 },
+    "ex-daliang": { sinceYear: -361 },
+  },
+  qin: {
+    "qin-changcheng": { sinceYear: -214 },
+    "ex-qin-wall-north": { sinceYear: -214 },
+    lingqu: { sinceYear: -218 },
+    "ex-lingqu": { sinceYear: -218 },
+    zhidao: { sinceYear: -212 },
+    "ex-qin-zhidao": { sinceYear: -212 },
+    "ex-longxi-sai": { sinceYear: -214 },
+  },
+  "xi-han": {
+    "han-changcheng": { sinceYear: -121 },
+    "ex-han-wall-west": { sinceYear: -121 },
+    "juyan-sai": { sinceYear: -102 },
+    "shouxiang-cheng": { sinceYear: -105 },
+    "ex-yumen": { sinceYear: -111 },
+    "ex-yangguan": { sinceYear: -111 },
+    "ex-xiyu-duhu": { sinceYear: -60 },
+    "ex-shanggu-sai": { sinceYear: -130 },
+  },
+  "dong-han": {
+    "han-saiyuan": { sinceYear: 25 },
+    "ex-yumen-han": { sinceYear: 25 },
+    "ex-longxi-sai-han": { sinceYear: 25 },
+    "ex-liaodong-shuguo": { sinceYear: 25 },
+    "ex-nanxiongting": { sinceYear: 50 },
+  },
+  sanguo: {
+    "wu-jiangfang": { sinceYear: 229 },
+    "ex-baidicheng": { sinceYear: 221 },
+    "ex-jiange": { sinceYear: 221 },
+    "ex-hefei-xincheng": { sinceYear: 230 },
+    "ex-jiangling-cheng": { sinceYear: 220 },
+    "ex-xiangyang-cheng": { sinceYear: 220 },
+  },
+  "dongjin-shiliuguo": {
+    "ex-shitoucheng": { sinceYear: 317 },
+    "ex-jingkou": { sinceYear: 317 },
+    "ex-shouyang": { sinceYear: 317 },
+    "ex-guzang": { sinceYear: 317 },
+  },
+  nanbeichao: {
+    liuzhen: { sinceYear: 423 },
+    "ex-zhongli-cheng": { sinceYear: 420 },
+    "ex-xuanhu": { sinceYear: 420 },
+    "ex-jinyong-beiwei": { sinceYear: 493 },
+    "ex-pingcheng": { sinceYear: 420 },
+  },
+  sui: {
+    "sui-yunhe": { sinceYear: 605 },
+    "ex-daxingcheng": { sinceYear: 582 },
+    "ex-dongdu": { sinceYear: 605 },
+    "ex-tongguan-sui": { sinceYear: 581 },
+    "ex-liujin": { sinceYear: 581 },
+  },
+  tang: {
+    "shouxiang-cheng-tang": { sinceYear: 708 },
+    "tang-yunhe": { sinceYear: 618 },
+    "anxi-sizhen": { sinceYear: 640 },
+    "ex-tongguan-tang": { sinceYear: 618 },
+    "ex-anxi-duhu": { sinceYear: 640 },
+    "ex-beiting-duhu": { sinceYear: 702 },
+    "ex-hexi-jiedu": { sinceYear: 711 },
+    "ex-fanyang-jiedu": { sinceYear: 713 },
+  },
+  "wudai-shiguo": {
+    "ex-waqiaoguan": { sinceYear: 907 },
+    "ex-yijinguan": { sinceYear: 907 },
+    "ex-yanmen-wudai": { sinceYear: 907 },
+    "ex-kaifeng-cheng": { sinceYear: 907 },
+    "ex-shouzhou": { sinceYear: 907 },
+  },
+  beisong: {
+    baigou: { sinceYear: 989 },
+    hengshan: { sinceYear: 1040 },
+    "ex-chanzhou": { sinceYear: 1004 },
+    "ex-taiyuan-cheng": { sinceYear: 979 },
+    "ex-yanmen-song": { sinceYear: 980 },
+    "ex-daming-cheng": { sinceYear: 1042 },
+    "ex-shaoxing-cheng": { sinceYear: 960 },
+  },
+  "nansong-jin": {
+    "jin-jiehao": { sinceYear: 1127 },
+    "nansong-fangxian": { sinceYear: 1127 },
+    "ex-xiangyang-song": { sinceYear: 1127 },
+    "ex-yancheng": { sinceYear: 1127 },
+    "ex-caishi": { sinceYear: 1127 },
+    "ex-dasanguan": { sinceYear: 1127 },
+    "ex-zhenjiang": { sinceYear: 1127 },
+  },
+  yuan: {
+    "ex-dadu-cheng": { sinceYear: 1267 },
+    "ex-shangdu-cheng": { sinceYear: 1256 },
+    "ex-xiangyang-yuan": { sinceYear: 1273 },
+    "ex-yashan": { sinceYear: 1279 },
+  },
+  ming: {
+    // 明初北疆防线（河套北线）景泰后随河套失守而废；河套南缘的延绥边墙
+    // 成化九年（1473）由余子俊筑成，两条线先后接力。
+    "ming-changcheng": { sinceYear: 1368, untilYear: 1449 },
+    "ming-changcheng-east": { sinceYear: 1368 },
+    "ming-yulin-wall": { sinceYear: 1473 },
+    "jiubian-liaodong": { sinceYear: 1375 },
+    "jiubian-jizhou": { sinceYear: 1368 },
+    "jiubian-xuanfu": { sinceYear: 1370 },
+    "jiubian-datong": { sinceYear: 1368 },
+    "jiubian-shanxi": { sinceYear: 1368 },
+    "jiubian-yansui": { sinceYear: 1470 },
+    "jiubian-ningxia": { sinceYear: 1370 },
+    "jiubian-guyuan": { sinceYear: 1474 },
+    "jiubian-gansu": { sinceYear: 1370 },
+    "ex-shanhaiguan": { sinceYear: 1381 },
+    "ex-jiayuguan": { sinceYear: 1372 },
+    "ex-juyongguan": { sinceYear: 1368 },
+    "ex-yanmen-ming": { sinceYear: 1368 },
+    "ex-ningxia-zhen": { sinceYear: 1370 },
+    "ex-liaodong-dusi": { sinceYear: 1375 },
+  },
+  qing: {
+    liaotiaobian: { sinceYear: 1653 },
+    dagu: { sinceYear: 1817 },
+    "ex-shanhaiguan-qing": { sinceYear: 1644 },
+    "ex-yili-jiangjun": { sinceYear: 1762 },
+    "ex-wuliyasutai": { sinceYear: 1733 },
+    "ex-taiwanfu-cheng": { sinceYear: 1684 },
+    "ex-dagu": { sinceYear: 1817 },
+    "ex-yakesa-cheng": { sinceYear: 1685 },
+  },
+};
