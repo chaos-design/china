@@ -2,6 +2,7 @@ import { PERIOD_MONARCHS } from "./chronicle-monarchs";
 import { toMonthIndex } from "./chronicle-time";
 import type {
   ChronicleContext,
+  ChronicleFigure,
   ChroniclePeriod,
   DynasticTransition,
   MonarchKind,
@@ -186,6 +187,37 @@ export function monarchSequence(period: ChroniclePeriod): readonly PeriodMonarch
   return list
     .slice()
     .sort((a, b) => monthOf(a.startYear, a.startMonth) - monthOf(b.startYear, b.startMonth));
+}
+
+/**
+ * 某年在世的人物：生卒年与该年相抵者剔除；有纪年者排前（生卒俱全者再按生年），
+ * 缺生卒年的「事迹在本期」人物保持档案顺序排后。右栏「人物动态」只列前几位，
+ * 无纪年的人物不应把当月确实在世的人（如元末的朱元璋）挤出列表。
+ */
+export function livingFiguresAt(
+  figures: readonly ChronicleFigure[],
+  year: number,
+): ChronicleFigure[] {
+  const rank = (figure: ChronicleFigure) =>
+    figure.birthYear != null && figure.deathYear != null
+      ? 0
+      : figure.birthYear != null || figure.deathYear != null
+        ? 1
+        : 2;
+  const living = figures.filter(
+    (figure) =>
+      (figure.birthYear == null || figure.birthYear <= year) &&
+      (figure.deathYear == null || figure.deathYear >= year),
+  );
+  return living
+    .map((figure, index) => ({ figure, index }))
+    .sort(
+      (a, b) =>
+        rank(a.figure) - rank(b.figure) ||
+        (a.figure.birthYear ?? 0) - (b.figure.birthYear ?? 0) ||
+        a.index - b.index,
+    )
+    .map((entry) => entry.figure);
 }
 
 /** 起义的当前阶段（按 stages 顺序解析）。 */

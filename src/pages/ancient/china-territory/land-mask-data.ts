@@ -7,7 +7,7 @@
  * 在任何缩放级别都贴合卫星底图的真实岸线，不再越过海岸线。
  *
  * 瓦片坐标：col = floor((经度 − 72) / 6)，row = floor((纬度 − 12) / 6)，
- * 共 12 × 8 格（经度 72–144，纬度 12–60）。
+ * 共 13 × 8 格（经度 72–150，纬度 12–60）。
  * kind：0 = 整格陆地（疆域无需裁剪），1 = 部分陆地（含岸线或裁剪边界），缺项 = 无陆地面。
  * payload：环数，随后每环依次为「点数、首点经纬度、后续各点的经纬度差分」，
  * 数值 × 10000 取整后做 zigzag varint，每字符 5 位数据 + 1 位续接位。
@@ -15,7 +15,7 @@
  */
 export const LAND_MASK_ORIGIN: readonly [number, number] = [72, 12];
 export const LAND_MASK_TILE = 6;
-export const LAND_MASK_COLS = 12;
+export const LAND_MASK_COLS = 13;
 export const LAND_MASK_ROWS = 8;
 
 /** [col, row, kind, payload]，按 row、col 升序。 */
@@ -630,9 +630,17 @@ export const LAND_MASK_TILES: ReadonlyArray<readonly [number, number, number, st
     "Eo7dEqA",
   ],
   [11, 5, 1,
-    "4o2Wgdq2kjbS--1aq1i5y8X8sOco1-Y3sY1oRkb2YUWAkZ1jCyIY8YNz2eHoBY9g9qTwOYZ1yd1yTWBco1-a1sv1sj1ce1d5" +
+    "6o2Wgdq2kjbS--1aq1i5y8X8sOco1-Y3sY1oRkb2YUWAkZ1jCyIY8YNz2eHoBY9g9qTwOYZ1yd1yTWBco1-a1sv1sj1ce1d5" +
     "o3mDsIeC00Z9mQ-GYy2ax2gi1uIed1X1n2oMif1oY1BWf1YCkMWKwFm2yHaZ1gl1yKeAW1iNom1ii2Yl2wZ2cr2kT_8WCmAg" +
-    "6hZU0IqXrs2WiYTYm9Wa7nf50g4rArCpQzw1Zn1t7hg1nf1rr1v2pM",
+    "6hZU0CiWcs2ehdSi4bGeSkE_HWP_C_2-3rGmBktns2oakSc8XLZ8rBa8Xf1od1hd3WLvy3g7XANrPnAX7sZ1zMgZ1zn1mX1t" +
+    "NoAev1sp1yQe5oVsUgr1k8ee2wy1Yi3aY1ol2ka1ym1ky1ia1wi2-8qCuDkKp4W3xZ1e9ZUaAx8r8r2-LfAmx1qEuf4dJuDY" +
+    "7x6c7k7W2vFwGq6yIoF0l3dSw5j9X8b7oe1nDRWBXGu9sUy20wY1sDdSef1fE0vGlR_7bf1sJ0X8We1rSoAKj2i8Wm1q4sGX" +
+    "EX7hSXb1o70z5YLrMr3zd1Yt1zq3FhQl8nA-2rLd9hD-B_m1q6oNgPYRj3cq1yQYLgBWg1qTw6b3gVeW1sFp3iAxAn1bFWFp" +
+    "7f1u7YH_HaTr4mm1vEoOg7eHnDwNp1-Hy8YExEsSj4cb1rFsDfIQg3ZGn7lAdz1h30bGn900WElR00mBfu1gPrAYG_3lAhB0" +
+    "0f7ia1lBxJtIkc1vB0WPkDbDx3vIuZ10cn1vIe8j9ZAvIW4j9dEhAf8iAg8u3zs1aLjRAlRfCvBiFm1k9ZHW80oOlRsB_Pj2" +
+    "cc1iX1h2uIWC0jIcIg6uBX9oKZg1iY2sEgh1hLg-1y5c3zQwKrNcj1dY1qDZMYJpa1iAf6d4q3s5hCu6rI_8lRe20w8Ye1s1" +
+    "xJY8k5q3dm2yu2bf1sq2t9cd1d1mPe7m8lAe7n2qH-C-W1KsUfo60g4rArCpQzw1Zn1nEzt1tY1Ze1v2pMlQdW1n4xw1q6nn" +
+    "1mLfm1vKvi1ab1rZ1sEZRe8ru1zj1tX4r8Z1zVdo1hQZX2dEn9Z1lKn6Tu5v5X3vF",
   ],
   [0, 6, 0, ""],
   [1, 6, 0, ""],
@@ -651,7 +659,7 @@ export const LAND_MASK_TILES: ReadonlyArray<readonly [number, number, number, st
     "208wyfp2stsVmRq2k7w7zY108wusp2qnsUmR00u6lR08wgmp2s_gUuD00uBtD0",
   ],
   [11, 6, 1,
-    "GuSWgdq2WmfTiZU0-_1gc1cm1g_1mx2aq1o7aFyMeGYf2cLaGeVqj1eTe6mKgKX8X3-Hk9qMXGWQqImAW3qFnEi6oAqHd7mP" +
+    "IuSWgdq2WmfTiZU0-_1gc1cm1g_1mx2aq1o7aFyMeGYf2cLaGeVqj1eTe6mKgKX8X3-Hk9qMXGWQqImAW3qFnEi6oAqHd7mP" +
     "m4cQyAmEjBW6eY1md1LeJmk2am1m5mTkDY6bOk8k2y8XDf1WAeBbBw1pHzHbDAy1_9l9h5c5_6rGf6d4g5m9u9jc1t4gZ1iE" +
     "_2m6iLYBvm1l7x4q6mr1c6sGYGv5ZGmHyBe1W6fFY2-8i8tAt42Y9zG-4xBx4WDw9WDt3WVcAZFy1W1YCoKYFfIyAi8mMrHx" +
     "7f4YGyKcJv3w7eKv5Vy8sBi1j9WDqW1a5Z8qHiEcX1dA-FwVwc1-QqEd5qRiBo1qFqIl8uY1ZLya1BqMqFmJa3sOdMfAj7g7" +
@@ -671,21 +679,39 @@ export const LAND_MASK_TILES: ReadonlyArray<readonly [number, number, number, st
     "-4dNX8v3e9_h3s5tj2mh1oE0q9Y9hs1s3XIm5h9mElRx9nCw3t5sNgIgObz3qb1ll3Wp1fD0kAq1ZRiNm8eH_h3mg1lu1qu1" +
     "u1-GeFyFoFc3YCiHXh2-Q4EbbS0w1nDtIvPhTtKqAth1lHdQpLtX2Z_1pa2pp1dX1rh1_9fy1g6pRZ50XHo7l4dD0d4kKWMy" +
     "7Z7k7-9i7p5s7aNu5Yd1sOvGqCeAkBul4ab3e5qZ1dAaKEiTs5cC-8l4fCkPba4vv1_Lnk1l1tW1pHvKtu1rPhKZHjf3nT_7" +
-    "t5Awjls2yvoW1qFlAbCq8iq2oG_a1q2Csces2c_nW1oLhCy5k8wDrBeSOpY1sFMqaxs2sgrW1kCc5x5i5j4f5a7cEsl2qGz7" +
-    "o3mW1p5ha1sDbv1dFzFZ6YHsaks2sirVeo2lQgQzOyLa3s5zGfCW3f8dd1hZ1l6ds1kLqv2dn10s7s9b5f6z5mc1td1oEGyG" +
-    "qG9XD-Fn1tIf7lMa3Yr3dh2w9XIlDxAYBvCt2r7au1pp1Pfb1-o1lb2Ubs1dIlh1fo1Zr1rHz5_1ZPhGjJg6zEx1jk1pMtq1" +
-    "p8Xu1i2hKoOjh1of1jp1Y2bUrHfCoIjPZ3xOsAng1g2nz1xMjIwBd6OlHpGXKWAnLn6xOeJri1r6fKl7x-4b9Ze1pIxHdJzq" +
-    "1q5r4b4rj1-ChNtFzMWCj2o1zHf8l7vE-BXDl8W6_a1bLjr1Z1lY1nBZCXIZ4mDbRfx1Xa1rMfW1WFru1kD_Lm_2jo3GWIZI" +
-    "cIo800m8kRj40dMkRuA0fFtY1fPaTbf1q5u3h4n5gKrTq4hq1y9tHc7Zh3YAxOof50qm1ka1oMiZ2e10yRcZ2WLuRq9eW1Z6" +
-    "Qm60sLWf1-Fis1mi1uw2wg3al4Cwk1pGoDv5qMeEsm1yKaL0Wvr2bCw3y60lHwIwMh10uQZW1u4-UgBjI-4qJk7xDuL-6zGn" +
-    "FjAf9g6W1cIsGe3f5u8d9t50eGrA00uMxX1u9hAeGuQaBn9oY1x7x5lW1s2cLoId4x8qJQ-3v6i2gy1s9cFs4y2tw50Wk1zZ" +
-    "1z7z-1hW2rq2mCrCWj1oOaIkf2iQr7i9nCkIno1z2zF_W1pe1dTtAtOyQt2WF_g1_BzLu5Xb1nByGpj1d2_FY9f9wCe9Z5WA" +
-    "kCwDhUwBuAi6-r1hg1-N_BkFW2i4fMzZ1WCpFj3Xy1XW2xp1hSjb1Y8p6ZBva1b4xN-DzAuNkAcCbBsMWDyCXIcGgZ1Y4lCq" +
-    "3dx1j9xn5vs1rZ2ra1i4tHiJvAX7Zh1-Ole11hM-t1ly1X4pf1nClKqBb2t7pAh7m4W1jA-J0fJp6jKpPl7_h2e6w30rBzA0" +
-    "hBXJkFZApJlTeFl6t3XIvHtGuEY2a3rIeJ0f4t5dFw4rHpTid1x2fW10oArGbCtG0uG_80W9m50cBt70XJnRaHx5tHpAr5i9" +
-    "zb1tUjRn7g1_9wEs60h7sK0rKpApEm9z3l5r1i9z2XQwGdAYb10wDvGXHnBrIoBsI00yDjRh4lRY10mA3f9Jh2kFZDs5vEpF" +
-    "dQyVdc1Z9pPzMZ9m70rEbDwRjX2l7ff18wjrr2oxyVmRv7l5y7m5q6Aoolr2olbW1u8r6q5gNj5g8r8f88owYs2szgW1uAZB" +
-    "sD0v4aB",
+    "t58suht2upuViE_i1w7k5hJkw1Awjls2yvoW1qFlAbCq8iq2oG_a1q2Csces2c_nW1oLhCy5k8wDrBeSOpY1sFMqaxs2sgrW" +
+    "1kCc5x5i5j4f5a7cEsl2qGz7o3mW1p5ha1sDbv1dFzFZ6-Z1saks2sirVeo2lQgQzOyLa3s5zGfCW3f8dd1hZ1l6ds1kLqv2" +
+    "dn10s7s9b5f6z5mc1td1oEGyGqG9XD-Fn1tIf7lMa3Yr3dh2w9XIlDxAYBvCt2r7au1pp1Pfb1wEhRuVlTc7ll1ZKv-1fo1Z" +
+    "r1rHz5_1ZPhGjJg6zEx1jk1pMtq1p8Xu1i2hKoOjh1of1jp1Y2bUrHfCoIjPZ3xOsAng1g2nz1xMjIwBd6OlHpGXKWAnLn6x" +
+    "OeJri1r6fKl7x-4b9Ze1pIxHdJzq1q5r4b4rj1-ChNtFzMWCj2o1zHf8l7vE-BXDl8W6_a1bLjr1Z1lY1nBZCXIZ4mDbRfx1" +
+    "Xa1rMfW1WFru1kD_Lm_2jo3GWIZIcIo800m8kRj40dMkRuA0fFtY1fPaTbf1q5u3h4n5gKrTq4hq1y9tHc7Zh3YAxOgo604m" +
+    "5WBu5b2uZ1kJka1Y2iKe10yRcZ2WLuRq9eW1Z6Qm60sLWf1-Fis1mi1uw2wg3al4Cwk1pGoDv5qMeEsm1qv1up1gh1sNj6e6" +
+    "o7u20j8sy1kX1X1x6jLz8gb2-Ngl3mAzi3a2j1e5aB00-Hr900x7lX1y7Z8yHqf1gE0a9yj3jN0bBlR00f8mRq10z9kRYCc6" +
+    "Z2b6n5kRo5mRb9-s1z1qa1v6tHnCmt4dLiGp40qkDj5W9Y4iW1l_2gz3ft1co3tZ1wk3z5uc1i6w9_Hep1Dce1tl2ue7zAr6" +
+    "0uA-9d1_9qSpc1z5kNYElHk6kBq4X2i7lEUqAs2hEwE_UX1q8mJjUa3-5a3j4WAwe1mAoLdGvOi-2xx1yZ4rBgHpAe1yDXEs" +
+    "EtUs7_7b2tAy3Ka6_EmMpe1l2hCyIfr1pZ1gY3lCY7f2wEXEZDi1zA-Fr2rEt8q6pE0g6yB0lBZ7w1jIhPZHdGgFvGh9_5c7" +
+    "jDn8vCw5m3-KoIeLXFgLqIW7g3sb1oIuIyGZ1W3XEy6JpAoJn3sBZEc9u9W6de2aW4WUxz1bAhCXI-F-2x7l9r50W9jIq3e6" +
+    "cMfY1kCkJyFb7YGs9xBgAk8ZN-e1XGw4qMq6_9-H_Es2i9k3d8k8YBy6n6cTnBe1YEk6iErCw4yNzFu9iG0e4yEbZ1W2iN0c" +
+    "8m7s5v4i4e9zCtW2YBdk1Mgw2q9gZ1iEgHd8i7KaNnGdi1w4h4hLY4o6uBbCc2u5w2GaSmCWAi9sQs9m2rCc2eBAWFuD_Ea6" +
+    "o4s6Z9DWG-2dBk8kKv2r4s7gMi1w8YCpI4wCe9Ny8bAo1oGo4p8y8eE3-5k8XLa8aPa3gEmPZEnW1aFe6k6Z8dGlCb5j8mAt" +
+    "5hY1ve1oQGW2jGrOtAxLXMrBvKc7X8b7pIsf1Wh1YMya1-Ewo1YAeg5W7aDnBY6h1zj2z5sMw4i_1jFoW20W3d6p5d6fAaAX" +
+    "HtFzFq5l9j6d6f2W5l2lCdOqPs9oBlEy1jScReIi4nDyBW2wCfW1WAZ3W5aAOvHgAuGwHjDgDEgA_JsAyG-JfFYOy4cEr2WD" +
+    "0_E_Cu3u3mJnIi4Y5mChEk2WEe80d8aIw3-AqNZ3wCkSsEuG4d4t5a8r4iCk5rEj8yGp5X9bTcHd4xQ-3xGh7qCbHZ8lOyg2" +
+    "Zf1_5xNY5dEw7a8r7ZFyJfUgOtq3dc1kh6zUwr2ZPol1dDq4q8c4hAsJpHv9cJCy3z5h6X4zKx6XKa7yHu6j4a8eA-9-Hf5z" +
+    "BWIlUdA_F-8qDmEgHa3kF_FhFgOjGf1sBw8tLgY1f6o2m5d8X5r7rY1l3hJmId2s6oHh4cNuFgKlHZOwb1fFr6zUa5-UgBjI" +
+    "-4eL-4lFeO-6zGnFjAf9g6W1cIsGe3f5u8d9t50eGrA00uMxX1u9hAeGuQaBn9oY1x7x5lW1s2cLoId4x8qJQ-3v6i2gy1s9" +
+    "cFs4y2tw50Wk1zZ1z7z-1Zz1lj2AXE-8v5Wj1oOaIkf2iQr7i9nCsHlz1bZ1pj1dTtAtOyQt2WF_g1_BzLu5Xb1nByGpj1d2" +
+    "_FY9f9wCe9Z5WAkCwDhUwBuAi6-r1hg1-N_BkFW2i4fMzZ1WCpFj3Xy1XW2xZ1zOjr1q4p6ZBva1b4xN-DzAuNkAcCbBsMWD" +
+    "yCXIcGgZ1Y4lCq3dx1j9xn5vs1rZ2ra1i4tHiJvAX7Zh1-Ole11hM-t1ly1X4pf1nClKqBb2t7pAh7m4W1jA-J0fJp6jKpPl" +
+    "7_h2e6w30rBzA0hBXJkFZApJlTeFl6t3XIvHtGuEY2a3rIeJ0f4t5dFw4rHpTid1x2fW10oArGbCtG0uG_80W9m50cBt70XJ" +
+    "nRaHx5tHpAr5i9zb1tUjRn7g1_9wEs60h7sK0rKpApEm9z3l5r1i9z2XQwGdAYb10wDvGXHnBrIoBsI00yDjRh4lRY10mA3f" +
+    "9Jh2kFZDs5vEpFdQyVdc1Z9pPzMZ9m70rEbDwRjX2l7ff18wjrr2oxyVmRv7l5y7m5q6Aoolr2olbW1u8r6q5gNj5g8r8f88" +
+    "owYs2szgW1uAZBsD0v4aB",
+  ],
+  [12, 6, 1,
+    "6q1Wmyt2ubYUiq1xEY8e5x6r5ee1vGyGhNyb1fMaPpY1YDr8WBe7qCb9fJ0oKhKYf1pC0s7rIg7cDmDpe2wr3bKmm2lHyX1p" +
+    "2aVwDcHpW2-Z2_Bup1m7cRzk2wY48isau2gazTmw2xe2s9eC0-Eg1owdu2mkwTuj1lv1q2rEe9b2v80X3ZRiQfRtCXBcJm6Y" +
+    "Qv5lOyGhMqX1o1WMyHYB_EkHzG0oEY6SsHlLiCmFe8tq1yR",
   ],
   [0, 7, 1,
     "E8We-h1Ws-W1Wcr300WrX3_br308aqil1efnX1kR00c6jR08w-cl1efnX1u2x7mR0tDwGAgrel1YglX1-GhAgOiAfO00q98s" +
@@ -747,8 +773,8 @@ export const LAND_MASK_TILES: ReadonlyArray<readonly [number, number, number, st
     "-n1hwk20g2adqq2WfaX1-KbD-Kj1W6r9hAlW1a7zOvh1tx1uU_6v9k7il1YCz6_Oi3_OcbS0u4qEXCaKxv4yi1hj1YUk8cAX" +
     "7c4ZIXBdc1wEv7y9WAuPt3qI_Z1a3Zr1jRby3fa1be2lA_W3SnCfAm5nD_q2oDab1k7cBs8X3o7nZ1c3Zt5gz18mwgq2YpiX" +
     "1iEb8cRs7bJa8CWqjq2qlpX1A_6sr1Z6cBcOpn1k7tDj6SWgdq2ismX1sNsEoBZ3mDgPqUcD-X1n4kPgId4e7_Z2u9hk1F0u" +
-    "8nDe6oDjPZKW2-1wkws2ypaX1ee2ff1-GbLo8XTWI_IWb1nKah2tw1uw50qZ1-L-BeSfF-b1rf3uy2_Lgh1dM-Ix3cJrOq2v" +
-    "Ez7s4bW1df1xNuHnJbHt8m1t5hf1-DWF_MpCr9lOwBu7eH_Aq4e6i3tk2dBZb2wL8Ym_s2WmaX1cl1d4Z8-DoJc88cofr2uk" +
-    "bX1g7p6-QwAxHY3",
+    "8nDe6oDjPZKW2W2umws2enaX1gc2rc1-GbLo8XTWI_IWb1nKah2tw1uw50qZ1-L-BeSfF-b1rf3uy2_Lgh1dM-Ix3cJzCq3n" +
+    "Qz8s4bW1df1xNqGxMt9ClAnDzGmDtIk2WF_MpCr9lOwBu7eH_Aq4e6i3tk2dBtj2WK8Ym_s2WmaX1cl1d4Z8-DoJc88cofr2" +
+    "ukbX1g7p6-QwAxHY3",
   ],
 ];

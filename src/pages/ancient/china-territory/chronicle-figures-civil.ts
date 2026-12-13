@@ -417,6 +417,8 @@ export const CIVIL_PERIOD_FIGURES: Record<string, readonly ChronicleFigure[]> = 
       name: "旭烈兀",
       role: "宗室 · 西征统帅",
       stance: "notable",
+      birthYear: 1217,
+      deathYear: 1265,
       life: "拖雷之子，西征灭阿拔斯王朝，建伊利汗国。",
       fate: "留居波斯，与元保持宗藩关系。",
     },

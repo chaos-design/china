@@ -1,6 +1,13 @@
 import { DYNASTIC_TRANSITIONS } from "./dynastic-transitions";
 import { INTERREGNUMS } from "./interregnums";
-import type { ChronicleAnnal, ChronicleEra, ChroniclePeriod, WarEvent } from "./types";
+import type {
+  ChronicleAnnal,
+  ChronicleEra,
+  ChroniclePeriod,
+  ControlZone,
+  LngLat,
+  WarEvent,
+} from "./types";
 
 /**
  * 编年时间模型：把「公元前 / 公元」年份换算成连续的**月份序号**。
@@ -217,6 +224,59 @@ export function buildPeriodBands(periods: readonly ChroniclePeriod[]): PeriodBan
   });
 }
 
+/** 按阶段环演变的地盘：一个阶段一条进度记录（时间轴刻度与编年速报共用）。 */
+export interface ZoneStageEntry {
+  year: number;
+  /** 原始阶段是否带月份；缺省时界面只显示年份。 */
+  month: number | undefined;
+  at: number;
+  note: string;
+  /** 相对上一阶段是扩大还是缩小。 */
+  change: "扩张" | "收缩";
+}
+
+/** 经纬度多边形的有向面积（只用于比较阶段环的大小，不作实际面积）。 */
+function ringArea(ring: readonly LngLat[]): number {
+  let total = 0;
+  for (let i = 0; i < ring.length; i += 1) {
+    const [x1, y1] = ring[i];
+    const [x2, y2] = ring[(i + 1) % ring.length];
+    total += x1 * y2 - x2 * y1;
+  }
+  return Math.abs(total) / 2;
+}
+
+/**
+ * 无逐块分区数据的地盘改按阶段环报进度，时间轴与编年速报上同样能看到
+ * 「哪年扩到哪、哪年缩回去」。地盘出现的那个月已由生效年月与首条易主
+ * 记录表达，同期同月的阶段不再重复。
+ */
+export function zoneStageEntries(zone: ControlZone): ZoneStageEntry[] {
+  if (zone.regions?.length) return [];
+  const covered = new Set(
+    [
+      zone.sinceYear != null ? `${zone.sinceYear}-${zone.sinceMonth ?? 1}` : null,
+      ...(zone.changes ?? []).map((change) => `${change.year}-${change.month ?? 1}`),
+    ].filter((key): key is string => key != null),
+  );
+  const entries: ZoneStageEntry[] = [];
+  let previousArea = Number.POSITIVE_INFINITY;
+  for (const stage of zone.ringStages ?? []) {
+    const area = ringArea(stage.ring);
+    if (stage.note && !covered.has(`${stage.year}-${stage.month ?? 1}`)) {
+      entries.push({
+        year: stage.year,
+        month: stage.month,
+        at: toMonthIndex(stage.year, stage.month ?? 1),
+        note: stage.note,
+        change: area >= previousArea ? "扩张" : "收缩",
+      });
+    }
+    previousArea = area;
+  }
+  return entries;
+}
+
 /** 全站编年事件（时间轴刻度 + hover 提示）。 */
 export function buildChronicleEvents(periods: readonly ChroniclePeriod[]): ChronicleEvent[] {
   const events: ChronicleEvent[] = [];
@@ -317,6 +377,16 @@ export function buildChronicleEvents(periods: readonly ChroniclePeriod[]): Chron
           label: `${zone.name}易主`,
           detail: `${formatYearMonth({ year: change.year, month: change.month ?? 1 })} · ${change.note ?? zone.note}`,
           polityId: change.by ?? undefined,
+        });
+      }
+      for (const stage of zoneStageEntries(zone)) {
+        if (stage.at < start) continue;
+        events.push({
+          month: stage.at,
+          kind: "zone",
+          periodIndex,
+          label: `${zone.name}${stage.change}`,
+          detail: `${stage.month != null ? formatYearMonth({ year: stage.year, month: stage.month }) : formatYear(stage.year)} · ${stage.note}`,
         });
       }
     }
@@ -480,6 +550,19 @@ export function annalsAtOrBefore(period: ChroniclePeriod, month: number): AnnalV
             polityId: zone.polityId,
           });
         }
+      }
+    }
+    // 按阶段环演变的地盘：每个阶段的扩张 / 收缩与逐块得失同权进速报。
+    for (const stage of zoneStageEntries(zone)) {
+      if (stage.at >= periodStartMonth(period) && stage.at <= month) {
+        entries.push({
+          year: stage.year,
+          month: stage.at,
+          monthKnown: stage.month != null,
+          kind: "politics",
+          text: `${zone.name}${stage.change}：${stage.note}`,
+          polityId: zone.polityId,
+        });
       }
     }
   }

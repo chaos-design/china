@@ -109,7 +109,8 @@ export const INTERREGNUMS: readonly Interregnum[] = [
     year: 1351,
     endYear: 1368,
     label: "红巾军起义·明朝",
-    detail: "韩山童、刘福通起事，红巾军、陈友谅、张士诚与元廷并立十余年",
+    detail:
+      "韩山童、刘福通起事，红巾军、陈友谅、张士诚、朱元璋与元廷并立十余年，终由朱元璋统一江南、北伐建明",
   },
   {
     year: 1627,

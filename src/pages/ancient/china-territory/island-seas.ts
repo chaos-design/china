@@ -74,23 +74,30 @@ const nanhai: IslandSeaRegion = {
   ],
   note: "历代海疆与航路概化示意，非实测边界",
 };
-const sakhalin: IslandSeaRegion = {
+// 库页岛（萨哈林岛）整岛概化示意环：与陆地掩模求交后得到真实岛形。
+// 掩模已扩到整岛（东缘 145°E、南缘沿宗谷海峡），故环只需罩住全岛（西界 141.5°E
+// 避鞑靼海峡对岸大陆），求交后裁出岛形；南北两朝各挂一份、时间窗独立。
+const SAKHALIN_RING: ReadonlyArray<readonly [number, number]> = [
+  [141.5, 45.8],
+  [144.8, 45.8],
+  [144.8, 54.6],
+  [141.5, 54.6],
+  [141.5, 45.8],
+];
+// 明：奴儿干都司羁縻卫所一度及岛（囊哈儿卫），永乐后宣德间渐废。
+const sakhalinMing: IslandSeaRegion = {
   name: "库页岛",
   kind: "island",
-  ring: [
-    [141.2, 46.0],
-    [141.8, 46.6],
-    [141.9, 48.0],
-    [141.6, 50.0],
-    [141.8, 52.0],
-    [141.5, 54.0],
-    [141.1, 54.3],
-    [141.0, 52.0],
-    [141.2, 50.0],
-    [141.0, 48.0],
-    [141.2, 46.0],
-  ],
-  // 清初属吉林将军辖区（吉里密），1858《瑷珲条约》后库页随外东北归俄（1875 日俄再划定）。
+  ring: SAKHALIN_RING,
+  sinceYear: 1412,
+  untilYear: 1434,
+  note: "奴儿干都司羁縻卫所一度及库页岛（囊哈儿卫），亦失哈巡边后渐废",
+};
+// 清初属吉林将军辖区（吉里密），1858《瑷珲条约》后库页随外东北归俄（1875 日俄再划定）。
+const sakhalinQing: IslandSeaRegion = {
+  name: "库页岛",
+  kind: "island",
+  ring: SAKHALIN_RING,
   untilYear: 1858,
   note: "清初属吉林将军辖区，1858《瑷珲条约》后随外东北割俄",
 };
@@ -119,6 +126,6 @@ export const ISLAND_SEAS: Record<string, Record<string, readonly IslandSeaRegion
   "nansong-jin": { nansong: [hainan, penghu, nanhai] },
   // 元/明仅有澎湖巡检司，未实际管辖台湾本岛——台湾岛（清 1684–1895）不列入。
   yuan: { "yuan-empire": [hainan, penghu, nanhai] },
-  ming: { "ming-empire": [hainan, penghu, zhoushan, nanhai] },
-  qing: { "qing-empire": [hainan, penghu, taiwan, zhoushan, sakhalin, nanhai] },
+  ming: { "ming-empire": [hainan, penghu, zhoushan, sakhalinMing, nanhai] },
+  qing: { "qing-empire": [hainan, penghu, taiwan, zhoushan, sakhalinQing, nanhai] },
 };

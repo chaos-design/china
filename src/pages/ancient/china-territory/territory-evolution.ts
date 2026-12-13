@@ -382,21 +382,27 @@ export const TERRITORY_EVOLUTION: Record<string, TerritoryEvolution> = {
           },
           {
             year: 1361,
-            month: 1,
+            month: 8,
+            // 江东、浙东之外并上江西与蕲黄：西缘 114.6°E 与陈汉收缩后的东缘相接
             ring: [
               [116.9, 33.8],
               [119.3, 33.8],
               [119.3, 31.2],
               [119.9, 31.2],
-              [119.9, 28.6],
-              [116.9, 28.6],
+              [119.9, 27.6],
+              [117.2, 27.6],
+              [117.2, 26.0],
+              [114.6, 26.0],
+              [114.6, 31.7],
+              [116.9, 31.7],
               [116.9, 33.8],
             ],
-            note: "破陈友谅于安庆、下江州，江西州郡望风归附",
+            note: "西征破安庆、江州，陈友谅奔武昌；龙兴来归，江西州郡望风归附",
           },
           {
-            year: 1363,
-            month: 9,
+            year: 1364,
+            month: 2,
+            // 鄱阳湖（1363-08）后武昌仍由陈理据守半年，至城降才并入陈汉故地
             ring: [
               [110.9, 33.6],
               [119.3, 33.6],
@@ -406,7 +412,7 @@ export const TERRITORY_EVOLUTION: Record<string, TerritoryEvolution> = {
               [110.9, 27.6],
               [110.9, 33.6],
             ],
-            note: "鄱阳湖之战破陈友谅，并陈汉故地，江南无与争锋",
+            note: "武昌城降，陈理出降，并陈汉故地；上月已自称吴王，江南无与争锋",
           },
           {
             year: 1367,
@@ -435,8 +441,9 @@ export const TERRITORY_EVOLUTION: Record<string, TerritoryEvolution> = {
         polityId: "yuan-empire",
         sinceYear: 1357,
         sinceMonth: 1,
-        untilYear: 1363,
-        untilMonth: 8,
+        // 止月含当月：武昌 1364-02 城降，当月起其地已入朱元璋地盘
+        untilYear: 1364,
+        untilMonth: 1,
         ring: rect(110.9, 25.8, 116.6, 31.6),
         ringStages: [
           {
@@ -458,16 +465,22 @@ export const TERRITORY_EVOLUTION: Record<string, TerritoryEvolution> = {
             note: "弑徐寿辉称帝国号汉，疆域极盛，欲顺流并江东",
           },
           {
-            year: 1362,
-            month: 1,
-            ring: rect(111.2, 26.2, 115.6, 31.2),
-            note: "安庆、江州、龙兴次第失守，汉境退守武昌—岳州一线",
+            year: 1361,
+            month: 8,
+            ring: rect(110.9, 26.2, 114.6, 31.6),
+            note: "安庆、江州、江西次第失守，汉境退守武昌—岳州一线",
           },
           {
             year: 1363,
             month: 7,
-            ring: rect(111.2, 27.0, 114.8, 30.9),
+            ring: rect(111.2, 27.0, 114.6, 30.9),
             note: "倾国六十万东下围洪都，兵败鄱阳湖",
+          },
+          {
+            year: 1363,
+            month: 8,
+            ring: rect(112.0, 27.2, 114.6, 31.0),
+            note: "陈友谅中流矢死，子陈理嗣立，退保武昌",
           },
         ],
         changes: [
@@ -477,10 +490,11 @@ export const TERRITORY_EVOLUTION: Record<string, TerritoryEvolution> = {
             year: 1363,
             month: 8,
             by: null,
-            note: "鄱阳湖兵败中流矢死，其地渐为朱元璋所并",
+            note: "鄱阳湖兵败中流矢死，子陈理嗣立于武昌",
           },
+          { year: 1364, month: 2, by: null, note: "武昌城破，陈理出降，汉亡，其地入朱元璋" },
         ],
-        note: "由天完旧将而弑主自立，据湖广江西称汉：1360 年极盛而东征失败，1363 年鄱阳湖一战倾覆，江南之争以朱元璋胜出。",
+        note: "由天完旧将而弑主自立，据湖广江西称汉：1360 年极盛而东征失败，1363 年鄱阳湖一战倾覆，次年武昌降，江南之争以朱元璋胜出。",
       },
       {
         id: "zhangzhou-realm",

@@ -40,11 +40,16 @@ const clipping = require("polygon-clipping");
 /**
  * 只保留东亚—东南亚北部：排除日本、济州、对马与中南半岛南部，减少无关岸线。
  * 西侧 71°E、北缘 59°N 远在任何示意疆域之外，裁剪边不会被疆域触及。
+ * 库页岛（萨哈林岛）整岛保留：东缘取 145°E（岛的最东角约 144.8°E），南缘沿宗谷海峡
+ * 与北海道之间走（海峡最窄处仅 0.4°，分界线取 45.72°N），北海道与日本海诸岛仍被排除。
  */
 const KEEP = [
   [71, 59],
-  [143, 59],
-  [143, 48.4],
+  [145, 59],
+  [145, 47.3],
+  [144.2, 46.0],
+  [142.7, 45.72],
+  [141.3, 45.72],
   [140.6, 46.6],
   [139.2, 44.6],
   [136.9, 43.1],
@@ -71,7 +76,7 @@ const KEEP = [
 // 与 land-mask-data.ts / territory-coastline.ts 的运行时约定保持一致。
 const ORIGIN = [72, 12];
 const TILE = 6;
-const COLS = 12;
+const COLS = 13;
 const ROWS = 8;
 const SCALE = 1e4;
 const ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_";

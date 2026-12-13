@@ -424,6 +424,25 @@ describe("TerritoryChroniclePage", () => {
     expect(periodStartMonth(zhanguo)).toBeLessThan(toMonthIndex(-356, 1));
   });
 
+  it("keeps Zhu Yuanzhang visible across the late-Yuan panels", async () => {
+    renderPage();
+    await waitFor(() => expect(mocks.setPeriod).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: /^跳到元（1280/ }));
+    fireEvent.change(screen.getByRole("slider", { name: /推进时间轴/ }), {
+      target: { value: String(toMonthIndex(1360, 7)) },
+    });
+    const detail = screen.getByRole("complementary", { name: "当朝详情" });
+    // 地盘、编年速报、人物动态三处都能读到朱元璋：地图标签之外不缺人名
+    expect(within(detail).getByRole("region", { name: "起义军与割据地盘演变" })).toHaveTextContent(
+      "朱元璋（西吴）",
+    );
+    expect(within(detail).getByRole("region", { name: "编年速报" })).toHaveTextContent(
+      "朱元璋（西吴）扩张",
+    );
+    expect(within(detail).getByRole("region", { name: "人物动态" })).toHaveTextContent("朱元璋");
+    expect(within(detail).getByRole("region", { name: "朝代更替" })).toHaveTextContent("朱元璋");
+  });
+
   it("keeps the inset focused on the current capital when no war is active", async () => {
     renderPage();
     await waitFor(() => expect(mocks.setInsetFallback).toHaveBeenCalled());

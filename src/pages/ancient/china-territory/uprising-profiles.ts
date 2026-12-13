@@ -365,13 +365,7 @@ export const UPRISING_PROFILES: Record<string, Record<string, UprisingProfile>> 
           "红巾军分头起事，徐寿辉称帝于蕲水，郭子兴据濠州。",
         ),
         st(1355, 2, "regime", "刘福通", "迎韩林儿为帝，号小明王，国号宋，建元龙凤。"),
-        st(
-          1356,
-          3,
-          "army",
-          "朱元璋",
-          "朱元璋取集庆，改应天府，收编民兵、屯田立制，由流民武装转为正规军。",
-        ),
+        st(1356, 3, "army", "朱元璋", "取集庆改应天府，收编民兵、屯田立制，由流民武装转为正规军。"),
         st(
           1363,
           undefined,

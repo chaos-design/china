@@ -4,6 +4,7 @@ import { ERA_BIBLIOGRAPHY, GENERAL_BIBLIOGRAPHY } from "./chronicle-bibliography
 import { CHRONICLE_REFERENCES } from "./chronicle-references";
 import {
   becameRegularArmy,
+  livingFiguresAt,
   monarchSequence,
   monarchsAt,
   territoryStageViews,
@@ -193,5 +194,27 @@ describe("staged chronicle narrative", () => {
         expect(ref.locator.length, `${periodId}: ${ref.title}`).toBeGreaterThan(0);
       }
     }
+  });
+
+  it("keeps the late-Yuan leaders visible in the living-figure roster", () => {
+    const yuan = CHRONICLE_PERIODS.find((period) => period.id === "yuan")!;
+    const names = (year: number) => livingFiguresAt(yuan.figures ?? [], year).map((f) => f.name);
+    // 元末群雄都在元期人物志里：地图上的四块地盘各自有主
+    for (const name of ["朱元璋", "刘福通", "陈友谅", "张士诚"]) {
+      expect(
+        yuan.figures?.some((figure) => figure.name === name),
+        name,
+      ).toBe(true);
+    }
+    // 1360 年：朱元璋与陈友谅、张士诚排在「人物动态」前八位之内；忽必烈（1294 卒）不再占位
+    const at1360 = names(1360);
+    expect(at1360.slice(0, 8)).toEqual(
+      expect.arrayContaining(["朱元璋", "陈友谅", "张士诚", "刘福通"]),
+    );
+    expect(at1360).not.toContain("忽必烈");
+    expect(at1360).not.toContain("耶律楚材");
+    // 朱元璋 1328 年生：此前不出现，1398 年后不出现
+    expect(names(1320)).not.toContain("朱元璋");
+    expect(names(1399)).not.toContain("朱元璋");
   });
 });

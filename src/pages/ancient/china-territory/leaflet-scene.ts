@@ -616,6 +616,13 @@ function isFiniteLatLng(ll: readonly [number, number] | null | undefined): boole
   return !!ll && Number.isFinite(ll[0]) && Number.isFinite(ll[1]);
 }
 
+/** 历史战场标记的透明度：战后 30 年内保持 0.42，之后 40 年渐隐到 0。 */
+function pastWarFade(past: WarEvent, yearNow: number): number {
+  const [, endYear] = parseWarYearRange(past.year);
+  const age = yearNow - endYear;
+  return age <= 30 ? 0.42 : Math.max(0, 0.42 * (1 - (age - 30) / 40));
+}
+
 /** flyToBounds / fitBounds 的 [[s,w],[n,e]] 是否四个数都有限。 */
 function isFiniteBounds(bounds: L.LatLngBoundsExpression | null | undefined): boolean {
   if (!Array.isArray(bounds) || bounds.length !== 2) return false;
@@ -812,9 +819,7 @@ export function createTerritoryScene(
     // 战后 30 年内保持 0.42，之后 40 年内渐隐到 0，不让几百年前的战场永远钉在图上。
     const yearNow = fromMonthIndex(month).year;
     for (const past of pastWars) {
-      const [, endYear] = parseWarYearRange(past.year);
-      const age = yearNow - endYear;
-      const fade = age <= 30 ? 0.42 : Math.max(0, 0.42 * (1 - (age - 30) / 40));
+      const fade = pastWarFade(past, yearNow);
       if (fade <= 0.02) continue;
       const spec = buildWarSpec(past, { pxPerDegree: pxPerDegree(map) });
       for (const battle of spec.battles) {
@@ -1055,14 +1060,23 @@ export function createTerritoryScene(
     // 战场图标 / 箭头尖是固定军事符号：它们占屏幕空间但不移动，
     // 地名标签要绕开它们，否则「长安」会被双刀图标压住。
     const labelObstacles: LabelObstacle[] = [];
+    const occupy = (latlng: [number, number]) => {
+      if (!isFiniteLatLng(latlng)) return;
+      const p = map.latLngToContainerPoint(latlng);
+      labelObstacles.push({ x: p.x, y: p.y, width: 18, height: 18 });
+    };
     if (currentActiveWar) {
       const warSpec = buildWarSpec(currentActiveWar, { pxPerDegree: pxPerDegree(map) });
-      for (const point of [
-        ...warSpec.battles.map((battle) => battle.latlng),
-        ...warSpec.arrows.map((arrow) => arrow.tipAt),
-      ]) {
-        const p = map.latLngToContainerPoint(point);
-        labelObstacles.push({ x: p.x, y: p.y, width: 18, height: 18 });
+      for (const battle of warSpec.battles) occupy(battle.latlng);
+      for (const arrow of warSpec.arrows) occupy(arrow.tipAt);
+    } else {
+      // 没有进行中的战役时，图上留的是历史战场标记：地盘名同样要绕开它，
+      // 否则「张士诚（东吴）」会压在高邮战场图标上。
+      const yearNow = fromMonthIndex(currentMonth).year;
+      for (const past of currentPastWars) {
+        if (pastWarFade(past, yearNow) <= 0.02) continue;
+        const spec = buildWarSpec(past, { pxPerDegree: pxPerDegree(map) });
+        for (const battle of spec.battles) occupy(battle.latlng);
       }
     }
     const pendingLabels: Array<{

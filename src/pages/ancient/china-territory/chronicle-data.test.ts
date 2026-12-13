@@ -13,7 +13,7 @@ import { ERA_LABELS } from "./types";
  */
 
 const LON_MIN = 72;
-const LON_MAX = 142;
+const LON_MAX = 145;
 const LAT_MIN = 10;
 const LAT_MAX = 58;
 
@@ -495,7 +495,7 @@ describe("chronicle data invariants", () => {
       "wudai-shiguo": 9,
       beisong: 4,
       "nansong-jin": 5,
-      ming: 3,
+      ming: 5,
     };
     for (const [id, count] of Object.entries(expectations)) {
       const period = CHRONICLE_PERIODS.find((entry) => entry.id === id);

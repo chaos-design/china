@@ -18,6 +18,7 @@ import {
   periodStartMonth,
   toMonthIndex,
   warStartMonth,
+  zoneStageEntries,
 } from "./chronicle-time";
 import { CHRONICLE_PERIODS } from "./registry";
 import type { ChroniclePeriod, WarEvent } from "./types";
@@ -112,6 +113,46 @@ describe("chronicle time model", () => {
     expect(events.some((event) => event.kind === "interregnum")).toBe(true);
     expect(events.some((event) => event.kind === "city")).toBe(true);
     expect(events.find((event) => event.kind === "control")?.detail).toMatch(/\d+-\d{2}/);
+  });
+
+  it("reports stage-ring zones on the timeline and in the annals", () => {
+    const yuan = CHRONICLE_PERIODS.find((period) => period.id === "yuan")!;
+    const zoneOf = (id: string) => (yuan.controlZones ?? []).find((zone) => zone.id === id)!;
+    // 朱元璋（西吴）：首阶段（1356-03 取集庆）已由生效年月与首条易主记录表达，不重复
+    const stages = zoneStageEntries(zoneOf("zhuwu-realm"));
+    // 鄱阳湖（1363-08）后武昌仍由陈理据守，1364-02 城降才并入陈汉故地
+    expect(stages.map((stage) => `${stage.year}-${stage.month}`)).toEqual([
+      "1359-1",
+      "1361-8",
+      "1364-2",
+      "1367-10",
+    ]);
+    expect(stages.every((stage) => stage.change === "扩张")).toBe(true);
+    // 陈友谅（陈汉）：1360-06 称帝与易主记录同月不重复，1361 年失江西之后是收缩
+    expect(zoneStageEntries(zoneOf("chenhan-realm")).map((stage) => stage.change)).toEqual([
+      "扩张",
+      "收缩",
+      "收缩",
+    ]);
+    // 有逐块分区的地盘不走阶段环，同一件事不报两遍
+    expect(zoneStageEntries(zoneOf("hongjin-realm"))).toEqual([]);
+
+    const events = buildChronicleEvents(CHRONICLE_PERIODS);
+    const expansion = events.find(
+      (event) => event.kind === "zone" && event.detail.startsWith("AD 1361-08"),
+    );
+    expect(expansion?.label).toBe("朱元璋（西吴）扩张");
+    expect(expansion?.detail).toContain("江西州郡望风归附");
+
+    const annals = annalsAtOrBefore(yuan, toMonthIndex(1361, 9));
+    expect(annals.find((entry) => entry.text.startsWith("朱元璋（西吴）扩张："))).toMatchObject({
+      year: 1361,
+      monthKnown: true,
+      kind: "politics",
+    });
+    // 1360 年还看不到 1361 年的西征
+    const earlier = annalsAtOrBefore(yuan, toMonthIndex(1360, 12));
+    expect(earlier.some((entry) => entry.text.includes("西征破安庆"))).toBe(false);
   });
 
   it("returns only wars and annals already started by the current month", () => {

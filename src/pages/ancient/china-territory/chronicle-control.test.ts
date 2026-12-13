@@ -257,6 +257,23 @@ describe("chronicle control resolution", () => {
     // 元/明仅有澎湖巡检司，未实际管辖台湾本岛
     expect(islandNames("yuan", "yuan-empire", 1300, 1)).not.toContain("台湾岛");
     expect(islandNames("ming", "ming-empire", 1400, 1)).not.toContain("台湾岛");
+    // 库页岛：明 1412 奴儿干都司羁縻一度及岛，1434 亦失哈返京后渐废退出图面
+    expect(islandNames("ming", "ming-empire", 1410, 1)).not.toContain("库页岛");
+    expect(islandNames("ming", "ming-empire", 1420, 1)).toContain("库页岛");
+    expect(islandNames("ming", "ming-empire", 1500, 1)).not.toContain("库页岛");
+  });
+
+  it("亦力把里退出图面后由叶尔羌汗国接力（1514）", () => {
+    const activeIds = (year: number, month: number) =>
+      resolvePeriodAt(
+        CHRONICLE_PERIODS.find((period) => period.id === "ming")!,
+        toMonthIndex(year, month),
+      ).activePolities.map((entry) => entry.polity.id);
+    // 1513 及以前：亦力把里在场；1514 起：亦力把里退出、叶尔羌登场
+    expect(activeIds(1500, 1)).toContain("yilibali");
+    expect(activeIds(1500, 1)).not.toContain("yierqiang");
+    expect(activeIds(1514, 6)).not.toContain("yilibali");
+    expect(activeIds(1514, 6)).toContain("yierqiang");
   });
 
   it("resolves every shipped period without overlapping control", () => {

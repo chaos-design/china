@@ -4,6 +4,7 @@ import type { ResolvedPeriod } from "./chronicle-control";
 import { referencesFor } from "./chronicle-references";
 import {
   becameRegularArmy,
+  livingFiguresAt,
   monarchGroups,
   monarchKindLabel,
   TRANSITION_PHASE_COLORS,
@@ -197,12 +198,8 @@ export function PeriodDetail({
   const changedCities = resolved.cities.filter((city) => city.changed);
   const recentChange = resolved.controlHistory[0];
   const figures = period.figures ?? [];
-  // 编年体人物状态：按生卒年推断当前月在世的人物（缺生卒年者记「事迹在本期」）。
-  const livingFigures = figures.filter(
-    (figure) =>
-      (figure.birthYear == null || figure.birthYear <= date.year) &&
-      (figure.deathYear == null || figure.deathYear >= date.year),
-  );
+  // 编年体人物状态：按生卒年推断当前月在世的人物，有纪年者排前。
+  const livingFigures = livingFiguresAt(figures, date.year);
   const groupedFigures = (
     [
       {

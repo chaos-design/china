@@ -82,7 +82,8 @@ describe("territory-overlays", () => {
       "齐国",
       "楚国",
     ]);
-    expect(buildPolitySpecs(getChroniclePeriod("ming"))).toHaveLength(3);
+    // 明初：明朝、鞑靼、瓦剌与亦力把里四政权在场（叶尔羌汗国 1514 年起登场，见 chronicle-control）。
+    expect(buildPolitySpecs(getChroniclePeriod("ming"))).toHaveLength(4);
     // 党项夏州政权承唐末定难军，宋初即据夏州五州；1036 取河西、1038 称帝后区域扩为全夏。
     expect(buildPolitySpecs(getChroniclePeriod("beisong"))).toHaveLength(4);
     expect(buildPolitySpecs(getChroniclePeriod("beisong"), toMonthIndex(1040, 1))).toHaveLength(4);
