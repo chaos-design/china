@@ -307,7 +307,7 @@ export const TERRITORY_EVOLUTION: Record<string, TerritoryEvolution> = {
     zones: [
       {
         id: "hongjin-realm",
-        name: "红巾军",
+        name: "刘福通（红巾军）",
         kind: "uprising",
         polityId: "yuan-empire",
         sinceYear: 1351,
@@ -343,7 +343,7 @@ export const TERRITORY_EVOLUTION: Record<string, TerritoryEvolution> = {
       },
       {
         id: "zhuwu-realm",
-        name: "西吴",
+        name: "朱元璋（西吴）",
         kind: "regional",
         polityId: "yuan-empire",
         sinceYear: 1356,
@@ -430,7 +430,7 @@ export const TERRITORY_EVOLUTION: Record<string, TerritoryEvolution> = {
       },
       {
         id: "chenhan-realm",
-        name: "陈汉",
+        name: "陈友谅（陈汉）",
         kind: "regional",
         polityId: "yuan-empire",
         sinceYear: 1357,
@@ -484,7 +484,7 @@ export const TERRITORY_EVOLUTION: Record<string, TerritoryEvolution> = {
       },
       {
         id: "zhangzhou-realm",
-        name: "东吴",
+        name: "张士诚（东吴）",
         kind: "regional",
         polityId: "yuan-empire",
         sinceYear: 1353,
