@@ -166,8 +166,9 @@ describe("staged chronicle narrative", () => {
   });
 
   it("parses war phases into a chronological timeline", () => {
-    const qin = CHRONICLE_PERIODS.find((period) => period.id === "qin")!;
-    const war = qin.wars.find((entry) => entry.id === "qin-mie-liuguo")!;
+    // 秦灭六国（前230—前221）跨在战国末，归战国期（与同期的 control 灭国序列配对）。
+    const zhanguo = CHRONICLE_PERIODS.find((period) => period.id === "zhanguo")!;
+    const war = zhanguo.wars.find((entry) => entry.id === "qin-mie-liuguo")!;
     const timeline = warTimeline(war);
     expect(timeline.length).toBe(war.phases?.length);
     for (let i = 1; i < timeline.length; i += 1) {

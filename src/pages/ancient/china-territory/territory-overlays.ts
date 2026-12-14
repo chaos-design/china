@@ -297,7 +297,10 @@ export interface ZoneSpec {
   polygons: ShapeSpec[];
   /** 最大一块的外环 [lat, lng]（标签 / 兼容）。 */
   ring: Array<[number, number]>;
-  /** 当前归属方颜色；无人控制时用警示色。 */
+  /**
+   * 读图填充 / 描边 / 标注色：势力自带 `color` 优先，
+   * 否则按 kind 回落「起义=朱 / 割据·边疆=紫」。
+   */
   color: string;
   polityName: string | null;
   kind: "uprising" | "regional" | "fringe";
@@ -427,7 +430,7 @@ function resolveMapShapes(period: ChroniclePeriod, month: number): MapShapes {
       name: zone.zone.name,
       polygons: toShapeSpecs(polygons),
       ring: largestOuter(polygons),
-      color: zone.polity?.color ?? "#e0533f",
+      color: zone.zone.color ?? (zone.zone.kind === "uprising" ? "#e0533f" : "#b58cff"),
       polityName: zone.polity?.name ?? null,
       kind: zone.zone.kind ?? "fringe",
       note: zone.zone.note,

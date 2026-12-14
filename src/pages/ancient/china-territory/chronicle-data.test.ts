@@ -300,7 +300,7 @@ describe("chronicle data invariants", () => {
     ] as const) {
       expect(contains(ll), `${name} 应在北宋实控疆域内`).toBe(true);
     }
-  });
+  }, 60_000); // buildPolitySpecs 走陆地掩模求交 + 圆滑，重载 / 开 coverage 时易超默认 20s，给足余量
 
   it("menggu 1206 ring spans the Mongolian plateau without taking Yanjing yet", () => {
     const ring = ringOf("nansong-jin", "menggu-1206");

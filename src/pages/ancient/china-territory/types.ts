@@ -215,6 +215,12 @@ export interface ControlZone {
   }[];
   /** 势力性质（读图着色与提示）。 */
   kind?: "uprising" | "regional" | "fringe";
+  /**
+   * 势力自有颜色（读图填充/描边/标注优先于 kind 默认色）。
+   * 同期并立的多个割据势力（如元末 西吴·陈汉·东吴）靠它区分，缺省回落到
+   * 「起义=朱 / 割据=紫」的 kind 默认。
+   */
+  color?: string;
   /** 生效起年（含）；缺省全期有效（起义未爆发前不出现）。 */
   sinceYear?: number;
   sinceMonth?: number;

@@ -385,11 +385,11 @@ describe("TerritoryChroniclePage", () => {
   it("wars with phase progressions open the right-side map briefing window", async () => {
     renderPage();
     await waitFor(() => expect(mocks.setPeriod).toHaveBeenCalled());
-    // 先切到秦期，再点带推进阶段的秦灭六国 → 小窗出现
-    fireEvent.click(screen.getAllByText("秦")[0]);
+    // 先切到战国期（秦灭六国 前230—前221 跨战国末，归此期），再点带推进阶段的秦灭六国 → 小窗出现
+    fireEvent.click(screen.getAllByText("战国七雄")[0]);
     await waitFor(() =>
       expect(mocks.setPeriod.mock.calls[mocks.setPeriod.mock.calls.length - 1][0]).toEqual(
-        expect.objectContaining({ id: "qin" }),
+        expect.objectContaining({ id: "zhanguo" }),
       ),
     );
     const detail = screen.getByRole("complementary", { name: "当朝详情" });

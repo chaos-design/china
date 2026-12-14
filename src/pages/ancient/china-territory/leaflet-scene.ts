@@ -1394,10 +1394,11 @@ export function createTerritoryScene(
     }
     previousPolities = nextPolities;
 
-    // 起义军 / 割据势力地盘：朱色（起义）或紫色（割据）虚线环。几何上已从各政权
-    // 疆域中挖出，所以它压在图面上时不会与任何政权的填充叠色。
+    // 起义军 / 割据势力地盘：默认朱色（起义）/紫色（割据）虚线环；势力自带
+    // color 时按其色渲染（如元末 西吴·陈汉·东吴 分色，避免同期并立同色）。
+    // 几何上已从各政权疆域中挖出，所以它压在图面上时不会与任何政权的填充叠色。
     for (const zone of buildZoneSpecs(period, month)) {
-      const color = zone.kind === "uprising" ? "#e0533f" : "#b58cff";
+      const color = zone.color;
       for (const shape of zone.polygons) {
         const polygon = L.polygon([shape.outer, ...shape.holes], {
           pane: "tchWarPane",
@@ -1914,7 +1915,7 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
       }
     }
     for (const zone of buildZoneSpecs(currentPeriod, currentMonth)) {
-      const color = zone.kind === "uprising" ? "#e0533f" : "#b58cff";
+      const color = zone.color;
       for (const shape of zone.polygons) {
         L.polygon([shape.outer, ...shape.holes], {
           color,
