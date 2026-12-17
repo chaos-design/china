@@ -1,0 +1,1276 @@
+/* Hallmark · v2.0.0 · shape: app screen · genre: editorial · theme: 水下兵书 (in-system water-ink, by request; catalog deal waived per AGENTS.md)
+ * pre-emit critique: P4 H4 E5 S5 R4 V4 · weakest: V — a full-bleed tilted board replaces the project's usual left-rail shell
+ * signature: a full-bleed Song-style ink landscape with side-coloured army arrows, plus all thirty-six stratagems with sourced text
+ * nav: the project's four-column mega menu · footer: none here; left index, centre board, right reading, bottom controls
+ * posture: restrained · built in-system · v2.0.0
+ */
+.sunzi-page {
+  --sunzi-panel: hsl(var(--paper) / 0.9);
+  --sunzi-line: hsl(var(--ink) / 0.14);
+  --sunzi-a: hsl(var(--vermillion));
+  --sunzi-b: hsl(var(--blueprint));
+  --sunzi-soft: hsl(var(--ochre) / 0.12);
+  --sunzi-ink-soft: hsl(var(--ink) / 0.72);
+  caret-color: var(--sunzi-a);
+  scrollbar-color: hsl(var(--ink) / 0.25) transparent;
+}
+
+.sunzi-page ::selection {
+  color: hsl(var(--ink));
+  background: hsl(var(--vermillion) / 0.24);
+}
+
+.sunzi-page button:focus-visible,
+.sunzi-page a:focus-visible {
+  outline: 2px solid var(--sunzi-a);
+  outline-offset: 2px;
+}
+
+/* 沙盘主舞台：棋盘铺满整块，左侧目录以悬浮面板叠在棋盘上，不挤占棋盘宽度。 */
+.sunzi-stage {
+  display: grid;
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+}
+
+.sunzi-center {
+  grid-area: 1 / 1;
+  min-height: 0;
+  position: relative;
+}
+
+/* 悬浮目录：展开时滑出叠在棋盘左上，收起后由底部播放区的「目录」按钮唤出。
+   上下 bound 住（top:0 + bottom:0），让内部 .sunzi-left__scroll 真正可滚动，
+   否则 36 计会撑到超出舞台被裁掉、看不到后面几计。 */
+.sunzi-left {
+  background: color-mix(in srgb, var(--sunzi-panel) 82%, transparent);
+  border-right: 1px solid var(--sunzi-line);
+  bottom: 0;
+  display: none;
+  flex-direction: column;
+  grid-area: 1 / 1;
+  min-height: 0;
+  position: absolute;
+  top: 0;
+  z-index: 6;
+  max-width: min(15rem, 42%);
+  width: 15rem;
+  inset-inline-start: 0;
+  backdrop-filter: blur(6px);
+  transition:
+    transform 240ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    opacity 240ms ease;
+  transform: translateX(-100%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sunzi-left.is-open {
+  display: flex;
+  transform: translateX(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.sunzi-left__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.6rem 0.9rem 1rem;
+}
+
+/* 页面 header：占满可视区宽度，左侧标题，右侧当前计谋 / 战役要点。 */
+.sunzi-header {
+  align-items: center;
+  background: var(--sunzi-panel);
+  border-bottom: 1px solid var(--sunzi-line);
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+  padding: 0.5rem 0.9rem;
+}
+
+.sunzi-header__left {
+  align-items: center;
+  display: flex;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.sunzi-header__meta {
+  flex: none;
+  min-width: 0;
+  text-align: right;
+}
+
+.sunzi-header__meta p {
+  margin: 0;
+}
+
+/* 阵营图例常驻 header，一行铺开（标题左侧、要点右侧的中间）。 */
+.sunzi-header__legend {
+  align-items: center;
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.7rem;
+  font-size: 0.72rem;
+  justify-content: center;
+  min-width: 0;
+}
+
+@media (max-width: 720px) {
+  .sunzi-header__meta {
+    display: none;
+  }
+}
+
+.sunzi-right {
+  background: var(--sunzi-panel);
+  border-left: 1px solid var(--sunzi-line);
+  display: flex;
+  flex-direction: column;
+  grid-area: right;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* 右栏 = 钉住的头部（原文·白话）+ 独立滚动的正文。
+   头部不参与滚动，彻底避免「头也跟着滚走」；正文单独 overflow-y:auto。 */
+.sunzi-detail {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.sunzi-detail__keyinfo {
+  background: var(--sunzi-panel);
+  border-bottom: 1px solid var(--sunzi-line);
+  flex: none;
+  padding: 0.9rem 1rem 0.7rem;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+.sunzi-detail__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.9rem 1rem 1.4rem;
+}
+
+/* 底部播放区：整条横贯可视区宽度，是当前幕的完整「复盘控制条」。 */
+.sunzi-bottom {
+  align-items: center;
+  background: var(--sunzi-panel);
+  border-top: 1px solid var(--sunzi-line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1rem;
+  grid-area: bottom;
+  padding: 0.55rem 0.9rem;
+}
+
+.sunzi-bottom__meta {
+  min-width: 9rem;
+}
+
+.sunzi-bottom__meta p {
+  margin: 0;
+}
+
+.sunzi-set + .sunzi-set {
+  border-top: 1px solid var(--sunzi-line);
+  margin-top: 0.6rem;
+  padding-top: 0.6rem;
+}
+
+.sunzi-set__head {
+  margin-bottom: 0.4rem;
+}
+
+.sunzi-chip {
+  align-items: center;
+  background: transparent;
+  border: 1px solid var(--sunzi-line);
+  border-radius: 0.25rem;
+  color: hsl(var(--ink));
+  display: inline-flex;
+  justify-content: center;
+  min-height: 2rem;
+  padding: 0.25rem 0.6rem;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
+  white-space: nowrap;
+}
+
+.sunzi-chip:hover {
+  background: var(--sunzi-soft);
+  border-color: hsl(var(--vermillion) / 0.4);
+}
+
+.sunzi-chip:active {
+  transform: translateY(1px);
+}
+
+.sunzi-chip.is-active {
+  background: hsl(var(--vermillion) / 0.08);
+  border-color: var(--sunzi-a);
+  color: var(--sunzi-a);
+}
+
+.sunzi-chip:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.sunzi-chip--play {
+  border-color: var(--sunzi-a);
+  color: var(--sunzi-a);
+}
+
+.sunzi-chip--play.is-active {
+  background: var(--sunzi-a);
+  color: hsl(var(--paper));
+}
+
+/* 播放主键比其余控件醒目一档。 */
+.sunzi-chip--play:not(.is-active) {
+  background: hsl(var(--vermillion) / 0.08);
+}
+
+.sunzi-controls {
+  background: var(--sunzi-panel);
+}
+
+/* 倍速 / 视角分段控件：相邻按钮共边，选中段填朱。 */
+.sunzi-segment {
+  display: flex;
+}
+
+.sunzi-segment .sunzi-chip {
+  border-radius: 0;
+}
+
+.sunzi-segment .sunzi-chip:first-child {
+  border-radius: 0.25rem 0 0 0.25rem;
+}
+
+.sunzi-segment .sunzi-chip:last-child {
+  border-radius: 0 0.25rem 0.25rem 0;
+}
+
+.sunzi-segment .sunzi-chip + .sunzi-chip {
+  margin-left: -1px;
+}
+
+/* 键位提示：复盘快捷键写明，不靠猜。 */
+.sunzi-shortcut-hint {
+  color: hsl(var(--ink) / 0.5);
+  display: none;
+  font-family: var(--font-body);
+  font-size: 0.66rem;
+  gap: 0.45rem;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+@media (min-width: 1280px) {
+  .sunzi-shortcut-hint {
+    display: flex;
+  }
+}
+
+.sunzi-shortcut-hint kbd {
+  border: 1px solid var(--sunzi-line);
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  padding: 0 0.28rem;
+}
+
+.sunzi-step {
+  border: 1px solid var(--sunzi-line);
+  border-top-color: transparent;
+  border-radius: 0.25rem;
+  padding: 0.45rem 0.55rem;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease;
+}
+
+.sunzi-step:hover {
+  background: var(--sunzi-soft);
+}
+
+.sunzi-step:active {
+  transform: translateY(1px);
+}
+
+.sunzi-step.is-active {
+  background: hsl(var(--vermillion) / 0.08);
+  border-color: hsl(var(--vermillion) / 0.35);
+  border-top-color: var(--sunzi-a);
+}
+
+.sunzi-timeline {
+  background: var(--sunzi-panel);
+}
+
+.sunzi-progress {
+  background: hsl(var(--ink) / 0.12);
+  border-radius: 999px;
+  height: 3px;
+  margin-bottom: 0.45rem;
+  overflow: hidden;
+  position: relative;
+}
+
+/* 幕刻度：进度条按幕数分格（--sunzi-steps 由页面按数据写入），读进度更准。 */
+.sunzi-progress::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0 calc(100% / var(--sunzi-steps, 4) - 1px),
+    hsl(var(--paper) / 0.9) calc(100% / var(--sunzi-steps, 4) - 1px)
+      calc(100% / var(--sunzi-steps, 4))
+  );
+  pointer-events: none;
+}
+
+.sunzi-progress span {
+  background: linear-gradient(90deg, var(--sunzi-b), var(--sunzi-a));
+  display: block;
+  height: 100%;
+  transform-origin: left center;
+  transition: transform 240ms ease;
+  width: 100%;
+}
+
+/* The board is a full-bleed flat war map: the paper fills the whole stage, so
+   the battlefield is large and legible, not a tiny tilted card. Controls only
+   change the zoom variable. */
+.sunzi-board {
+  background: hsl(var(--paper));
+  overflow: hidden;
+}
+
+/* 读图区：右上角一个卡片，合并 幕次 + 阵营口径 + 本幕机动判读 三层，
+   不再让三张浮层散落在画面四处。 */
+.sunzi-board__hud {
+  background: color-mix(in srgb, var(--sunzi-ink-soft) 7%, hsl(var(--paper) / 0.94));
+  border: 1px solid var(--sunzi-line);
+  border-radius: 0.4rem;
+  box-shadow:
+    0 6px 18px hsl(var(--ink) / 0.08),
+    inset 0 0 0 1px hsl(var(--paper));
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  max-width: min(19rem, 42%);
+  padding: 0.55rem 0.7rem;
+  pointer-events: none;
+  position: absolute;
+  right: 1rem;
+  top: 0.9rem;
+  z-index: 4;
+}
+
+/* 幕次：作为读图区第一块，常驻。 */
+.sunzi-board__phase {
+  align-items: center;
+  border-left: 3px solid var(--sunzi-a);
+  border-radius: 0.3rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.7rem;
+  padding: 0.35rem 0.55rem;
+}
+
+.sunzi-board__phase-step {
+  color: var(--sunzi-ink-soft);
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+}
+
+.sunzi-board__phase-name {
+  color: hsl(var(--ink));
+  font-family: var(--font-kai);
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.sunzi-board__phase-name em {
+  color: var(--sunzi-a);
+  font-family: var(--font-kai);
+  font-style: normal;
+  font-weight: 700;
+  margin-left: 0.5rem;
+}
+
+/* 机动判读：读图区内嵌块，只画一条上分隔线。阵营图例已上移到页面 header。 */
+.sunzi-board__readout {
+  border-top: 1px dashed var(--sunzi-line);
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  padding-top: 0.5rem;
+}
+
+.sunzi-board__force {
+  align-items: center;
+  display: flex;
+  gap: 0.4rem;
+  margin: 0;
+}
+
+.sunzi-board__force-mark {
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  height: 0.7rem;
+  width: 0.62rem;
+}
+
+.sunzi-board__force[data-side="a"] .sunzi-board__force-mark {
+  background: var(--sunzi-a);
+}
+
+.sunzi-board__force[data-side="b"] .sunzi-board__force-mark {
+  background: var(--sunzi-b);
+}
+
+.sunzi-board__force strong {
+  color: hsl(var(--ink));
+  font-weight: 600;
+}
+
+.sunzi-board__force span:last-child {
+  color: var(--sunzi-ink-soft);
+}
+
+/* 图例字号统一压小：色标 + 阵营名 + 说明都不跟 header 大字号走。 */
+.sunzi-header__legend .sunzi-board__force {
+  gap: 0.3rem;
+}
+
+.sunzi-header__legend .sunzi-board__force-mark {
+  height: 0.5rem;
+  width: 0.45rem;
+}
+
+/* 本幕机动判读：作为读图区内嵌第三块，仅在 data-has-moves 时渲染。 */
+.sunzi-board__hud:not([data-has-moves="true"]) .sunzi-board__readout {
+  display: none;
+}
+
+.sunzi-board__readout-head {
+  align-items: baseline;
+  border-bottom: 1px solid var(--sunzi-line);
+  color: hsl(var(--ink));
+  display: flex;
+  flex-wrap: wrap;
+  font-weight: 600;
+  gap: 0.2rem 0.6rem;
+  justify-content: space-between;
+  margin: 0 0 0.35rem;
+  padding-bottom: 0.3rem;
+}
+
+.sunzi-board__held {
+  color: var(--sunzi-ink-soft);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 400;
+}
+
+.sunzi-board__readout ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sunzi-board__readout li {
+  align-items: center;
+  color: var(--sunzi-ink-soft);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.sunzi-kind-glyph {
+  fill: none;
+  flex: none;
+  height: 0.62rem;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  width: 0.95rem;
+}
+
+.sunzi-board__readout li[data-side="a"] .sunzi-kind-glyph {
+  color: var(--sunzi-a);
+}
+
+.sunzi-board__readout li[data-side="b"] .sunzi-kind-glyph {
+  color: var(--sunzi-b);
+}
+
+.sunzi-board__move-side {
+  border-radius: 0.2rem;
+  font-weight: 600;
+  padding: 0.05rem 0.3rem;
+}
+
+.sunzi-board__readout li[data-side="a"] .sunzi-board__move-side {
+  background: color-mix(in srgb, var(--sunzi-a) 22%, transparent);
+  color: var(--sunzi-a);
+}
+
+.sunzi-board__readout li[data-side="b"] .sunzi-board__move-side {
+  background: color-mix(in srgb, var(--sunzi-b) 22%, transparent);
+  color: var(--sunzi-b);
+}
+
+.sunzi-board__move-to {
+  color: hsl(var(--ink));
+}
+
+/* 3D 立体沙盘层：铺满舞台的 WebGL 画布，玻璃罩里的浮雕地形。
+   就绪前从透明淡入，配合加载占位一起消除「闪现」的割裂感。 */
+.sunzi-board__diorama {
+  animation: sunzi-diorama-in 480ms ease both;
+  inset: 0;
+  overflow: hidden;
+  position: absolute;
+  touch-action: none;
+  z-index: 5;
+}
+
+/* WebGL 加载中：一块与舞台同色的干净占位，中央柔和呼吸 + 一行小字。
+   替代过去「被 150% 放大的错乱 2D 平面底图」先闪一下。
+   静态铺满即可：3D 首帧就绪后该元素直接卸载，交给 __diorama 淡入承接过渡。 */
+.sunzi-board__loading {
+  align-items: center;
+  background: hsl(var(--paper));
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  inset: 0;
+  justify-content: center;
+  position: absolute;
+  z-index: 4;
+}
+
+.sunzi-board__loading-pulse {
+  animation: sunzi-pulse 1.4s ease-in-out infinite;
+  background: hsl(var(--vermillion) / 0.55);
+  border-radius: 50%;
+  height: 0.9rem;
+  width: 0.9rem;
+}
+
+@keyframes sunzi-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.1);
+  }
+}
+
+.sunzi-board__loading-text {
+  color: color-mix(in srgb, hsl(var(--ink)) 55%, transparent);
+  font-family: var(--font-body);
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+}
+
+@keyframes sunzi-diorama-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* 挂上 3D 后隐藏 2D 平面底图（保留在 DOM 里供无 WebGL / jsdom 回落，测试仍可选中）。 */
+.sunzi-board__scene--hidden {
+  visibility: hidden;
+}
+
+.sunzi-board__scene {
+  inset: 0;
+  position: absolute;
+  transform: scale(var(--sunzi-zoom, 1));
+  transform-origin: 50% 55%;
+  transition: transform 360ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* 纸面四角淡出，融入舞台底色，去掉「卡片浮在米色底上」的观感。 */
+.sunzi-board__scene::before {
+  background: radial-gradient(120% 120% at 50% 50%, transparent 62%, hsl(var(--paper)) 100%);
+  content: "";
+  inset: 0;
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.sunzi-board__ground,
+.sunzi-board__moves,
+.sunzi-board__figures {
+  height: 100%;
+  inset: 0;
+  overflow: visible;
+  position: absolute;
+  width: 100%;
+}
+
+.sunzi-board__paper {
+  fill: hsl(var(--paper));
+}
+
+.sunzi-board__frame rect {
+  fill: none;
+  stroke: hsl(var(--ink) / 0.55);
+  stroke-width: 2;
+}
+
+.sunzi-board__frame line {
+  stroke: hsl(var(--ink) / 0.45);
+  stroke-width: 1.2;
+}
+
+/* 地形晕渲：淡墨远山、近山，纯渐变，不遮要地与行动。 */
+.sunzi-contour {
+  fill: none;
+  opacity: 0.5;
+  stroke: hsl(var(--ink) / 0.4);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+}
+
+/* 水系：黛青晕染 + 墨线，标图上水为要道。 */
+.sunzi-ink-river__wash {
+  fill: none;
+  opacity: 0.6;
+  stroke: hsl(var(--blueprint) / 0.5);
+  stroke-linecap: round;
+  stroke-width: 14;
+}
+
+.sunzi-ink-river__line {
+  fill: none;
+  opacity: 0.86;
+  stroke: hsl(var(--ink) / 0.9);
+  stroke-linecap: round;
+  stroke-width: 2.4;
+}
+
+.sunzi-compass circle {
+  fill: hsl(var(--paper) / 0.85);
+  stroke: hsl(var(--ink) / 0.45);
+  stroke-width: 1.4;
+}
+
+.sunzi-compass path {
+  fill: hsl(var(--vermillion));
+}
+
+.sunzi-compass text {
+  fill: hsl(var(--ink) / 0.7);
+  font-family: var(--font-kai);
+  font-size: 14px;
+  text-anchor: middle;
+}
+
+.sunzi-region {
+  fill: var(--sunzi-soft);
+  stroke: var(--sunzi-line);
+  stroke-width: 1.4;
+  transition:
+    fill 280ms ease,
+    stroke 280ms ease;
+}
+
+.sunzi-region[data-held="a"] {
+  fill: hsl(var(--vermillion) / 0.16);
+  stroke: hsl(var(--vermillion) / 0.55);
+}
+
+.sunzi-region[data-held="b"] {
+  fill: hsl(var(--blueprint) / 0.16);
+  stroke: hsl(var(--blueprint) / 0.55);
+}
+
+/* 控区斜纹：阵营色斜线强化，敌我一眼可辨。 */
+.sunzi-region__hatch {
+  pointer-events: none;
+  transition: opacity 280ms ease;
+}
+
+.sunzi-region__hatch[data-held="a"] {
+  opacity: 0.5;
+}
+
+.sunzi-region__hatch[data-held="b"] {
+  opacity: 0.42;
+}
+
+.sunzi-region-label,
+.sunzi-place-label,
+.sunzi-unit__label {
+  fill: var(--sunzi-ink-soft);
+  font-family: var(--font-kai);
+  paint-order: stroke;
+  pointer-events: none;
+  stroke: hsl(var(--paper));
+  stroke-width: 4px;
+}
+
+.sunzi-region-label {
+  font-size: 24px;
+  letter-spacing: 0.18em;
+  opacity: 0.72;
+}
+
+.sunzi-region-label[data-held="a"] {
+  fill: hsl(var(--vermillion) / 0.82);
+}
+
+.sunzi-region-label[data-held="b"] {
+  fill: hsl(var(--blueprint) / 0.85);
+}
+
+.sunzi-place-label {
+  font-size: 20px;
+}
+
+.sunzi-river {
+  fill: none;
+  stroke: hsl(var(--blueprint) / 0.55);
+  stroke-linecap: round;
+  stroke-width: 5;
+}
+
+.sunzi-place {
+  fill: hsl(var(--paper));
+  stroke: hsl(var(--ink) / 0.55);
+  stroke-width: 2;
+}
+
+/* 都城：阵营色双环（外环阵营色，内填纸色成环）。 */
+.sunzi-place--capital {
+  fill: var(--sunzi-a);
+  stroke: hsl(var(--ink) / 0.3);
+}
+
+.sunzi-place--capital circle:last-child {
+  fill: hsl(var(--paper));
+}
+
+/* 隘口：双阙符号。 */
+.sunzi-place--pass {
+  fill: none;
+  stroke: hsl(var(--ink) / 0.7);
+  stroke-linecap: round;
+  stroke-width: 2;
+}
+
+/* 行动箭：粗笔锋 + 阵营色描影，画出即指示攻向。 */
+.sunzi-arrow {
+  fill: none;
+  opacity: 0.95;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 6.5;
+  filter: drop-shadow(0 0 4px hsl(var(--paper) / 0.7));
+}
+
+.sunzi-arrow[data-side="a"] {
+  stroke: var(--sunzi-a);
+}
+
+.sunzi-arrow[data-side="b"] {
+  stroke: var(--sunzi-b);
+}
+
+/* 佯动是断笔：细虚线，与实线主攻形成对照。 */
+.sunzi-arrow[data-kind="feint"] {
+  stroke-dasharray: 12 10;
+  stroke-width: 3.6;
+}
+
+/* 追击复线：两条稍细的箭共一个头。 */
+.sunzi-arrow[data-kind="pursuit"] {
+  stroke-width: 3.8;
+}
+
+/* 历史机动箭：已走过的路做暗做细，留在图上不消失，与当前亮箭形成推演链。 */
+.sunzi-arrow--history {
+  opacity: 0.28;
+  stroke-width: 2.6;
+  filter: none;
+}
+
+/* 换幕时新箭「画出来」：dashoffset 由满到 0，实线落定为整条，佯动的虚线顺势流动。 */
+.sunzi-arrow {
+  stroke-dasharray: 760;
+  animation: sunzi-draw 850ms ease-out both;
+}
+
+/* 历史箭不再重放画入动画——它已经「走过」了，只是留痕。 */
+.sunzi-arrow--history {
+  animation: none;
+  stroke-dashoffset: 0;
+}
+
+@keyframes sunzi-draw {
+  from {
+    stroke-dashoffset: 760;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.sunzi-arrowhead {
+  filter: drop-shadow(0 0 3px hsl(var(--paper) / 0.7));
+}
+
+.sunzi-arrowhead[data-side="a"] {
+  fill: var(--sunzi-a);
+}
+
+.sunzi-arrowhead[data-side="b"] {
+  fill: var(--sunzi-b);
+}
+
+.sunzi-unit {
+  color: var(--sunzi-a);
+}
+
+.sunzi-unit[data-side="b"] {
+  color: var(--sunzi-b);
+}
+
+/* 行军：整支部队（军牌 + 标签）随四幕位置用 transform 平移过渡。
+   外层 .sunzi-unit 按 id 复用，位置变化才触发过渡，部队是「走过去」的不是闪现。
+   时长随倍速收缩，2× 时走得更快，与播放器节拍一致。 */
+.sunzi-unit {
+  transition: transform calc(1.4s / var(--sunzi-speed, 1)) cubic-bezier(0.55, 0.1, 0.3, 0.99);
+}
+
+.sunzi-unit[data-side="b"] {
+  transition-delay: calc(0.1s / var(--sunzi-speed, 1));
+}
+
+.sunzi-unit__disc {
+  fill: color-mix(in srgb, currentColor 26%, hsl(var(--paper) / 0.9));
+  stroke: currentColor;
+  stroke-width: 2.4;
+  filter: drop-shadow(0 2px 3px hsl(var(--ink) / 0.32));
+}
+
+/* 部队本体在播放时轻微脉动，强调「这一手正在动」。 */
+.sunzi-board[data-playing="true"] .sunzi-unit__disc {
+  animation: sunzi-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes sunzi-pulse {
+  0%,
+  100% {
+    r: 15;
+  }
+  50% {
+    r: 17;
+  }
+}
+
+.sunzi-unit__glyph {
+  color: hsl(var(--paper));
+}
+
+.sunzi-branch-glyph {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.sunzi-unit__label {
+  fill: hsl(var(--ink));
+  font-family: var(--font-kai);
+  font-size: 20px;
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: hsl(var(--paper));
+  stroke-width: 3px;
+}
+
+.sunzi-branch-label {
+  fill: var(--sunzi-ink-soft);
+  font-family: var(--font-body);
+  font-size: 14px;
+  paint-order: stroke;
+  stroke: hsl(var(--paper));
+  stroke-width: 3px;
+}
+
+.sunzi-note {
+  border-left: 1px solid var(--sunzi-line);
+  padding-left: 0.75rem;
+}
+
+.sunzi-note__head {
+  color: var(--sunzi-ink-soft);
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.sunzi-note__body {
+  color: hsl(var(--ink));
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  line-height: 1.65;
+  margin-top: 0.35rem;
+}
+
+.sunzi-quote {
+  background: var(--sunzi-soft);
+  border: 1px solid var(--sunzi-line);
+  border-radius: 0.25rem;
+  padding: 0.9rem 1rem;
+}
+
+/* 军阵部署：按阵营列出本幕累计的部队（兵种 + 落点名），阵营色标识。 */
+.sunzi-deployment__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.6rem;
+  margin: 0.3rem 0 0;
+}
+
+.sunzi-deployment__row strong {
+  color: hsl(var(--ink));
+  font-weight: 600;
+}
+
+.sunzi-deployment__row[data-side="a"] strong {
+  color: var(--sunzi-a);
+}
+
+.sunzi-deployment__row[data-side="b"] strong {
+  color: var(--sunzi-b);
+}
+
+.sunzi-deployment__list {
+  color: var(--sunzi-ink-soft);
+  font-size: 0.8rem;
+}
+
+.sunzi-thread-row {
+  align-items: baseline;
+  border-bottom: 1px solid var(--sunzi-line);
+  display: flex;
+  gap: 0.5rem;
+  justify-content: space-between;
+  padding: 0.35rem 0.5rem;
+}
+
+.sunzi-thread-row[data-current="true"] {
+  background: hsl(var(--vermillion) / 0.08);
+}
+
+/* 完整推演链：从起点到终点的因果链，环环相扣，当前环随播放高亮。 */
+.sunzi-chain {
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+  margin: 0.6rem 0 0;
+  padding: 0;
+}
+
+.sunzi-chain__item {
+  position: relative;
+}
+
+/* 环与环之间的因果连接：竖线 + 因果词，把链「连」起来而不是断开。 */
+.sunzi-chain__link {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 1.1rem;
+  margin: 0 0 0.1rem 1.1rem;
+  position: relative;
+}
+
+.sunzi-chain__link-glyph {
+  background: var(--sunzi-a);
+  content: "";
+  display: inline-block;
+  height: 0.55rem;
+  width: 0.12rem;
+}
+
+.sunzi-chain__item:not(:first-child) .sunzi-chain__link {
+  margin-left: 1.05rem;
+}
+
+.sunzi-chain__link-word {
+  color: var(--sunzi-ink-soft);
+  font-family: var(--font-body);
+  font-size: 0.66rem;
+  font-style: normal;
+  line-height: 1;
+}
+
+/* 每个环节：起点态势 / 关键节点 / 终点结果，环内是 态势→决策→结果。 */
+.sunzi-chain__node {
+  background: hsl(var(--paper) / 0.6);
+  border: 1px solid var(--sunzi-line);
+  border-radius: 0.35rem;
+  display: block;
+  padding: 0.45rem 0.55rem;
+  text-align: left;
+  transition:
+    background 240ms ease,
+    border-color 240ms ease;
+}
+
+.sunzi-chain__item[data-current="true"] .sunzi-chain__node {
+  background: hsl(var(--vermillion) / 0.09);
+  border-color: hsl(var(--vermillion) / 0.5);
+}
+
+.sunzi-chain__item[data-current="true"] .sunzi-chain__link-glyph {
+  background: hsl(var(--vermillion) / 0.7);
+}
+
+.sunzi-chain__marker {
+  align-items: center;
+  display: flex;
+  gap: 0.4rem;
+  margin-bottom: 0.3rem;
+}
+
+.sunzi-chain__num {
+  align-items: center;
+  background: hsl(var(--ink));
+  border-radius: 0.5rem;
+  color: hsl(var(--paper));
+  display: inline-flex;
+  font-family: var(--font-body);
+  font-size: 0.7rem;
+  font-weight: 600;
+  height: 1.1rem;
+  justify-content: center;
+  width: 1.1rem;
+}
+
+.sunzi-chain__item[data-current="true"] .sunzi-chain__num {
+  background: hsl(var(--vermillion));
+}
+
+.sunzi-chain__role {
+  color: var(--sunzi-ink-soft);
+  font-family: var(--font-kai);
+  font-size: 0.72rem;
+}
+
+.sunzi-chain__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.5rem;
+}
+
+.sunzi-chain__title {
+  color: hsl(var(--ink));
+  font-family: var(--font-kai);
+  font-size: 0.9rem;
+}
+
+.sunzi-chain__sit {
+  color: var(--sunzi-ink-soft);
+  font-size: 0.72rem;
+}
+
+.sunzi-chain__reason,
+.sunzi-chain__result {
+  display: flex;
+  gap: 0.4rem;
+  margin-top: 0.28rem;
+}
+
+.sunzi-chain__tag {
+  align-self: start;
+  border-radius: 0.2rem;
+  flex: 0 0 auto;
+  font-family: var(--font-body);
+  font-size: 0.62rem;
+  line-height: 1.4;
+  padding: 0.05rem 0.35rem;
+  white-space: nowrap;
+}
+
+.sunzi-chain__reason .sunzi-chain__tag {
+  background: color-mix(in srgb, var(--sunzi-a) 18%, transparent);
+  color: var(--sunzi-a);
+}
+
+.sunzi-chain__result .sunzi-chain__tag {
+  background: color-mix(in srgb, hsl(var(--ink)) 14%, transparent);
+  color: var(--sunzi-ink-soft);
+}
+
+.sunzi-chain__text {
+  color: hsl(var(--ink) / 0.86);
+  flex: 1 1 auto;
+  font-size: 0.75rem;
+  line-height: 1.55;
+  min-width: 0;
+}
+
+.sunzi-source {
+  color: var(--sunzi-ink-soft);
+}
+
+/* 生僻字注音：紧跟字后的小号斜体拼音，不重复该字本身。 */
+.sunzi-py {
+  color: var(--sunzi-ink-soft);
+  font-family: var(--font-body);
+  font-size: 0.55em;
+  font-style: italic;
+  margin-left: 0.12em;
+  vertical-align: super;
+}
+
+.sunzi-group {
+  border: 0;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+
+.sunzi-timeline {
+  min-width: 12rem;
+}
+
+.sunzi-scope-note {
+  background: var(--sunzi-soft);
+  border-bottom: 1px solid var(--sunzi-line);
+  color: hsl(var(--ink));
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  line-height: 1.65;
+  margin: 0;
+  padding: 0.7rem 1rem;
+}
+
+/* Page keeps one full-width header; the left 目录 floats over the board; a
+   dedicated right rail holds the reading; the bottom is a complete playback
+   console. The board never unmounts on selection. */
+@media (min-width: 1024px) {
+  .sunzi-page {
+    display: grid;
+    grid-template-areas:
+      "header header"
+      "stage right"
+      "bottom bottom";
+    grid-template-columns: minmax(0, 1fr) 20rem;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .sunzi-header {
+    grid-area: header;
+  }
+  .sunzi-stage {
+    grid-area: stage;
+  }
+  .sunzi-right {
+    grid-area: right;
+  }
+  .sunzi-bottom {
+    grid-area: bottom;
+  }
+}
+
+@media (max-width: 1023px) {
+  .sunzi-page {
+    display: grid;
+    grid-template-areas:
+      "header"
+      "stage"
+      "right"
+      "bottom";
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sunzi-header {
+    grid-area: header;
+  }
+  .sunzi-stage {
+    grid-area: stage;
+  }
+  .sunzi-right {
+    grid-area: right;
+  }
+  .sunzi-bottom {
+    grid-area: bottom;
+  }
+  .sunzi-center {
+    height: 62svh;
+    min-height: 360px;
+  }
+  .sunzi-board__hud {
+    font-size: 0.72rem;
+    right: 0.5rem;
+    max-width: 70%;
+    padding: 0.4rem 0.5rem;
+  }
+  /* 窄屏：目录只叠在「舞台」上（= 3D 板 / 右栏 上沿），到舞台底就结束，
+     不再继续向下盖到右栏 / 3D 板。36 计在面板内自己滚动，不撑破整页。 */
+  .sunzi-left {
+    bottom: auto;
+    height: 100%;
+  }
+  .sunzi-left__scroll {
+    padding: 0.5rem 0.7rem 0.75rem;
+  }
+  .sunzi-right {
+    max-height: 34rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sunzi-page .sunzi-board[data-playing="true"] .sunzi-arrow {
+    animation: none;
+  }
+  .sunzi-page .sunzi-chip,
+  .sunzi-page .sunzi-step,
+  .sunzi-page .sunzi-progress span,
+  .sunzi-page .sunzi-board__scene,
+  .sunzi-page .sunzi-region,
+  .sunzi-page .sunzi-explain-rail {
+    transition: none;
+  }
+}

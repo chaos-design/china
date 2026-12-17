@@ -116,7 +116,7 @@ describe("<SiteMenu /> columns and content", () => {
       (col) => col.querySelector(".mega-col-title")?.textContent,
     );
 
-    expect(titles).toEqual(["编年与制度", "疆域与民族", "文化与交通", "区域与近代"]);
+    expect(titles).toEqual(["编年与制度", "军事", "疆域与民族", "文化与交通", "区域与近代"]);
   });
 
   it("sets category titles in a different typeface from the entries, with no counters", async () => {
@@ -407,5 +407,16 @@ describe("<RootLayout /> home entrance gate", () => {
     expect(screen.getByText("首页正文")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "完成画卷动画" })).not.toBeInTheDocument();
     expect(document.querySelector("header")).not.toHaveClass("invisible");
+  });
+});
+
+describe("<RootLayout /> footer（吸底）", () => {
+  it("renders the home footer outside the scroll container, pinned to the viewport bottom", () => {
+    renderLayout("/");
+    const footer = screen.getByRole("contentinfo");
+    // 吸底的前提是结构上的：footer 必须是根 flex 列的最后一个子（shrink-0），
+    // 而不是 <main> 滚动容器里的普通块——后者在内容不足一屏时会浮在视口中部。
+    expect(footer.closest("main")).toBeNull();
+    expect(footer).toHaveClass("shrink-0");
   });
 });

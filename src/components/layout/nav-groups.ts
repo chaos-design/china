@@ -6,13 +6,16 @@ export type { MapZoneId } from "./china-map-geometry";
 import type { MapZoneId } from "./china-map-geometry";
 
 /**
- * 菜单分区。沿用「编年 / 疆域 / 文化 / 区域」四条线索，各占一块地图区域。
+ * 菜单分区。沿用「编年 / 军事 / 疆域 / 文化 / 区域」五条线索，各占一块地图区域。
  *
  * 分组是硬编码的：它表达的是编辑判断（哪些内容属于同一类、该落在地图哪一块），
  * 放进资源元数据反而会让数据层承担分类职责。
  *
  * 扩展约定（后续新增专题时按此办，不要为单个条目新建分组）：
  * - 在对应分组的 items 里追加一条 NavLeaf，路径必须在首页资源里可用；
+ * - 新增条目不是只改菜单：对应资源的 homeEntries 必须同步补 screenshot（首页轮播预览图）
+ *   与 dimensions（内容分类标签），且与这里的菜单项 dimensions 一致——菜单筛选与首页
+ *   轮播共用同一套维度词表，缺截图不会进轮播，标签不一致会让筛选对不上；
  * - 新分组只需在此数组追加一个 NavGroup，列数由 site-menu 的
  *   --mega-column-count 驱动，地图高亮由 mapZone 决定，无需改布局代码；
  * - 组名表达「内容对象」，条目名表达「读什么」，两者不得同名词（旧「历史地理」
@@ -93,6 +96,20 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     mapZone: "north",
   },
   {
+    blurb: "以沙盘复盘用兵机理与可考战史：先读战场态势，再看决策如何改变结果。",
+    id: "military",
+    items: [
+      {
+        dimensions: ["军事", "历史"],
+        highlights: ["三役四幕复盘", "3D 沙盘推演", "兵法原文与白话"],
+        label: "孙子兵法沙盘",
+        to: "/china/sunzi-bingfa",
+      },
+    ],
+    label: "军事",
+    mapZone: "north",
+  },
+  {
     activePaths: ["/china/atlas/territory", "/china/atlas/migration", "/china/atlas/frontier"],
     blurb: "疆域、民族与边疆三条线索合为一张图谱，页内按专题与朝代逐项展开。",
     id: "atlas",
@@ -144,6 +161,12 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         highlights: ["四阶段时间轴", "战役地点与解放区", "进军箭头与行军路线"],
         label: "解放战争沙盘",
         to: "/liberation-war",
+      },
+      {
+        dimensions: ["军事", "历史"],
+        highlights: ["十阶段战役沙盘", "四次渡河路线", "战况速报与兵力对比"],
+        label: "四渡赤水交互沙盘",
+        to: "/siduchishui",
       },
     ],
     label: "区域与近代",

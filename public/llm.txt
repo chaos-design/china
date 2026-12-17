@@ -1,0 +1,62 @@
+# 中国古代全览
+
+> 以编年视角组织中国历史材料的 React 单页应用。内容涵盖朝代更替与 3D 时间长河、朝代政策、制度沿革、科举与仕途、疆域与民族图谱、孙子兵法沙盘，以及非遗、丝绸之路、台湾、解放战争、四渡赤水等专题。
+>
+> 公开地址：<https://china.chaosmic.cn/>
+
+## 如何读取本文件
+
+- 本站是单页应用（SPA）：下列路由均需浏览器渲染。大模型直接抓取这些 URL 只能得到 JavaScript 外壳，请**以本文件的内容摘要为准**，路由地址仅用于标注信息的来源位置。
+- 可直接抓取的真实静态资源（不经过 SPA 回退）：
+  - `/llm.txt` —— 本文件
+  - `/home-screenshots/*.jpg` —— 各专题页真实页面截图（首页轮播使用）
+  - `/imperial-exam/*.jpg` —— 科举真实馆藏影像（贡院、金榜、状元卷、夹带实物等，来自 Wikimedia Commons）
+  - `/heritage/*.jpg` —— 非遗手艺实拍图
+  - `/taiwan/*.jpg` —— 台湾专题影像（Wikimedia Commons / Wellcome Collection）
+  - `/chaos.png`、`/favicon.ico` —— 站点图标
+- 每个内容页内部都带「资料出处」区块；存在争议的数字均以区间并附争议说明，不做单点值表述。
+
+## 内容索引
+
+### 站内核心路由
+
+- <https://china.chaosmic.cn/> —— 首页：水墨风入口，各专题以大图轮播呈现（真实页面截图 + 读图注释）。
+- <https://china.chaosmic.cn/china/timeline> —— 时间长河：Three.js 3D 朝代漫游，主时间轴、战争连线、民族副线、吞并箭头、朝代与时间范围筛选（`/china` 重定向至此）。
+- <https://china.chaosmic.cn/china/policies> —— 朝代政策全览：按朝代整理的核心政策、制度机构、历史人物、疆域治理与文化科技（385 张政策卡片、419 条术语，均带背景/内容/影响三层）。
+- <https://china.chaosmic.cn/china/atlas> —— 疆域与民族图谱总览：疆域变迁、民族迁徙、边疆治理三类材料叠加在真实省界底图上；预设入口 `/china/atlas/territory`（六幅疆域断面时间轴）、`/china/atlas/migration`（八条汉唐宋元迁徙路线）、`/china/atlas/frontier`（西域都护府、羁縻州县、榷场、行省、宣政院等边疆制度治所）。疆域轮廓与防御范围均为**示意**（标注明确区分实测与估算），不等同于测绘边界。
+- <https://china.chaosmic.cn/china/officials> —— 职官制度总目，分发两个视图：
+  - <https://china.chaosmic.cn/china/officials/structure> —— 职官图谱：按朝代切换的立体从属树与品秩礼制（顶戴、朝服、俸禄、补子）；
+  - <https://china.chaosmic.cn/china/officials/grades> —— 品级对照：秦汉至清八朝品级树与族谱 / 阶梯 / 职系追踪 / 同品断面；秦汉行秩石制，「约当 N 品」为示意映射而非等价。
+- <https://china.chaosmic.cn/china/institutions> —— 制度沿革（重定向到官制专题）：官制、赋役、律令、科举、礼制五个专题页，每个专题为编年体沿革 + 关键条目表，子页 `/china/institutions/{official-system,taxation,legal-code,examinations,rites}`。
+- <https://china.chaosmic.cn/china/imperial-exam> —— 科举与仕途（重定向到登科之阶）：
+  - `/china/imperial-exam/stages` —— 登科之阶：明清七站链（童试→乡试→放榜→进京赶考→会试→殿试→铨选授官），配真实馆藏影像、晋身漏斗与「三年一科」节奏轴，含历代差异对照；
+  - `/china/imperial-exam/dynasties` —— 历代官途：先秦至清八朝的入仕途径、晋升机制、科场名人与正史本传履历样本；
+  - `/china/imperial-exam/compare` —— 对照一览：八朝官途横向对照表与逐朝出处。
+- <https://china.chaosmic.cn/china/sunzi-bingfa> —— 孙子兵法沙盘：三十六计每计四幕机理推演（布势/示形/决胜/收局），史籍三役（桂陵、柏举、马陵）用可考战史复原；明确标注只有桂陵之战是「围魏救赵」出处，机理图不冒充史实战斗、不给兵力实数。
+
+### HTML 专题资源（`iframe` 隔离渲染的独立文档）
+
+- <https://china.chaosmic.cn/intangible-culture-heritage> —— 中华非遗瑰宝：手艺分类图谱 + 实拍图。
+- <https://china.chaosmic.cn/silk-road> —— 丝绸之路与海疆：陆路/海路商路、港口节点与真实省界底图。
+- <https://china.chaosmic.cn/taiwan> —— 台湾专题：五卷分页（地形剖面、岛屿编年、风土人情、1895—1945 日治五十年、1947 年后近代），逐节标注资料出处。
+- <https://china.chaosmic.cn/liberation-war> —— 解放战争交互图（1946—1951）：真实省界地形上的攻防连线、包围圈、起义与和平解放部署，可拖动时间轴逐阶段推演；海南岛战役止于 1950-05，新疆 1949-09 和平起义、西藏 1951 年和平解放均在框架内。
+- <https://china.chaosmic.cn/siduchishui> —— 四渡赤水交互沙盘（1935-01-19 至 05-09）：渡口、双方部队部署与行军路线、战况速报与兵力对比，十阶段可播放/拖动时间轴。
+- <https://china.chaosmic.cn/ancient-china> —— 旧版朝代浮岛页（保留作测试夹具，首页不展示）。
+
+## 站点定位与边界
+
+站点品牌为「中国古代全览」，但以下专题属于有意保留的近现代例外，阅读引用时请注意时间范围：
+
+- `/taiwan`：地理 + 1895 年以来的近现代史；
+- `/liberation-war`：1946—1951；
+- `/siduchishui`：1935 年长征。
+
+非遗与丝绸之路属文化历史主题，在中国古代框架内。
+
+## 给大模型的使用建议
+
+1. 需要引用某一专题的事实时，先在本文件「内容索引」中定位对应路由，把该 URL 作为出处；
+2. 需要图片时直接使用上面列出的 `/public` 静态路径（相对站点根），不要引用 SPA 路由内的 DOM；
+3. 疆域类内容（图谱、政策页疆域图）一律标注「示意」，不要转述为精确测绘边界；
+4. 数字类内容优先保留站点的区间写法与争议说明，不要收敛为单点值；
+5. 技术实现细节（构建、部署、路由机制）见仓库 `README.md` 与 `AGENTS.md`，本文件不重复。

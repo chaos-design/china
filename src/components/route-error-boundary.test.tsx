@@ -23,6 +23,11 @@ function EmptyStringBoom(): ReactElement {
   throw "";
 }
 
+// 第三方地图库在非法坐标时抛出的错误：细节里的 NaN 对用户无意义。
+function LeafletBoom(): ReactElement {
+  throw new Error("Invalid LatLng object: (NaN, NaN)");
+}
+
 function renderWith(children: ReactNode, { initialEntries = ["/"] } = {}) {
   return render(
     <MemoryRouter initialEntries={initialEntries}>
@@ -65,6 +70,14 @@ describe("<RouteErrorBoundary />", () => {
     // 边界仍降级（hasError 为真），但 message 为空 → 详情行不渲染
     expect(screen.getByTestId("route-error-boundary")).toBeInTheDocument();
     expect(screen.queryByTestId("route-error-message")).not.toBeInTheDocument();
+  });
+
+  it("shows only 404 for meaningless NaN coordinate errors", () => {
+    renderWith(<LeafletBoom />);
+    const detail = screen.getByTestId("route-error-message");
+    expect(detail).toHaveTextContent("404");
+    expect(detail).not.toHaveTextContent("NaN");
+    expect(detail).not.toHaveTextContent("LatLng");
   });
 
   it("reloads the window when 重新加载 is clicked", () => {
