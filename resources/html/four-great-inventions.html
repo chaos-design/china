@@ -901,7 +901,9 @@ td.col-new b { color: var(--new-strong); }
         var id = link.getAttribute('data-target');
         var sec = document.getElementById(id);
         if (sec) { sections.push({ link: link, sec: sec }); }
-        link.addEventListener('click', function (e) { e.preventDefault(); if (sec) { sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
+        /* 嵌入浏览器中动画时钟被冻结，smooth 程序化滚动会静默失效（liberation-war 同款坑）：
+           legacy 双参数 scrollTo 永远即时；-24 复刻 scroll-padding-top 的 block:start 对齐。 */
+        link.addEventListener('click', function (e) { e.preventDefault(); if (sec) { window.scrollTo(0, sec.getBoundingClientRect().top + window.scrollY - 24); } });
       })(links[i]);
     }
     var topBtn = document.getElementById('topBtn');
@@ -912,7 +914,7 @@ td.col-new b { color: var(--new-strong); }
       topBtn.classList.toggle('show', window.scrollY > 300);
     }
     window.addEventListener('scroll', onScroll); onScroll();
-    topBtn.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: 'smooth' }); });
+    topBtn.addEventListener('click', function () { window.scrollTo(0, 0); });
 
     /* 滚动显现：隐藏态已收敛在 .js 下，无脚本时内容完整可见 */
     if ('IntersectionObserver' in window) {
