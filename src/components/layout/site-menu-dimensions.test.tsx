@@ -25,9 +25,19 @@ describe("<SiteMenu /> 维度化筛选", () => {
     expect(panel.querySelectorAll(".mega-col")).toHaveLength(5);
     expect(within(panel).getByRole("link", { name: /朝代时间长河/ })).toBeInTheDocument();
     expect(within(panel).getByRole("link", { name: /中华非遗技艺/ })).toBeInTheDocument();
-    // 三个近似名称的职官入口已收敛为一个总目
-    expect(within(panel).getByRole("link", { name: /职官制度/ })).toBeInTheDocument();
-    expect(within(panel).queryByRole("link", { name: /品级对照/ })).not.toBeInTheDocument();
+    // 职官总目与两个视图条目并列进菜单，与首页轮播口径一致
+    expect(within(panel).getByRole("link", { name: /职官制度/ })).toHaveAttribute(
+      "href",
+      "/china/officials",
+    );
+    expect(within(panel).getByRole("link", { name: /职官图谱/ })).toHaveAttribute(
+      "href",
+      "/china/officials/structure",
+    );
+    expect(within(panel).getByRole("link", { name: /品级对照/ })).toHaveAttribute(
+      "href",
+      "/china/officials/grades",
+    );
   });
 
   it("军事维度只留下归属军事的列与条目", () => {
