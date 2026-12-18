@@ -38,6 +38,11 @@ describe("<SiteMenu /> 维度化筛选", () => {
       "href",
       "/china/officials/grades",
     );
+    // 四大发明资源页补齐菜单叶子，与首页轮播口径一致
+    expect(within(panel).getByRole("link", { name: /四大发明/ })).toHaveAttribute(
+      "href",
+      "/four-great-inventions",
+    );
   });
 
   it("军事维度只留下归属军事的列与条目", () => {
