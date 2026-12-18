@@ -157,6 +157,12 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         label: "郑和下西洋",
         to: "/zhenghe",
       },
+      {
+        dimensions: ["历史"],
+        highlights: ["纸 · 印 · 药 · 针四章", "古法工序拆解", "古今对照与演变时间线"],
+        label: "四大发明",
+        to: "/four-great-inventions",
+      },
     ],
     label: "文化与交通",
     mapZone: "culture",
