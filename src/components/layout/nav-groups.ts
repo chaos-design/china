@@ -33,7 +33,7 @@ export interface NavLeaf {
 export interface NavGroup {
   /**
    * 只用于判定「当前分组」的路径，不在菜单里渲染链接。
-   * 兼容入口（如图谱预设图层、职官制度三个子视图）收敛成一个菜单条目后仍要高亮所属分组。
+   * 兼容入口（如图谱预设图层、制度专题与科举分节子路由）收敛成一个菜单条目后仍要高亮所属分组。
    */
   activePaths?: readonly string[];
   blurb: string;
@@ -47,8 +47,6 @@ export const NAV_GROUPS: readonly NavGroup[] = [
   {
     activePaths: [
       "/china/institutions/official-system",
-      "/china/officials/structure",
-      "/china/officials/grades",
       "/china/institutions/taxation",
       "/china/institutions/legal-code",
       "/china/institutions/examinations",
@@ -78,6 +76,18 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         highlights: ["沿革 / 职官树 / 品级三视图", "八朝官署与名录", "品秩礼制与章服"],
         label: "职官制度",
         to: "/china/officials",
+      },
+      {
+        dimensions: ["历史"],
+        highlights: ["立体从属树", "品秩阶梯", "清代章服实档"],
+        label: "职官图谱",
+        to: "/china/officials/structure",
+      },
+      {
+        dimensions: ["历史"],
+        highlights: ["立体品级树", "双朝同品并置", "名录与断面"],
+        label: "品级对照",
+        to: "/china/officials/grades",
       },
       {
         dimensions: ["历史"],
