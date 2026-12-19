@@ -28,6 +28,7 @@
  * Hallmark · redesign v7(用户要求): 名词注释气泡改 fixed 挂 body 层(z80, 不再被浮窗滚动区裁剪/被后续内容遮挡), 按触发词视口位置自动翻上/下(.is-up 箭头镜像), 水平钳制在视口内, 浮窗内滚动/resize 实时重定位; .kw 加 z-index 分层
  * Hallmark · redesign v8(用户要求, 参考真实地理底图效果): 手绘 SVG 地图整体换成 Leaflet 1.9.4 + Esri World Imagery 卫星瓦片 + 高德中文注记(与四渡赤水页同源组合), 航线按港口经纬度走 L.polyline(类名 r1..r7 沿用 --v1..v7 分色), 港口 L.circleMarker + 常驻楷体注记(起锚港朱砂), 滚轮/拖拽/缩放原生, 复位=fitBounds 初始视野, 缩放 1-4× 改为 Leaflet 3-9×; 瓦片需联网(与 territory-chronicle 同口径); noscript/离线时地图区显「需开启 JS/联网」提示, 内容全在浮窗
  * Hallmark · dropped the hand-drawn SVG map block(格网/陆地/海标/现疆九段线/旧 port/route path)与其全部 CSS · 用户点名换真实底图 · 航线分色/图例/播放/信息条 wiring 原样保留, 改由 Leaflet 承载
+ * Hallmark · redesign v9(用户要求): 功能区上移地图左上成一条功能 bar(播放/放大/缩小/复位, 纸卡底+细线+墨图标, 按钮阴影全去掉; dock 只留说明+图例); 地图左下加海图罗盘(纯装饰 aria-hidden, pointer-events none); 「基本背景」浮窗补船队规模数据条(数字均出自该卡正文与宝船注记)与季风候帆卡(长乐五虎门候风, 夏西南/冬东北, 教科书口径); dock 说明改瓦片底图口径
  * Hallmark · redesign: full · 系统按 AGENTS.md 强制规定继承; 地图 SVG/地图脚本/全部 id/锚点/正文文字逐字保留
  * Hallmark · dropped the .axis 卷轴装裱竖轴(双木轴+「印」) · 用户点名结构奇怪/空间浪费
  * Hallmark · dropped the footer 卷轴收轴 · 落款内容并入左上标题浮窗(「1405 至 1433, 七次远航跨越亚非」保留, 元素摘除)
@@ -199,6 +200,29 @@ body.js .stage{height:100vh; min-height:560px; overflow:hidden;}
 .leaflet-control-attribution{font:10px var(--font-body); background:var(--card-94); color:var(--ink-soft);
   padding:1px 6px; border-radius:2px;}
 .leaflet-container{font-family:var(--font-body); background:var(--sea-3);}
+/* 「基本背景」浮窗内: 船队规模数据条 + 季风候帆卡 */
+.fleet{display:flex; gap:8px; flex-wrap:wrap; margin:12px 0;}
+.fleet-cell{flex:1 1 0; min-width:76px; padding:8px 10px; background:var(--paper);
+  border:1px solid var(--rule-30); border-top:2px solid var(--blueprint); text-align:left;}
+.fleet-cell .k{display:block; font-family:var(--font-mono); font-size:10px; color:var(--ink-soft); letter-spacing:0; line-height:1.4;}
+.fleet-cell .v{display:block; font-family:var(--font-display); font-size:var(--text-sm); font-weight:500;
+  margin-top:2px; line-height:1.3;}
+.wind{margin-top:12px; padding:10px 12px; background:var(--blue-22); border:1px solid var(--rule-40);}
+.wind .wind-t{font-family:var(--font-kai); font-size:13px; font-weight:700; color:var(--blueprint); margin:0 0 6px; letter-spacing:0;}
+.wind-row{display:flex; align-items:center; gap:8px; font-size:var(--text-sm); color:var(--ink-soft);
+  line-height:1.5; margin:4px 0;}
+.wind-row b{color:var(--ink); font-weight:600;}
+.wind-row svg{flex:none; color:var(--blueprint);}
+.chart-compass{position:absolute; left:16px; bottom:calc(var(--dock-h) + 14px); z-index:2;
+  pointer-events:none; color:var(--paper-card); opacity:0.92;}
+.chart-compass .c-ring{fill:none; stroke:currentColor; stroke-width:1;}
+.chart-compass .c-ring2{fill:none; stroke:currentColor; stroke-width:0.6; opacity:0.5;}
+.chart-compass .c-spoke{stroke:currentColor; stroke-width:0.8; opacity:0.65;}
+.chart-compass .c-spoke2{stroke:currentColor; stroke-width:0.6; opacity:0.4;}
+.chart-compass .c-needle{fill:var(--cinnabar);}
+.chart-compass .c-needle2{fill:currentColor; opacity:0.55;}
+.chart-compass .c-txt{font-family:var(--font-kai); font-size:10px; fill:currentColor;}"
+
 
 /* ===== 卡片通用 ===== */
 .card-face{background:var(--paper-card);
@@ -337,26 +361,21 @@ body.js .dock{position:absolute; left:0; right:0; bottom:0; z-index:4;
 .dock .note b{color:var(--cinnabar); font-weight:700;}
 .dock-row{display:flex; align-items:center; gap:10px; flex-wrap:nowrap;}
 .dock .legend{flex:1 1 0; min-width:0; flex-wrap:nowrap; overflow-x:auto;}
-.dock .controls{flex:none; flex-wrap:nowrap;}  /* 播放行自身不折行: 宽度不够时图例侧横向滚 */
-.dock .controls{margin-left:auto;}
-
-.controls{display:flex; align-items:center; gap:8px; flex-wrap:wrap;}
-.controls button{display:inline-flex; align-items:center; gap:4px;
-  padding:5px 12px; font-size:var(--text-xs); font-weight:500;
+/* 功能 bar(地图左上): 播放 + 缩放, 与页头 chip 同风格(纸卡底 + 细线 + 墨图标), 无阴影 */
+.mapbar{display:inline-flex; gap:4px;}
+.mapbar button{display:inline-flex; align-items:center; gap:4px;
+  width:32px; height:32px; padding:0; justify-content:center;
   background:var(--paper-card); color:var(--ink);
-  border:1px solid var(--rule-40); border-radius:2px;
-  box-shadow:0 2px 6px var(--wood-shadow2); cursor:pointer;
-  transition:transform var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out),
-    border-color var(--dur-short) var(--ease-out);}
-.controls button:hover{transform:translateY(-1px); background:var(--paper); border-color:var(--ink-soft);}
-.controls button:active{transform:translateY(1px);}
-.controls button.icon{width:30px; min-width:30px; height:30px; padding:0; justify-content:center;}
-.controls button.icon svg{display:block; color:var(--ink);}
-.zoom{display:inline-flex; gap:4px;}
-.controls button.icon .ic-pause{display:none;}
-.controls button.icon.playing .ic-play{display:none;}
-.controls button.icon.playing .ic-pause{display:block;}
-.controls button:disabled{opacity:0.45; cursor:not-allowed; pointer-events:none;}
+  border:1px solid var(--rule-40); border-radius:2px; cursor:pointer;
+  transition:background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out);}
+.mapbar button:hover{background:var(--paper); border-color:var(--ink-soft);}
+.mapbar button svg{display:block; color:var(--ink);}
+.mapbar .ic-pause{display:none;}
+.mapbar .icon.playing .ic-play{display:none;}
+.mapbar .icon.playing .ic-pause{display:block;}
+.mapbar button:disabled{opacity:0.45; cursor:not-allowed; pointer-events:none;}
+body.js .mapbar{position:absolute; top:calc(var(--head-h) + 10px); left:16px; z-index:4;
+  background:var(--card-94); border:1px solid var(--rule-40); padding:5px;}
 
 .legend{display:flex; flex-wrap:wrap; gap:6px;}
 .legend .lg{--c:var(--v1); display:inline-flex; align-items:center; gap:6px;
@@ -389,7 +408,8 @@ body.js .dock{position:absolute; left:0; right:0; bottom:0; z-index:4;
   body.js .map-info{position:fixed; top:auto; bottom:calc(var(--dock-h) + 12px); right:12px; z-index:5;}
   body.js .dock{position:sticky; bottom:0;}
   .dock .legend{flex:1 1 100%; overflow-x:auto; padding-bottom:2px;}
-  .dock .controls{margin-left:0;}
+  body.js .mapbar{position:static; margin:8px 12px 0;}
+  .chart-compass{display:none;}
   body.js .dock{position:relative;}  /* 窄屏舞台滚动, dock 回到文档流 */
 }
 
@@ -421,6 +441,22 @@ body.js .dock{position:absolute; left:0; right:0; bottom:0; z-index:4;
     <a href="#meaning"><span class="no">四</span>意义</a>
   </nav>
 </header>
+
+<div class="mapbar" role="group" aria-label="地图与播放控制">
+  <button id="playBtn" class="icon" type="button" aria-label="自动轮播" title="自动轮播">
+    <svg class="ic-play" viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><path d="M3.5 1.8 12 7 3.5 12.2Z" fill="currentColor"/></svg>
+    <svg class="ic-pause" viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><rect x="2.6" y="1.8" width="3.2" height="10.4" fill="currentColor"/><rect x="8.2" y="1.8" width="3.2" height="10.4" fill="currentColor"/></svg>
+  </button>
+  <button id="zoomIn" class="icon" type="button" aria-label="放大" title="放大">
+    <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><path d="M7 2v10M2 7h10" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>
+  </button>
+  <button id="zoomOut" class="icon" type="button" aria-label="缩小" title="缩小">
+    <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><path d="M2 7h10" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>
+  </button>
+  <button id="zoomFit" class="icon" type="button" aria-label="复位" title="复位">
+    <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="4.4" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="7" cy="7" r="1.3" fill="currentColor"/></svg>
+  </button>
+</div>
 
 <div class="panels">
   <section id="bg" class="panel">
@@ -462,6 +498,22 @@ body.js .dock{position:absolute; left:0; right:0; bottom:0; z-index:4;
       <p>郑和船队规模空前。据史料记载, 首航即有大小船只两百余艘、随行人员两万七千余人, 其中最大的
         <span class="kw" tabindex="0">宝船<span class="tooltip">郑和船队中最大的主力海船, 称"宝船", 意为"运宝之船"。据《明史》等记载, 大号宝船长约四十四丈、宽十八丈, 是当时世界上最大的木帆船。</span></span>
         是当时世界上规模最大、技术最先进的远洋木帆船, 充分体现了明代高超的造船工艺和航海组织能力。</p>
+      <div class="fleet" role="list" aria-label="船队规模">
+        <div class="fleet-cell" role="listitem"><span class="k">船只</span><span class="v">两百余艘</span></div>
+        <div class="fleet-cell" role="listitem"><span class="k">随行人员</span><span class="v">两万七千余</span></div>
+        <div class="fleet-cell" role="listitem"><span class="k">最大宝船</span><span class="v">长四十四丈</span></div>
+      </div>
+      <div class="wind">
+        <div class="wind-t">季风候帆 · 长乐五虎门</div>
+        <div class="wind-row">
+          <svg viewBox="0 0 12 14" width="12" height="14" aria-hidden="true"><path d="M6 1v11M2 9l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
+          夏季<b>西南季风</b>南下, 船队顺风顺水驶向印度洋与东非
+        </div>
+        <div class="wind-row">
+          <svg viewBox="0 0 12 14" width="12" height="14" aria-hidden="true"><path d="M6 13V2M2 5l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
+          冬季<b>东北季风</b>北上, 船队乘势返航
+        </div>
+      </div>
     </div>
   </section>
 
@@ -565,6 +617,18 @@ body.js .dock{position:absolute; left:0; right:0; bottom:0; z-index:4;
   </section>
 </div>
 
+<div class="chart-compass" aria-hidden="true">
+  <svg viewBox="0 0 72 72" width="68" height="68">
+    <circle cx="36" cy="36" r="30" class="c-ring"/>
+    <circle cx="36" cy="36" r="23" class="c-ring2"/>
+    <path class="c-spoke" d="M36 36V10M36 36H62M36 36V62M36 36H10"/>
+    <path class="c-spoke2" d="M36 36L51 21M36 36L51 51M36 36L21 51M36 36L21 21"/>
+    <path class="c-needle" d="M36 9 39.4 33 36 36 32.6 33 Z"/>
+    <path class="c-needle2" d="M36 63 39.4 39 36 36 32.6 39 Z"/>
+    <text class="c-txt" x="36" y="25" text-anchor="middle">北</text>
+  </svg>
+</div>
+
 <div class="map-info card-face" id="mapInfo" hidden>
   <div class="vno" id="infoNo">第一次远航</div>
   <div class="vyr" id="infoYr">1405-1407</div>
@@ -572,7 +636,7 @@ body.js .dock{position:absolute; left:0; right:0; bottom:0; z-index:4;
 </div>
 
 <div class="dock">
-  <p class="note" title="说明: 世界地图采用真实国界轮廓(等距经纬度投影); 中国现今疆域以<b>朱砂细虚线</b>示意, 含台湾岛及南海九段线(仅作位置指引, 非精确划界)。各次航线严格穿过真实经纬度换算后的港口节点; 默认航线呈流动效果, 点击「自动轮播」可按 1405 至 1433 的时间顺序逐次生长回放, 亦可用上/下一次切换或点击图例单独查看。">说明: 世界地图采用真实国界轮廓(等距经纬度投影); 中国现今疆域以<b>朱砂细虚线</b>示意, 含台湾岛及南海九段线(仅作位置指引, 非精确划界)。各次航线严格穿过真实经纬度换算后的港口节点; 默认航线呈流动效果, 点击「自动轮播」可按 1405 至 1433 的时间顺序逐次生长回放, 亦可用上/下一次切换或点击图例单独查看。</p>
+  <p class="note" title="说明: 底图为真实地理地图(卫星影像 + 中文注记), 海岸线为真实地形; 航线为按各历史港口坐标连线, 属示意而非精确航迹; 底图瓦片需联网。默认航线呈流动效果, 点「自动轮播」可按 1405 至 1433 的时间顺序逐次生长回放, 亦可用图例单独查看某次航程。">说明: 底图为真实地理地图(卫星影像 + 中文注记), 海岸线为真实地形; 航线为按各历史港口坐标连线, 属示意而非精确航迹; 底图瓦片需联网。默认航线呈流动效果, 点「自动轮播」可按 1405 至 1433 的时间顺序逐次生长回放, 亦可用图例单独查看某次航程。</p>
   <div class="dock-row">
     <div class="legend" id="legend" role="group" aria-label="航线图例">
       <button type="button" class="lg all active" data-v="all"><span class="sw"></span><span class="lg-txt"><span class="cnt">全部显示</span></span></button>
@@ -583,23 +647,6 @@ body.js .dock{position:absolute; left:0; right:0; bottom:0; z-index:4;
       <button type="button" class="lg" data-v="5" style="--c:var(--v5)"><span class="sw"></span><span class="lg-txt"><span class="cnt">第五次</span><span class="yr">1417-19</span></span></button>
       <button type="button" class="lg" data-v="6" style="--c:var(--v6)"><span class="sw"></span><span class="lg-txt"><span class="cnt">第六次</span><span class="yr">1421-22</span></span></button>
       <button type="button" class="lg" data-v="7" style="--c:var(--v7)"><span class="sw"></span><span class="lg-txt"><span class="cnt">第七次</span><span class="yr">1431-33</span></span></button>
-    </div>
-    <div class="controls">
-      <button id="playBtn" class="icon" type="button" aria-label="自动轮播" title="自动轮播">
-        <svg class="ic-play" viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><path d="M3.5 1.8 12 7 3.5 12.2Z" fill="currentColor"/></svg>
-        <svg class="ic-pause" viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><rect x="2.6" y="1.8" width="3.2" height="10.4" fill="currentColor"/><rect x="8.2" y="1.8" width="3.2" height="10.4" fill="currentColor"/></svg>
-      </button>
-      <span class="zoom" role="group" aria-label="地图缩放">
-        <button id="zoomIn" class="icon" type="button" aria-label="放大" title="放大">
-          <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><path d="M7 2v10M2 7h10" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>
-        </button>
-        <button id="zoomOut" class="icon" type="button" aria-label="缩小" title="缩小">
-          <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><path d="M2 7h10" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>
-        </button>
-        <button id="zoomFit" class="icon" type="button" aria-label="复位" title="复位">
-          <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="4.4" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="7" cy="7" r="1.3" fill="currentColor"/></svg>
-        </button>
-      </span>
     </div>
   </div>
 </div>
