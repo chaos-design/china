@@ -41,6 +41,7 @@ describe("llm.txt（大模型站点信息文件）", () => {
       "/taiwan",
       "/liberation-war",
       "/siduchishui",
+      "/zhenghe",
       "/four-great-inventions",
     ]) {
       expect(text).toContain(`${base}${route}`);

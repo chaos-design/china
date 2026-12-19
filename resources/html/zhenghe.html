@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>郑和下西洋 · 历史科普</title>
+<meta name="description" content="卫星地理底图呈现郑和七下西洋(1405 至 1433)的航线网络: 地图即舞台, 背景、时间线、核心航线与历史意义以浮窗呈现, 七条航线可自动轮播逐段回放。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500;9..144,600;9..144,700&family=IBM+Plex+Sans:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Noto+Serif+SC:wght@500;700&family=Noto+Sans+SC:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+/* Hallmark · shape: 全幅地图舞台(地图即背景, 单屏不滚) + 左上标题浮窗 + 左侧目录轴(四 tab) + 可展开收起的浮窗卡片(同屏只开一张) + 底部 dock(说明/图例/播放/分页) · genre: editorial · theme: custom(继承项目 AGENTS.md 水墨/宣纸/印章系统) · job: 读史, 地图为核
+ * axes: light/roman-serif/warm · posture: drenched(地图满幅晕染) · contrast: pass · v2.0.0
+ *
+ * Hallmark · pre-emit critique: P_1 H_1 E_1 S_1 R_2 V_1 · weakest: H_1(桌面 800px 高内浮窗全开会盖住地图, 现默认全收起)
+ * Hallmark · redesign v2(用户反馈): 浮窗默认全收起, 内容改顶部 strip 按钮触发; 标题块收敛为单条 strip; dock 收两行不折行; 浮窗/信息条 94% 半透明, 开启时地图仍可隐约可辨
+ * Hallmark · moved the .seals 四枚印章进「基本背景」浮窗顶部 · 舞台默认只剩地图 + strip + dock, 无内容压图
+ * Hallmark · redesign v3(用户要求): 标题块改页头 header 带(宣纸渐隐, 触发 chip 靠右); 播放按钮改 播放/暂停 SVG 图标切换(aria-label 跟状态), 「上一次/下一次」与「显示全部」按钮删除(与图例「全部显示」同功能, 留一); 图例按钮两行化(次数上/时间下, .yr 9px mono)
+ * Hallmark · dropped the #prevBtn/#nextBtn/#allBtn buttons + step() · 11/19 named · 「显示全部」由图例「全部显示」chip 承接
+ * keep answered 64 · 图例 .cnt/.yr 为次数/年数字声部, mono tabular 正当
+ * Hallmark · redesign v4(用户要求): 页头做实底 + 底部细线(更明显); 功能区删 7 枚分页小圆点(#pgs/setDots wiring 一并移除, 逐次查看走图例); 地图加缩放: 放大/缩小/复位三枚图标入功能区右侧, 滚轮按光标缩放 + 放大后拖拽平移(4px 阈值), 平移钳制在地图内容边界内(视口始终在图内, 无白边), 1-4×; 说明行不横向滚, 至多两行内换行, 全文在 title
+ * Hallmark · dropped the #pgs 分页圆点 + setDots() · 11 named · 逐次定位由图例 chip 承担
+ * Hallmark · redesign v5(用户要求): 地图默认态再小 15%(BASE=0.85, 复位=默认小态; 放大 1.25-4× 不变, 平移钳制随 BASE 重算); 右下控制区弃木质深棕改宣纸风(纸卡底 + 细线 + 墨色图标, 30px 方形); 复位 icon 换圆环准星(环+心点)
+ * Hallmark · redesign v6(用户要求): 舞台改满幅靛蓝海(地图 SVG 海 rect 转透明, 缩小后四周是海不是纸白边); 浮窗禁横向滚(overflow-x hidden, 术语卡等不撑出滚条); 页头加朱砂「印」章 + 收紧 padding
+ * Hallmark · dropped the --sea-wash token · 满幅海改用既有 --sea-1/2/3 三层
+ * Hallmark · redesign v7(用户要求): 名词注释气泡改 fixed 挂 body 层(z80, 不再被浮窗滚动区裁剪/被后续内容遮挡), 按触发词视口位置自动翻上/下(.is-up 箭头镜像), 水平钳制在视口内, 浮窗内滚动/resize 实时重定位; .kw 加 z-index 分层
+ * Hallmark · redesign v8(用户要求, 参考真实地理底图效果): 手绘 SVG 地图整体换成 Leaflet 1.9.4 + Esri World Imagery 卫星瓦片 + 高德中文注记(与四渡赤水页同源组合), 航线按港口经纬度走 L.polyline(类名 r1..r7 沿用 --v1..v7 分色), 港口 L.circleMarker + 常驻楷体注记(起锚港朱砂), 滚轮/拖拽/缩放原生, 复位=fitBounds 初始视野, 缩放 1-4× 改为 Leaflet 3-9×; 瓦片需联网(与 territory-chronicle 同口径); noscript/离线时地图区显「需开启 JS/联网」提示, 内容全在浮窗
+ * Hallmark · dropped the hand-drawn SVG map block(格网/陆地/海标/现疆九段线/旧 port/route path)与其全部 CSS · 用户点名换真实底图 · 航线分色/图例/播放/信息条 wiring 原样保留, 改由 Leaflet 承载
+ * Hallmark · redesign v10(用户要求): dock 去顶部渐变(观感如阴影)改实纸底+顶细线; 左上功能 bar 改竖排(放大/缩小/复位), 播放钮移出 bar、改图例首枚 chip(挨着「全部显示」, 图标+「自动轮播/暂停」文案随状态); 常驻港名注记按该港航线走向选方位(东行港右/满剌加下/锡兰·古里·阿丹左/忽鲁谟斯·天方上), 注记不再压线; 端口 hover 弹富注释卡(圆点上方锚定, 注释均出自本页时间线与术语注记口径, 如陈祖义/官厂/天下第一码头) * Hallmark · redesign v11(用户要求): 复位 icon 换四角括线「取景框」+心点; dock 说明行改地图左下「图注」卡(三行简注: 底图/航线/回放口径), dock 收敛为单行(--dock-h 96→64); 海图罗盘由左下移右上(浮窗开启时自然被 z5 浮窗覆盖); hover 富注释卡改圆点右侧锚定并加大(正文 14px/标题 16px/定宽 240; tooltip-pane 是 0×0 包含块, 不定宽会塌成 45px 窄条) * Hallmark · fixed 67 · .chart-note .cn-t 去 1px 字距(标签角色不加 tracking)
+ * Hallmark · redesign v12(用户要求): 功能区去最外白框(按钮各自纸卡框保留); 图注卡缩小一档(208px/9px);播放钮改圆朱砂印章(静止朱印·播放三角/播放中墨印·暂停条, 纸色图标);hover 富注释卡改锚 PORT_DIR 注记侧(与注记气泡同侧、线外不压航线, 四向箭头覆写), 触发器由圆点改 hover 地点注记气泡(zh-tip pointer-events auto + 150ms 气泡↔卡停留, 卡 autoPan 不跟移)
+
+
+ * Hallmark · redesign v9(用户要求): 功能区上移地图左上成一条功能 bar(播放/放大/缩小/复位, 纸卡底+细线+墨图标, 按钮阴影全去掉; dock 只留说明+图例); 地图左下加海图罗盘(纯装饰 aria-hidden, pointer-events none); 「基本背景」浮窗补船队规模数据条(数字均出自该卡正文与宝船注记)与季风候帆卡(长乐五虎门候风, 夏西南/冬东北, 教科书口径); dock 说明改瓦片底图口径
+ * Hallmark · redesign: full · 系统按 AGENTS.md 强制规定继承; 地图 SVG/地图脚本/全部 id/锚点/正文文字逐字保留
+ * Hallmark · dropped the .axis 卷轴装裱竖轴(双木轴+「印」) · 用户点名结构奇怪/空间浪费
+ * Hallmark · dropped the footer 卷轴收轴 · 落款内容并入左上标题浮窗(「1405 至 1433, 七次远航跨越亚非」保留, 元素摘除)
+ * Hallmark · dropped the map section heading 「七下西洋航海地图」与 .bar 总图题 · 地图已是舞台本体, 题与 h1 重复, 副题并入 dock 说明 · 11/54 named
+ * Hallmark · reworded the footer brush line to the mast sub-line · 19 names the dash, 中点 meta 串随之改逗号
+ * keep waive 24b · 宣纸/卷轴系统细线与 10.5px/11px mono 标签绑定光学节奏, 4px 刻度会粗化印章/轴/索引细节
+ * keep waive 37 · CJK 显示面需 Fraunces + Noto Serif SC 成对, 楷体是 signature 例外角色, 超上限 1
+ * keep answered 64 · 图例 .yr、目录 .no 都是年月/序号数字, mono tabular 是数字的正当声部 */
+:root{
+  /* AGENTS.md 规定的水墨/宣纸/印章/卷轴 token(与主站 src/styles/globals.css 一致) */
+  --ink:        hsl(220 14% 13%);
+  --ink-soft:   hsl(220 8% 38%);
+  --ink-fade:   hsl(220 8% 55%);
+  --paper:      hsl(40 18% 90%);
+  --paper-card: hsl(42 24% 94%);
+  --card-94:    hsl(42 24% 94% / 0.94);  /* 浮窗/信息条: 94% 不透明, 地图仍隐约可辨 */
+  --paper-deep: hsl(34 22% 84%);
+  --paper-deep2:hsl(30 20% 78%);
+  --blueprint:  hsl(210 16% 40%);
+  --blueprint-soft: var(--sea-2);
+  --ochre:      hsl(38 30% 55%);
+  --ochre-deep: hsl(32 32% 40%);
+  --vermillion: hsl(200 28% 30%);
+  --cinnabar:   hsl(2 62% 46%);   /* 朱砂(主站 destructive) */
+  --cinnabar-soft: hsl(4 40% 68%);
+  --scroll-wood:   hsl(26 40% 22%);
+  --scroll-bronze: hsl(42 56% 70%);
+  --scroll-jade:   hsl(160 22% 56%);
+  --rule:         hsl(30 10% 72%);
+  --rule-2:       hsl(220 8% 30% / 0.15);
+
+  /* 七次航线的分色(宣纸晕染版: 靛蓝/朱砂/墨 交替, 不再用 7 色高饱和) */
+  --v1: hsl(210 32% 38%);    /* 靛蓝·首航 */
+  --v2: hsl(38 40% 46%);     /* 赭石 */
+  --v3: hsl(160 22% 34%);    /* 玉 */
+  --v4: hsl(220 14% 22%);    /* 深墨 */
+  --v5: hsl(280 12% 42%);    /* 青紫 */
+  --v6: hsl(190 30% 34%);    /* 青 */
+  --v7: hsl(2 62% 46%);      /* 朱砂·最远 */
+
+  /* 字体(与主站一致) */
+  --font-display: "Fraunces","Noto Serif SC",Georgia,serif;
+  --font-body:    "IBM Plex Sans","Noto Sans SC",system-ui,sans-serif;
+  --font-mono:    "IBM Plex Mono",ui-monospace,monospace;
+  --font-kai:     "Kaiti SC",KaiTi,STKaiti,"Songti SC",serif;
+
+  /* 尺寸刻度 */
+  --text-xs: 0.8125rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.25rem;
+  --text-title: clamp(1.25rem, 0.7vw + 0.9rem, 1.5rem);
+  --text-lead: clamp(1.125rem, 0.4vw + 1rem, 1.375rem);
+  --ease-out: cubic-bezier(0.16,1,0.3,1);
+  --dur-short: 220ms;
+  --gutter: clamp(20px, 5vw, 64px);
+  --head-h: 64px;   /* 实底页头带高度 */
+--dock-h: 64px;  /* dock 单行(图例/播放); 说明已改地图左下「图注」卡 */
+
+  /* 衍生 token (linter 48: all colour literals lifted here) */
+  --ink-06:      hsl(220 14% 13% / 0.06);
+  --ink-08:      hsl(220 14% 13% / 0.08);
+  --ink-10:      hsl(220 14% 13% / 0.10);
+  --ink-14:      hsl(220 14% 13% / 0.14);
+  --ink-15:      hsl(220 14% 13% / 0.15);
+  --ink-24:      hsl(220 14% 13% / 0.24);
+  --ochre-10:    hsl(38 30% 55% / 0.10);
+  --ochre-14:    hsl(38 30% 55% / 0.14);
+  --ochre-32:    hsl(38 30% 55% / 0.32);
+  --hl-55:       hsl(38 40% 78% / 0.55);
+  --hl-50:       hsl(38 40% 78% / 0.50);
+  --rule-40:     hsl(30 10% 72% / 0.40);
+  --rule-30:     hsl(30 10% 72% / 0.30);
+  --blue-22:     hsl(210 16% 40% / 0.22);
+  --cinnabar-06: hsl(2 62% 46% / 0.06);
+  --cinnabar-14: hsl(2 62% 46% / 0.14);
+  --cinnabar-42: hsl(2 62% 46% / 0.42);
+  --wood-30:     hsl(26 40% 30%);
+  --wood-shadow:  hsl(26 40% 22% / 0.42);
+  --wood-shadow2: hsl(26 40% 22% / 0.08);
+  --paper-land:  hsl(40 26% 90% / 0.85);
+  --sea-1:       hsl(210 24% 84%);
+  --sea-2:       hsl(210 20% 78%);
+  --sea-3:       hsl(210 18% 76%);
+  color-scheme: light;
+}
+
+*,*::before,*::after{box-sizing:border-box;}
+html,body{overflow-x:clip;}
+html{scrollbar-color: var(--ink-soft) var(--paper);}
+body{
+  margin:0;
+  font-family:var(--font-body);
+  font-size:var(--text-md);
+  line-height:1.72;
+  font-synthesis:none;
+  -webkit-font-smoothing:antialiased;
+  color:var(--ink);
+  background:
+    /* 宣纸晕染: 顶部左侧墨迹淡渗 + 右侧赭石淡渗 + 细横纹 */
+    radial-gradient(ellipse 70% 55% at 12% -8%, var(--ink-10), transparent 55%),
+    radial-gradient(ellipse 60% 45% at 92% 108%, var(--ochre-14), transparent 60%),
+    repeating-linear-gradient(0deg, transparent 0 7px, var(--ink-06) 7px 8px),
+    var(--paper);
+}
+::selection{background:var(--ochre-32); color:var(--ink);}
+:focus-visible{outline:2px solid var(--vermillion); outline-offset:2px;}
+h1,h2,h3{margin:0; font-family:var(--font-display); font-weight:400; line-height:1.2;
+  overflow-wrap:break-word; min-width:0; text-wrap:balance; letter-spacing:0.01em;
+  color:var(--ink);}
+p{margin:0 0 12px;}
+a{color:inherit;}
+button{font:inherit; color:inherit;}
+
+/* ===== 术语悬浮卡 ===== */
+.kw{position:relative; z-index:1; color:var(--ink); font-weight:500;
+  background:linear-gradient(transparent 78%, var(--hl-55) 78%);
+  cursor:help; padding:0 2px; transition:background-color var(--dur-short) var(--ease-out);}
+.kw:hover,.kw:focus-within{z-index:2;}
+.kw:hover{background:linear-gradient(transparent 20%, var(--hl-50) 20%, var(--hl-50) 92%, transparent 92%);}
+.kw .tooltip{
+  opacity:0; position:fixed; left:0; top:0;
+  width:min(320px, 84vw);
+  background:var(--paper-card);
+  color:var(--ink-soft);
+  font-weight:400; font-size:var(--text-sm); line-height:1.6;
+  padding:12px 14px;
+  border-left:2px solid var(--cinnabar);
+  box-shadow:0 12px 30px var(--ink-14), inset 0 0 0 1px var(--rule-40);
+  z-index:80; pointer-events:none; text-align:left; white-space:normal;
+  transform:translateY(4px);
+  transition:opacity var(--dur-short) var(--ease-out), transform var(--dur-short) var(--ease-out);}
+.kw .tooltip::after{content:""; position:absolute; top:100%; left:22px;
+  border:6px solid transparent; border-top-color:var(--paper-card);}
+.kw .tooltip.is-up::after{top:auto; bottom:100%; left:auto; right:22px;
+  border-top-color:transparent; border-bottom-color:var(--paper-card);}
+.kw:hover .tooltip,.kw:focus-within .tooltip{opacity:1; transform:translateY(0);}
+.kw:hover .tooltip,.kw:focus-within .tooltip{@starting-style{opacity:0; transform:translateY(4px);}}
+
+/* ===== 舞台: 地图即背景, 单屏不滚(带 JS 时); 无脚本退化为纵向文档 ===== */
+.stage{position:relative;}
+.stage::before{display:none;}  /* 底图换真实瓦片: 满幅海晕染停用 */
+.leaflet-stage{position:relative; z-index:1; min-height:560px; background:var(--sea-2);}
+body.js .leaflet-stage{position:absolute; inset:0; min-height:0; height:100%;}
+body.js .map-noscript{display:none;}
+.map-noscript{position:absolute; top:12px; left:12px; z-index:2; margin:0; padding:8px 12px;
+  background:var(--card-94); border:1px solid var(--rule-40); font-size:var(--text-xs); color:var(--ink-soft);
+  max-width:70%;}
+body.js .stage{height:100vh; min-height:560px; overflow:hidden;}
+
+/* ===== 航线(与图例同一套 token, 改色只改 :root); 港口圆点/注记 ===== */
+.leaflet-stage .route{fill:none; stroke-linecap:round; stroke-linejoin:round;
+  filter:drop-shadow(0 1px 1px var(--ink-15));}
+.leaflet-stage .route.r1{stroke:var(--v1);}
+.leaflet-stage .route.r2{stroke:var(--v2);}
+.leaflet-stage .route.r3{stroke:var(--v3);}
+.leaflet-stage .route.r4{stroke:var(--v4);}
+.leaflet-stage .route.r5{stroke:var(--v5);}
+.leaflet-stage .route.r6{stroke:var(--v6);}
+.leaflet-stage .route.r7{stroke:var(--v7);}
+.leaflet-stage .route.dim{opacity:0.12;}
+.leaflet-stage .route.hot{stroke-width:3.4; filter:drop-shadow(0 2px 3px var(--ink-24));}
+.leaflet-stage.flow .route{stroke-dasharray:14 10; animation:routeFlow 2.6s linear infinite;}
+@keyframes routeFlow{to{stroke-dashoffset:-48;}}
+.leaflet-port-dot{fill:var(--ink); stroke:var(--paper-card); stroke-width:1.5;}
+.leaflet-port-dot-start{fill:var(--cinnabar); stroke:var(--paper-card);}
+.zh-port{background:var(--card-94); border:1px solid var(--rule-40); border-radius:2px;
+  padding:2px 7px; font-family:var(--font-kai); font-size:11px; font-weight:500; color:var(--ink);
+  letter-spacing:0; white-space:nowrap; box-shadow:0 2px 6px var(--ink-14);}
+/* 常驻注记箭头跟背景同色(四向) */
+.leaflet-tooltip.zh-tip.leaflet-tooltip-right::before{border-right-color:var(--card-94);}
+.leaflet-tooltip.zh-tip.leaflet-tooltip-left::before{border-left-color:var(--card-94);}
+.leaflet-tooltip.zh-tip.leaflet-tooltip-top::before{border-top-color:var(--card-94);}
+.leaflet-tooltip.zh-tip.leaflet-tooltip-bottom::before{border-bottom-color:var(--card-94);}
+/* hover 富注释卡: 圆点右侧锚定, 字号加大易读 */
+.zh-rich{background:var(--paper-card); border:1px solid var(--rule-40); border-left:2px solid var(--cinnabar);
+  border-radius:2px; padding:10px 12px; font-family:var(--font-body); font-size:var(--text-sm);
+  line-height:1.6; color:var(--ink-soft); width:240px; white-space:normal;
+  box-shadow:0 8px 20px var(--ink-14);}
+.zh-rich b{display:block; font-family:var(--font-kai); font-size:var(--text-md); font-weight:700;
+  color:var(--ink); margin-bottom:3px; letter-spacing:0;}
+.leaflet-tooltip.zh-rich.leaflet-tooltip-right::before{border-right-color:var(--paper-card);}
+.leaflet-tooltip.zh-rich.leaflet-tooltip-left::before{border-left-color:var(--paper-card);}
+.leaflet-tooltip.zh-rich.leaflet-tooltip-top::before{border-top-color:var(--paper-card);}
+.leaflet-tooltip.zh-rich.leaflet-tooltip-bottom::before{border-bottom-color:var(--paper-card);}
+.leaflet-tooltip.zh-tip{cursor:pointer;}  /* 地点注记气泡 = hover 触发区 */
+.zh-hit{width:18px; height:18px;}
+.zh-port-start{color:var(--cinnabar); border-color:var(--cinnabar); font-weight:700;}
+.leaflet-tooltip.zh-tip{margin:0;}
+.leaflet-control-attribution{font:10px var(--font-body); background:var(--card-94); color:var(--ink-soft);
+  padding:1px 6px; border-radius:2px;}
+.leaflet-container{font-family:var(--font-body); background:var(--sea-3);}
+/* 「基本背景」浮窗内: 船队规模数据条 + 季风候帆卡 */
+.fleet{display:flex; gap:8px; flex-wrap:wrap; margin:12px 0;}
+.fleet-cell{flex:1 1 0; min-width:76px; padding:8px 10px; background:var(--paper);
+  border:1px solid var(--rule-30); border-top:2px solid var(--blueprint); text-align:left;}
+.fleet-cell .k{display:block; font-family:var(--font-mono); font-size:10px; color:var(--ink-soft); letter-spacing:0; line-height:1.4;}
+.fleet-cell .v{display:block; font-family:var(--font-display); font-size:var(--text-sm); font-weight:500;
+  margin-top:2px; line-height:1.3;}
+.wind{margin-top:12px; padding:10px 12px; background:var(--blue-22); border:1px solid var(--rule-40);}
+.wind .wind-t{font-family:var(--font-kai); font-size:13px; font-weight:700; color:var(--blueprint); margin:0 0 6px; letter-spacing:0;}
+.wind-row{display:flex; align-items:center; gap:8px; font-size:var(--text-sm); color:var(--ink-soft);
+  line-height:1.5; margin:4px 0;}
+.wind-row b{color:var(--ink); font-weight:600;}
+.wind-row svg{flex:none; color:var(--blueprint);}
+.chart-compass{position:absolute; right:16px; top:calc(var(--head-h) + 10px); z-index:2;
+  pointer-events:none; color:var(--paper-card); opacity:0.92;}
+.chart-compass .c-ring{fill:none; stroke:currentColor; stroke-width:1;}
+.chart-compass .c-ring2{fill:none; stroke:currentColor; stroke-width:0.6; opacity:0.5;}
+.chart-compass .c-spoke{stroke:currentColor; stroke-width:0.8; opacity:0.65;}
+.chart-compass .c-spoke2{stroke:currentColor; stroke-width:0.6; opacity:0.4;}
+.chart-compass .c-needle{fill:var(--cinnabar);}
+.chart-compass .c-needle2{fill:currentColor; opacity:0.55;}
+.chart-compass .c-txt{font-family:var(--font-kai); font-size:10px; fill:currentColor;}"
+
+
+/* ===== 卡片通用 ===== */
+.card-face{background:var(--paper-card);
+  border:1px solid var(--rule-40);}  /* F24: 定边优先, 浮窗靠卡片底色+地图晕染分层 */
+
+/* ===== 标题浮窗(左上): 页题 + 年份 + 四枚印章数字 ===== */
+.mast h1{font-size:var(--text-lg); font-weight:500; line-height:1.2;}
+.mast .meta{font-size:10px; color:var(--ink-soft); line-height:1.4; letter-spacing:0;}
+.mast-title{min-width:0; flex:none;}
+.mast{padding:8px 16px; background:var(--paper); border-bottom:1px solid var(--rule-40);}
+.mast-seal{width:26px; height:26px; flex:none; display:grid; place-items:center;
+  border:2px solid var(--cinnabar); border-radius:2px;
+  background:var(--cinnabar-06); color:var(--cinnabar);
+  font-family:var(--font-kai); font-size:14px; font-weight:700; line-height:1;}
+body.js .mast{position:absolute; top:0; left:0; right:0; z-index:4;
+  display:flex; align-items:center; gap:16px;
+  background:var(--paper); border-bottom:1px solid var(--rule-40);}
+.seals{display:flex; gap:8px; flex-wrap:wrap; margin:0 0 10px;}
+.seal-fig{position:relative; flex:1 1 0; min-width:64px; padding:8px 10px;
+  background:var(--paper); border:1px solid var(--rule-30); border-top:2px solid var(--rule);
+  text-align:left;}
+.seal-fig.ochre{border-top-color:var(--ochre);}
+.seal-fig.blue{border-top-color:var(--blueprint);}
+.seal-fig .k{display:block; font-family:var(--font-mono); font-size:10px; color:var(--ink-soft);
+  letter-spacing:0; line-height:1.4;}
+.seal-fig .v{display:block; font-family:var(--font-display); font-size:15px; font-weight:500;
+  line-height:1.3; margin-top:2px; font-variant-numeric:tabular-nums;}
+.seal-fig .v small{font-family:var(--font-body); font-size:var(--text-xs); color:var(--ink-fade);}
+.seal-fig .v.cn{font-family:var(--font-display); font-size:18px; color:var(--cinnabar); line-height:1.2;}
+
+/* ===== 左侧目录轴(四枚 tab, 同屏只开一张浮窗) ===== */
+.tabs{display:flex; flex-wrap:wrap; gap:6px; margin:0 0 0 auto; align-items:center;}
+.tabs a{display:flex; align-items:baseline; gap:4px; padding:4px 8px;
+  border:1px solid var(--rule-40); background:transparent;
+  text-decoration:none; font-size:var(--text-xs); color:var(--ink-soft);
+  transition:color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out),
+    background-color var(--dur-short) var(--ease-out);}
+.tabs a .no{font-family:var(--font-mono); font-size:10px; color:var(--ink-fade); letter-spacing:0;}
+.tabs a:hover{color:var(--ink);}
+.tabs a.active{border-color:var(--cinnabar); color:var(--ink); background:var(--cinnabar-06);}
+.tabs a.active .no{color:var(--cinnabar);}
+
+/* ===== 浮窗卡片: 一张地图, 四张浮窗, 每张可展开/收起 ===== */
+.panel{margin:12px 0;}
+.panel-head{display:flex; align-items:center; gap:10px; padding:10px 14px;
+  background:var(--card-94); border:1px solid var(--rule-40);
+  box-shadow:0 6px 14px var(--ink-08);}  /* F24 answered: 浮窗靠中等影与地图分层, 定边保留 */
+body.js .panel{position:absolute; top:calc(var(--head-h) + 8px); right:16px; z-index:5;
+  width:min(380px, calc(100% - 32px)); display:flex; flex-direction:column;
+  max-height:calc(100vh - var(--dock-h) - var(--head-h) - 24px);}  /* 默认收起, 点页头 chip 才开; 底缘留 24px 让开 dock */
+body.js .panel:not(.open){display:none;}
+.panel-head h2{font-size:var(--text-title); font-weight:500;}
+.panel-head .en{font-size:10px; color:var(--ink-fade); font-family:var(--font-body); letter-spacing:0;}
+.close{margin-left:auto; flex:none; padding:4px 10px; font-size:var(--text-xs);
+  background:transparent; border:1px solid var(--rule-40); color:var(--ink-soft);
+  cursor:pointer; display:none;
+  transition:color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out);}
+body.js .close{display:inline-block;}
+.close:hover{color:var(--ink); border-color:var(--ink-soft);}
+.panel-body{padding:12px 14px; background:var(--card-94);
+  border:1px solid var(--rule-40); border-top:0;
+  box-shadow:0 6px 14px var(--ink-08);
+  color:var(--ink-soft); font-size:var(--text-sm); line-height:1.75;}
+body.js .panel-body{overflow-x:hidden; overflow-y:auto; min-height:0; flex:1 1 auto;}  /* 横向不滚(术语卡等绝对定位元素不出滚条) */
+.panel h3{font-size:var(--text-sm); font-weight:600; font-family:var(--font-body);
+  color:var(--ink); margin:14px 0 4px;}
+.panel h3:first-child{margin-top:0;}
+.panel-body p{color:var(--ink-soft); margin-bottom:10px;}
+.panel-body p:last-child{margin-bottom:0;}
+
+/* ---- 七下西洋 · 时间线(浮窗内压缩) ---- */
+.log{position:relative; padding-left:28px; margin:4px 0 0;}
+.log::before{content:""; position:absolute; left:10px; top:8px; bottom:8px; width:2px;
+  background:var(--rule); opacity:0.7;}
+.log .row{position:relative; padding:0 0 14px;}
+.log .row:last-child{padding-bottom:0;}
+.log .row::before{content:""; position:absolute; left:-22px; top:5px;
+  width:8px; height:8px; border-radius:50%;
+  background:var(--paper-card); border:2px solid var(--ink-soft);
+  transition:border-color var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out);}
+.log .row:hover::before{border-color:var(--cinnabar); box-shadow:0 0 0 4px var(--cinnabar-14);}
+.log .row .yr{display:block; font-family:var(--font-mono); font-size:10px;
+  color:var(--ink-fade); letter-spacing:0;}
+.log .row .yr b{display:inline-block; font-family:var(--font-kai); font-size:13px;
+  color:var(--ink); font-weight:600; margin-right:6px;}
+.log .row .ttl{display:block; font-family:var(--font-display); font-size:var(--text-sm);
+  font-weight:500; color:var(--ink); margin:2px 0;}
+.log .row p{color:var(--ink-soft); font-size:var(--text-sm); line-height:1.65; margin:2px 0 0;}
+
+/* ---- 核心航线 · 分段(浮窗内单列) ---- */
+.segs{display:grid; grid-template-columns:1fr; gap:0; margin:8px 0;}
+.seg{padding:10px 0; border-bottom:1px solid var(--rule-30);}
+.seg:last-child{border-bottom:0;}
+.seg h3{margin:0 0 4px; font-size:var(--text-sm); font-weight:600; font-family:var(--font-body);}
+.seg p{margin:0; color:var(--ink-soft); font-size:var(--text-sm); line-height:1.6;}
+.path{margin-top:12px; padding:12px 14px;
+  background:var(--ochre-10); border:1px solid var(--ochre-32);}
+.path .label{font-family:var(--font-mono); font-size:10px; color:var(--ochre-deep);
+  letter-spacing:0; margin-bottom:8px;}
+.path .flow{display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:var(--text-sm);}
+.path .node{background:var(--paper-card); border:1px solid var(--rule-40); padding:3px 10px;
+  font-family:var(--font-kai); font-weight:500; color:var(--ink);}
+.path .arr{color:var(--ochre-deep); font-weight:400; margin-inline:0; font-family:var(--font-mono); font-size:11px;}
+.path .node.emph{border-color:var(--cinnabar); color:var(--cinnabar);}
+
+/* ---- 历史意义 · 朱砂方印序号(浮窗内压缩) ---- */
+.sig .it{display:grid; grid-template-columns:44px minmax(0,1fr); gap:12px;
+  padding:12px 0; border-bottom:1px solid var(--rule-30); align-items:start;}
+.sig .it:last-child{border-bottom:0; padding-bottom:0;}
+.sig .it .stamp{width:36px; height:36px; border:2px solid var(--cinnabar);
+  display:grid; place-items:center; border-radius:2px;
+  background:var(--cinnabar-06); color:var(--cinnabar);
+  font-family:var(--font-kai); font-size:15px; font-weight:700; letter-spacing:0;
+  transition:transform var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out);}
+.sig .it:hover .stamp{transform:translate(-2px,-2px);
+  box-shadow:3px 3px 0 var(--cinnabar-42);}
+.sig .it h3{margin:0 0 4px; font-size:var(--text-sm); font-weight:600;
+  font-family:var(--font-body); color:var(--ink);}
+.sig .it p{margin:0; color:var(--ink-soft); font-size:var(--text-sm); line-height:1.65;}
+
+/* ===== 航行信息浮条(右上, 选中某次航程时出现) ===== */
+body.js .map-info{position:absolute; right:16px; bottom:calc(var(--dock-h) + 12px); z-index:4;
+  min-width:190px; max-width:300px; padding:10px 14px; background:var(--card-94);}
+.map-info .vno{font-family:var(--font-kai); font-size:13px; font-weight:700;
+  color:var(--ink); letter-spacing:0;}
+.map-info .vyr{font-family:var(--font-mono); font-size:var(--text-sm); color:var(--ink);
+  margin:2px 0; font-variant-numeric:tabular-nums;}
+.map-info .vpath{font-size:var(--text-xs); color:var(--ink-soft); line-height:1.55;}
+
+/* ===== 底部 dock: 说明 + 图例 + 播放/分页 ===== */
+body.js .dock{position:absolute; left:0; right:0; bottom:0; z-index:4;
+  display:grid; gap:6px; padding:8px 16px 10px;
+  background:var(--paper); border-top:1px solid var(--rule-40);}  /* 实底无渐变, 无阴影 */
+/* 地图左下「图注」卡: 承接原 dock 说明行, 三行简注, 图示作用 */
+.chart-note{position:absolute; left:16px; bottom:calc(var(--dock-h) + 12px); z-index:2;
+  width:208px; background:var(--card-94); border:1px solid var(--rule-40); border-radius:2px;
+  padding:6px 8px; pointer-events:none;}  /* v12 缩小一档 */
+.chart-note .cn-t{display:block; font-family:var(--font-kai); font-size:10px; font-weight:700;
+  color:var(--ink); margin:0 0 3px;}
+.chart-note .cn-t::before{content:"◆"; color:var(--cinnabar); font-size:8px; margin-right:5px; vertical-align:1px;}
+.chart-note p{margin:0 0 1px; font-family:var(--font-body); font-size:9px; line-height:1.45; color:var(--ink-soft);}
+.chart-note p:last-child{margin:0;}
+.chart-note b{color:var(--ink); font-weight:600;}
+.dock-row{display:flex; align-items:center; gap:10px; flex-wrap:nowrap;}
+.dock .legend{flex:1 1 0; min-width:0; flex-wrap:nowrap; overflow-x:auto;}
+/* 功能 bar(地图左上): 播放 + 缩放, 与页头 chip 同风格(纸卡底 + 细线 + 墨图标), 无阴影 */
+.mapbar{display:inline-flex; flex-direction:column; gap:4px;}  /* 竖排功能 bar */
+.mapbar button{display:inline-flex; align-items:center; gap:4px;
+  width:32px; height:32px; padding:0; justify-content:center; transform:none;
+  background:var(--paper-card); color:var(--ink);
+  border:1px solid var(--rule-40); border-radius:2px; cursor:pointer;
+  transition:background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out),
+    transform var(--dur-short) var(--ease-out);}
+.mapbar button:hover{background:var(--paper); border-color:var(--ink-soft);}
+.mapbar button:active{transform:translateY(1px);}
+.mapbar button svg{display:block; color:var(--ink);}
+/* 播放 chip(图例首枚, 挨着「全部显示」): 图标方块 + 文案随状态 */
+.legend .lg.lg-play .sw-play{display:grid; place-items:center; width:16px; height:16px; background:var(--cinnabar);
+  border:none; border-radius:50%;}  /* 圆朱砂印章: 静止=朱印播放三角; .legend .lg .sw 同段靠后且 0,3,0, 须 0,4,0 压制 */
+.legend .lg.lg-play .sw-play svg{color:var(--paper); width:10px; height:10px;}
+.legend .lg.lg-play .ic-pause{display:none;}
+.legend .lg.lg-play.playing .ic-play{display:none;}
+.legend .lg.lg-play.playing .ic-pause{display:block;}
+.legend .lg.lg-play.playing .sw-play{background:var(--ink);}  /* 播放中=墨印+暂停条 */
+.lg-play .play-txt{font-size:11px; font-weight:600;}
+.mapbar button:disabled{opacity:0.45; cursor:not-allowed; pointer-events:none;}
+body.js .mapbar{position:absolute; top:calc(var(--head-h) + 10px); left:16px; z-index:4;}  /* v12: 去最外白框, 按钮各自纸卡框 */
+
+.legend{display:flex; flex-wrap:wrap; gap:6px;}
+.legend .lg{--c:var(--v1); display:inline-flex; align-items:center; gap:6px; transform:none;
+  padding:4px 10px; font-size:var(--text-xs); font-weight:500;
+  flex:none; white-space:nowrap;  /* 不收缩不换行: 宽度不够时由图例行横向滚 */
+  color:var(--ink-soft); background:var(--paper-card);
+  border:1px solid var(--rule-40); cursor:pointer;
+  transition:border-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out),
+    background-color var(--dur-short) var(--ease-out), transform var(--dur-short) var(--ease-out);}
+.legend .lg .sw{width:10px; height:10px; border-radius:50%; flex:none;
+  background:var(--c); border:1px solid var(--rule-40);}
+.lg-txt{display:flex; flex-direction:column; gap:1px; line-height:1.3; min-width:0; text-align:left;}
+.lg .cnt{font-size:11px; font-weight:500; letter-spacing:0; color:inherit;}
+.legend .lg .yr{font-family:var(--font-mono); font-size:9px; font-weight:500;
+  color:var(--ink-fade); letter-spacing:0; font-variant-numeric:tabular-nums;}
+.legend .lg:hover{border-color:var(--c); color:var(--ink);}
+.legend .lg:active{transform:translateY(1px);}
+.legend .lg.active{border-color:var(--c); color:var(--ink); background:var(--paper);}
+.legend .lg.active .yr{color:var(--c);}
+.legend .lg.all{font-weight:700; --c:var(--ink);}
+.legend .lg.all .sw{border-radius:2px; transform:rotate(45deg); width:9px; height:9px;
+  background:var(--ink-soft);}
+
+/* ===== 窄屏: 标题通栏, 目录横排, 浮窗改底部抽屉, 舞台允许滚动 ===== */
+@media (max-width:860px){
+  body.js .stage{overflow:auto;}
+  body.js .mast{position:static; margin:0;}
+  body.js .tabs{flex:1 1 100%; order:3; overflow-x:auto; padding-bottom:2px;}
+  body.js .panel{position:fixed; left:12px; right:12px; top:auto;
+    bottom:calc(var(--dock-h) + 12px); width:auto; max-height:44vh;}
+  body.js .map-info{position:fixed; top:auto; bottom:calc(var(--dock-h) + 12px); right:12px; z-index:5;}
+  body.js .dock{position:sticky; bottom:0;}
+  .dock .legend{flex:1 1 100%; overflow-x:auto; padding-bottom:2px;}
+  body.js .mapbar{position:static; margin:8px 12px 0;}
+  .chart-compass{display:none;}
+  .chart-note{display:none;}
+  body.js .dock{position:relative;}  /* 窄屏舞台滚动, dock 回到文档流 */
+}
+
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:0.01ms !important;
+    animation-iteration-count:1 !important; transition-duration:0.01ms !important;}
+  .leaflet-stage.flow .route{stroke-dasharray:none;}
+}
+</style>
+</head>
+<body>
+<script>document.body.classList.add('js');</script>
+
+<div class="stage" id="map">
+      <div class="leaflet-stage" id="mapStage">
+        <p class="map-noscript">地图底图需开启 JavaScript 并联网加载瓦片; 各次航线内容见「核心航线」浮窗。</p>
+      </div>
+
+<header class="mast">
+  <span class="mast-seal" aria-hidden="true">印</span>
+  <div class="mast-title">
+    <h1>郑和下西洋</h1>
+    <p class="meta">1405 至 1433, 七次远航跨越亚非, 和平交往的海上传奇</p>
+  </div>
+  <nav id="sideNav" class="tabs" aria-label="目录">
+    <a href="#bg"><span class="no">一</span>背景</a>
+    <a href="#timeline"><span class="no">二</span>远航</a>
+    <a href="#route"><span class="no">三</span>航线</a>
+    <a href="#meaning"><span class="no">四</span>意义</a>
+  </nav>
+</header>
+
+<div class="mapbar" role="group" aria-label="地图缩放">
+  <button id="zoomIn" class="icon" type="button" aria-label="放大" title="放大">
+    <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><path d="M7 2v10M2 7h10" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>
+  </button>
+  <button id="zoomOut" class="icon" type="button" aria-label="缩小" title="缩小">
+    <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><path d="M2 7h10" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>
+  </button>
+  <button id="zoomFit" class="icon" type="button" aria-label="复位" title="复位">
+    <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><path d="M5.4 2.2H2.2V5.4M8.6 2.2H11.8V5.4M11.8 8.6V11.8H8.6M5.4 11.8H2.2V8.6" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="7" cy="7" r="1.4" fill="currentColor"/></svg>
+  </button>
+</div>
+
+<div class="panels">
+  <section id="bg" class="panel">
+    <div class="panel-head">
+      <h2>基本背景</h2>
+      <span class="en">Background</span>
+      <button class="close" type="button" aria-controls="bg-body">关闭</button>
+    </div>
+    <div class="panel-body" id="bg-body">
+      <div class="seals" role="list" aria-label="航程概览">
+        <div class="seal-fig ochre" role="listitem">
+          <span class="k">起始</span>
+          <span class="v num">1405</span>
+        </div>
+        <div class="seal-fig" role="listitem">
+          <span class="k">远航次数</span>
+          <span class="v cn">七</span>
+        </div>
+        <div class="seal-fig blue" role="listitem">
+          <span class="k">历时</span>
+          <span class="v num">28<small>年</small></span>
+        </div>
+        <div class="seal-fig" role="listitem">
+          <span class="k">最远抵达</span>
+          <span class="v">东非</span>
+        </div>
+      </div>
+      <p>十五世纪世界航海史上的远洋远征。船队七度扬帆, 最远抵东非木骨都束, 比欧洲大航海早了数十年。</p>
+<p>郑和下西洋, 是明朝初年由航海家
+        <span class="kw" tabindex="0">郑和<span class="tooltip">郑和(1371 至 1433), 本姓马, 小名三保, 云南人, 回族。明成祖朱棣的亲信宦官, 被赐姓"郑", 世称"三保太监"。他是七次远航船队的最高统帅。</span></span>
+        率领庞大船队进行的七次大规模远洋航行。这里的
+        <span class="kw" tabindex="0">"西洋"<span class="tooltip">明代以今文莱(婆罗洲)以西的海域为"西洋", 以东为"东洋"。郑和船队的活动范围主要在西洋, 即南海以西、印度洋一带。</span></span>
+        , 指的是当时中国南海以西的海域, 涵盖东南亚、南亚、阿拉伯半岛乃至非洲东海岸的广大地区。</p>
+      <p>这一壮举发生在
+        <span class="kw" tabindex="0">明成祖<span class="tooltip">明成祖朱棣(1360 至 1424), 年号"永乐"。他通过靖难之役夺取皇位, 在位期间国力强盛, 迁都北京、编修《永乐大典》, 并派遣郑和远航。</span></span>
+        在位的永乐年间, 以及后来明宣宗时期。明朝初期国力强盛、经济繁荣、造船与航海技术领先世界, 为远航提供了坚实基础。出航的目的兼具多重考量: 宣扬国威、建立和发展与海外各国的
+        <span class="kw" tabindex="0">朝贡贸易<span class="tooltip">古代中国与周边国家的一种官方往来制度: 外国遣使来华"朝贡"方物, 中国则"回赐"丰厚礼物并允许通商, 以建立宗藩与外交关系。</span></span>
+        关系、搜寻海外珍宝, 同时加强明朝与西洋各国的政治与经济联系。</p>
+      <p>郑和船队规模空前。据史料记载, 首航即有大小船只两百余艘、随行人员两万七千余人, 其中最大的
+        <span class="kw" tabindex="0">宝船<span class="tooltip">郑和船队中最大的主力海船, 称"宝船", 意为"运宝之船"。据《明史》等记载, 大号宝船长约四十四丈、宽十八丈, 是当时世界上最大的木帆船。</span></span>
+        是当时世界上规模最大、技术最先进的远洋木帆船, 充分体现了明代高超的造船工艺和航海组织能力。</p>
+      <div class="fleet" role="list" aria-label="船队规模">
+        <div class="fleet-cell" role="listitem"><span class="k">船只</span><span class="v">两百余艘</span></div>
+        <div class="fleet-cell" role="listitem"><span class="k">随行人员</span><span class="v">两万七千余</span></div>
+        <div class="fleet-cell" role="listitem"><span class="k">最大宝船</span><span class="v">长四十四丈</span></div>
+      </div>
+      <div class="wind">
+        <div class="wind-t">季风候帆 · 长乐五虎门</div>
+        <div class="wind-row">
+          <svg viewBox="0 0 12 14" width="12" height="14" aria-hidden="true"><path d="M6 1v11M2 9l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
+          夏季<b>西南季风</b>南下, 船队顺风顺水驶向印度洋与东非
+        </div>
+        <div class="wind-row">
+          <svg viewBox="0 0 12 14" width="12" height="14" aria-hidden="true"><path d="M6 13V2M2 5l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
+          冬季<b>东北季风</b>北上, 船队乘势返航
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="timeline" class="panel">
+    <div class="panel-head">
+      <h2>七下西洋</h2>
+      <span class="en">Timeline</span>
+      <button class="close" type="button" aria-controls="timeline-body">关闭</button>
+    </div>
+    <div class="panel-body" id="timeline-body">
+<div class="log" role="list" aria-label="七次远航时间线">
+        <div class="row" role="listitem">
+          <span class="yr"><b>第一次</b>1405 至 1407</span>
+          <span class="ttl">首航启程</span>
+          <p>永乐三年从江苏太仓刘家港出发, 经占城、爪哇、苏门答腊, 远抵
+            <span class="kw" tabindex="0">古里<span class="tooltip">古里(Calicut), 今印度西南海岸的科泽科德, 是当时印度洋上重要的贸易港口, 郑和多次以此为重要中转和折返地。</span></span>(今印度卡利卡特)后返航, 途中在旧港剿灭海盗陈祖义。</p>
+        </div>
+        <div class="row" role="listitem">
+          <span class="yr"><b>第二次</b>1407 至 1409</span>
+          <span class="ttl">再赴西洋</span>
+          <p>主要访问占城、爪哇、暹罗、古里等地, 进一步巩固与南亚、东南亚各国的友好往来与贸易关系。</p>
+        </div>
+        <div class="row" role="listitem">
+          <span class="yr"><b>第三次</b>1409 至 1411</span>
+          <span class="ttl">经略要冲</span>
+          <p>到访满剌加(马六甲)、锡兰(斯里兰卡)等地, 在
+            <span class="kw" tabindex="0">满剌加<span class="tooltip">满剌加即今马来西亚马六甲, 扼守马六甲海峡。郑和在此设立"官厂"(仓库与中转基地), 使其成为船队往返印度洋的关键补给站。</span></span>
+            设立官厂作为补给与中转基地。</p>
+        </div>
+        <div class="row" role="listitem">
+          <span class="yr"><b>第四次</b>1413 至 1415</span>
+          <span class="ttl">远涉波斯</span>
+          <p>航程首次越过印度, 抵达波斯湾的
+            <span class="kw" tabindex="0">忽鲁谟斯<span class="tooltip">忽鲁谟斯即今霍尔木兹(Hormuz), 位于波斯湾出口, 是连接东西方的海上贸易枢纽, 也是郑和船队向西航行的重要终点之一。</span></span>(今霍尔木兹), 并分船队到达东非沿岸, 带回长颈鹿等异域珍奇。</p>
+        </div>
+        <div class="row" role="listitem">
+          <span class="yr"><b>第五次</b>1417 至 1419</span>
+          <span class="ttl">远达东非</span>
+          <p>护送多国使节回国, 船队抵达阿拉伯半岛的阿丹(亚丁)以及东非的木骨都束、麻林等地。</p>
+        </div>
+        <div class="row" role="listitem">
+          <span class="yr"><b>第六次</b>1421 至 1422</span>
+          <span class="ttl">广送诸使</span>
+          <p>继续护送各国使臣返国, 遍访东南亚、南亚、阿拉伯及东非诸国, 巩固既有航线与邦交。</p>
+        </div>
+        <div class="row" role="listitem">
+          <span class="yr"><b>第七次</b>1431 至 1433</span>
+          <span class="ttl">最后远航</span>
+          <p>明宣宗时再度出海, 这是规模最大的一次远航。郑和在归途中病逝于古里一带, 船队由众将率领返回, 七下西洋就此落下帷幕。</p>
+        </div>
+    </div>
+  </section>
+
+  <section id="route" class="panel">
+    <div class="panel-head">
+      <h2>核心航线</h2>
+      <span class="en">Maritime Routes</span>
+      <button class="close" type="button" aria-controls="route-body">关闭</button>
+    </div>
+    <div class="panel-body" id="route-body">
+<p style="max-width:none;">郑和船队以中国东南沿海为起点, 沿着成熟的季风航路向西穿越南海、马六甲海峡, 进入辽阔的印度洋, 最远抵达阿拉伯半岛和非洲东海岸。整条航线串联起当时世界上最繁忙的海上贸易网络。</p>
+<div class="segs" role="list" aria-label="航线分段">
+        <div class="seg" role="listitem"><h3>起航地</h3><p>江苏太仓<span class="kw" tabindex="0">刘家港<span class="tooltip">刘家港位于今江苏太仓, 明代是长江口的重要港口, 船队在此集结、补给后正式出海, 被称为"天下第一码头"。</span></span>集结, 经福建长乐五虎门候风出洋。</p></div>
+        <div class="seg" role="listitem"><h3>南海段</h3><p>沿途经过占城(越南)、爪哇、旧港、苏门答腊等东南亚要地。</p></div>
+        <div class="seg" role="listitem"><h3>海峡枢纽</h3><p>穿越马六甲海峡, 以满剌加为补给中转的核心基地。</p></div>
+        <div class="seg" role="listitem"><h3>印度洋段</h3><p>跨越印度洋, 抵达锡兰、古里等南亚重要港口。</p></div>
+        <div class="seg" role="listitem"><h3>西亚段</h3><p>北上波斯湾忽鲁谟斯、阿拉伯半岛的阿丹、天方(麦加)。</p></div>
+        <div class="seg" role="listitem"><h3>东非段</h3><p>分船队最远到达<span class="kw" tabindex="0">木骨都束<span class="tooltip">木骨都束即今索马里首都摩加迪沙一带, 是郑和船队在非洲东海岸到达的最远地区之一, 标志着航程的西端极限。</span></span>、麻林(今肯尼亚一带)。</p></div>
+<div class="path">
+        <div class="label">主航线示意</div>
+        <div class="flow">
+          <span class="node emph">刘家港</span><span class="arr">→</span>
+          <span class="node">占城</span><span class="arr">→</span>
+          <span class="node">爪哇</span><span class="arr">→</span>
+          <span class="node">满剌加</span><span class="arr">→</span>
+          <span class="node">锡兰</span><span class="arr">→</span>
+          <span class="node">古里</span><span class="arr">→</span>
+          <span class="node">忽鲁谟斯</span><span class="arr">→</span>
+          <span class="node emph">东非海岸</span>
+        </div>
+      </div>
+    </div>
+    </div>
+  </section>
+
+  <section id="meaning" class="panel">
+    <div class="panel-head">
+      <h2>历史意义</h2>
+      <span class="en">Significance</span>
+      <button class="close" type="button" aria-controls="meaning-body">关闭</button>
+    </div>
+    <div class="panel-body" id="meaning-body">
+<div class="sig" role="list" aria-label="历史意义">
+      <div class="it" role="listitem"><span class="stamp">一</span><div><h3>世界航海史的里程碑</h3><p>七下西洋比欧洲哥伦布、达·伽马的远航早数十年, 在规模、技术与组织上都堪称当时世界之最, 是15世纪航海史上的空前壮举。</p></div></div>
+      <div class="it" role="listitem"><span class="stamp">二</span><div><h3>促进中外友好交往</h3><p>船队以和平方式访问亚非三十多个国家和地区, 建立并发展了广泛的外交与朝贡贸易关系, 树立了和平交往的典范。</p></div></div>
+      <div class="it" role="listitem"><span class="stamp">三</span><div><h3>展现先进的造船与航海技术</h3><p>巨型宝船、罗盘导航、牵星过洋等技术, 集中体现了明代中国领先世界的造船工艺和远洋航行能力。</p></div></div>
+      <div class="it" role="listitem"><span class="stamp">四</span><div><h3>留下宝贵的史地资料</h3><p>随行人员撰写的《瀛涯胜览》《星槎胜览》等著作, 记录了沿途各国的风土人情与地理物产, 是珍贵的历史地理文献。</p></div></div>
+      <div class="it" role="listitem"><span class="stamp">五</span><div><h3>推动经济文化交流</h3><p>中国的丝绸、瓷器、茶叶远销海外, 香料、珍宝、动植物等传入国内, 促进了沿线各地的物产流通与文化互鉴。</p></div></div>
+      <div class="it" role="listitem"><span class="stamp">六</span><div><h3>扩大中国的国际影响</h3><p>远航极大提升了明朝在亚非地区的声望与影响力, 巩固了海上交通网络, 在中外关系史上写下了浓墨重彩的一笔。</p></div>
+    </div>
+  </section>
+</div>
+
+<div class="chart-compass" aria-hidden="true">
+  <svg viewBox="0 0 72 72" width="68" height="68">
+    <circle cx="36" cy="36" r="30" class="c-ring"/>
+    <circle cx="36" cy="36" r="23" class="c-ring2"/>
+    <path class="c-spoke" d="M36 36V10M36 36H62M36 36V62M36 36H10"/>
+    <path class="c-spoke2" d="M36 36L51 21M36 36L51 51M36 36L21 51M36 36L21 21"/>
+    <path class="c-needle" d="M36 9 39.4 33 36 36 32.6 33 Z"/>
+    <path class="c-needle2" d="M36 63 39.4 39 36 36 32.6 39 Z"/>
+    <text class="c-txt" x="36" y="25" text-anchor="middle">北</text>
+  </svg>
+</div>
+
+<div class="map-info card-face" id="mapInfo" hidden>
+  <div class="vno" id="infoNo">第一次远航</div>
+  <div class="vyr" id="infoYr">1405-1407</div>
+  <div class="vpath" id="infoPath"></div>
+</div>
+
+<div class="dock">
+<div class="chart-note" role="note" aria-label="图注">
+  <span class="cn-t">图注</span>
+  <p><b>底图</b> 卫星影像 + 中文注记, 瓦片需联网</p>
+  <p><b>航线</b> 港口坐标连线, 示意而非精确航迹</p>
+  <p><b>回放</b> 「自动轮播」按 1405 至 1433 逐次生长</p>
+</div>
+  <div class="dock-row">
+    <div class="legend" id="legend" role="group" aria-label="航线图例">
+      <button id="playBtn" class="lg lg-play" type="button" aria-label="自动轮播" title="自动轮播">
+        <span class="sw sw-play"><svg class="ic-play" viewBox="0 0 14 14" width="12" height="12" aria-hidden="true"><path d="M3.5 1.8 12 7 3.5 12.2Z" fill="currentColor"/></svg><svg class="ic-pause" viewBox="0 0 14 14" width="12" height="12" aria-hidden="true"><rect x="2.6" y="1.8" width="3.2" height="10.4" fill="currentColor"/><rect x="8.2" y="1.8" width="3.2" height="10.4" fill="currentColor"/></svg></span>
+        <span class="lg-txt"><span class="cnt play-txt">自动轮播</span></span>
+      </button>
+      <button type="button" class="lg all active" data-v="all"><span class="sw"></span><span class="lg-txt"><span class="cnt">全部显示</span></span></button>
+      <button type="button" class="lg" data-v="1" style="--c:var(--v1)"><span class="sw"></span><span class="lg-txt"><span class="cnt">第一次</span><span class="yr">1405-07</span></span></button>
+      <button type="button" class="lg" data-v="2" style="--c:var(--v2)"><span class="sw"></span><span class="lg-txt"><span class="cnt">第二次</span><span class="yr">1407-09</span></span></button>
+      <button type="button" class="lg" data-v="3" style="--c:var(--v3)"><span class="sw"></span><span class="lg-txt"><span class="cnt">第三次</span><span class="yr">1409-11</span></span></button>
+      <button type="button" class="lg" data-v="4" style="--c:var(--v4)"><span class="sw"></span><span class="lg-txt"><span class="cnt">第四次</span><span class="yr">1413-15</span></span></button>
+      <button type="button" class="lg" data-v="5" style="--c:var(--v5)"><span class="sw"></span><span class="lg-txt"><span class="cnt">第五次</span><span class="yr">1417-19</span></span></button>
+      <button type="button" class="lg" data-v="6" style="--c:var(--v6)"><span class="sw"></span><span class="lg-txt"><span class="cnt">第六次</span><span class="yr">1421-22</span></span></button>
+      <button type="button" class="lg" data-v="7" style="--c:var(--v7)"><span class="sw"></span><span class="lg-txt"><span class="cnt">第七次</span><span class="yr">1431-33</span></span></button>
+    </div>
+  </div>
+</div>
+</div>
+
+<script>
+// ===== 航线/港口/图例/播放: Leaflet 真实底图(ESRI 卫星 + 高德注记, 与四渡赤水页同源) =====
+(function(){
+  var stageEl=document.getElementById('mapStage');
+  var legend=document.getElementById('legend');
+  if(!stageEl||!legend) return;
+  if(typeof L==='undefined'){ return; }  // CDN 未就绪: 提示条已由 CSS 显示, 浮窗内容仍全在
+
+  // 港口经纬度(历史港口定位, 示意; 天方以吉达海岸落点)
+  var PORTS={
+    '刘家港':[31.83,121.12],
+    '占城':[15.0,108.4],
+    '爪哇':[-7.5,110.5],
+    '旧港':[-3.0,104.75],
+    '满剌加':[2.19,102.25],
+    '锡兰':[6.9,79.9],
+    '古里':[11.25,75.78],
+    '忽鲁谟斯':[27.09,56.48],
+    '阿丹':[12.87,45.03],
+    '天方':[21.54,39.18],
+    '木骨都束':[2.04,45.34],
+    '麻林':[-3.2,40.1]
+  };
+  var PORT_LABEL={'刘家港':'刘家港·起航','天方':'天方·麦加'};
+  // 各次航线途经港口(用于信息条与折线, 与旧 SVG 路径同源口径)
+  var paths={
+    1:'刘家港 › 占城 › 旧港 › 满剌加 › 锡兰 › 古里',
+    2:'刘家港 › 占城 › 满剌加 › 锡兰 › 古里',
+    3:'刘家港 › 占城 › 满剌加 › 锡兰 › 古里',
+    4:'刘家港 › 占城 › 满剌加 › 古里 › 忽鲁谟斯',
+    5:'刘家港 › 占城 › 满剌加 › 古里 › 忽鲁谟斯 › 阿丹 › 木骨都束',
+    6:'刘家港 › 占城 › 满剌加 › 古里 › 阿丹 › 天方 › 木骨都束 › 麻林',
+    7:'刘家港 › 占城 › 爪哇 › 满剌加 › 古里 › 忽鲁谟斯 › 阿丹 › 木骨都束'
+  };
+  var CN_YR={1:'1405-1407',2:'1407-1409',3:'1409-1411',4:'1413-1415',5:'1417-1419',6:'1421-1422',7:'1431-1433'};
+  var cnNo={1:'第一次',2:'第二次',3:'第三次',4:'第四次',5:'第五次',6:'第六次',7:'第七次'};
+  var info=document.getElementById('mapInfo');
+  var infoNo=document.getElementById('infoNo'),infoYr=document.getElementById('infoYr'),infoPath=document.getElementById('infoPath');
+  var btns=legend.querySelectorAll('.lg');
+  function setLegend(v){ btns.forEach(function(b){ b.classList.toggle('active', b.getAttribute('data-v')===String(v)); }); }
+
+  // 地图: 真实地理底图(卫星 + 中文注记), 平移钳制在亚非海域内
+  var map=L.map('mapStage',{zoomControl:false, attributionControl:true,
+    minZoom:3, maxZoom:9, scrollWheelZoom:true,
+    maxBounds:[[-60,20],[60,170]], maxBoundsViscosity:0.85});
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    {maxZoom:18, attribution:'© Esri, Maxar, Earthstar Geographics'}).addTo(map);
+  L.tileLayer('https://webst0{s}.is.autonavi.com/appmaptile?x={x}&y={y}&z={z}&lang=zh_cn&size=1&scale=1&style=8',
+    {maxZoom:18, subdomains:['1','2','3','4'], opacity:0.9, attribution:'© 高德地图'}).addTo(map);
+  var INIT_BOUNDS=L.latLngBounds([[-14,26],[40,134]]);  // 含航线网络外余量: 默认视野「小一圈」
+  map.fitBounds(INIT_BOUNDS);
+
+  // 七条航线(类名 r1..r7 → --v1..v7 分色, 与图例同 token)
+  var lines={};
+  for(var v=1;v<=7;v++){
+    var pts=paths[v].split(' › ').map(function(n){ return PORTS[n]; }).filter(Boolean);
+    lines[v]=L.polyline(pts,{className:'route r'+v, color:'hsl(220 14% 30%)', weight:2.2, opacity:0.92, interactive:false}).addTo(map);
+  }
+  // 注记方位按该港航线走向选, 让注记落在线外(东行港→右/开阔海; 满剌加→下/南海; 锡兰·古里·阿丹→左/印度洋·红海; 忽鲁谟斯·天方→上/海湾)
+  var PORT_DIR={'刘家港':'right','占城':'right','爪哇':'right','旧港':'right','满剌加':'bottom',
+    '锡兰':'left','古里':'left','阿丹':'left','忽鲁谟斯':'top','天方':'top','木骨都束':'right','麻林':'right'};
+  function tipOff(dir){ return dir==='left'?[-7,0]:(dir==='top'?[0,-7]:(dir==='bottom'?[0,7]:[7,0])); }
+  var PORT_NOTE={
+    '刘家港':'永乐首航起锚港, 在今江苏太仓, 号称「天下第一码头」',
+    '占城':'今越南中南部的占城一带, 船队南下的要站',
+    '爪哇':'今印度尼西亚爪哇岛, 第七次经巽他海峡而西',
+    '旧港':'今印度尼西亚巨港, 首航时在此剿灭海盗陈祖义',
+    '满剌加':'今马来西亚马六甲, 明代设「官厂」作船队关键补给中转',
+    '锡兰':'今斯里兰卡, 船队在印度洋的重要中转港',
+    '古里':'今印度科泽科德, 船队多次往返的西洋核心据点',
+    '忽鲁谟斯':'今伊朗霍尔木兹, 波斯湾出口, 东西方海上贸易枢纽',
+    '阿丹':'今也门亚丁, 红海西进口岸的咽喉要冲',
+    '天方':'船队到达阿拉伯半岛麦加一带, 明代称「天方」',
+    '木骨都束':'今索马里摩加迪沙一带, 船队到达的最远地区之一',
+    '麻林':'今肯尼亚马拉维一带, 东非海岸航程的西端极限'
+  };
+  function richOff(dir){ return dir==='left'?[-14,0]:(dir==='top'?[0,-14]:(dir==='bottom'?[0,14]:[14,0])); }
+  Object.keys(PORTS).forEach(function(n){
+    var start=n==='刘家港';
+    L.circleMarker(PORTS[n],{radius:start?4.5:3, className:start?'leaflet-port-dot-start':'leaflet-port-dot'}).addTo(map);
+    var labelTip=L.tooltip({permanent:true, direction:PORT_DIR[n]||'right', offset:tipOff(PORT_DIR[n]||'right'),
+      className:'zh-tip '+(start?'zh-port-start':'zh-port')})
+      .setLatLng(PORTS[n]).setContent(PORT_LABEL[n]||n).addTo(map);
+    // hover 富注释: 注释卡锚在注记同侧(PORT_DIR, 线外不压航线), 触发器=hover 地点注记气泡(圆点自身不再触发)
+    var hit=L.marker(PORTS[n],{icon:L.divIcon({className:'zh-hit', iconSize:[18,18], iconAnchor:[9,9]}),
+      zIndexOffset:500, interactive:false, keyboard:false, bubblingMouseEvents:false})
+      .bindTooltip('<b>'+(PORT_LABEL[n]||n)+'</b>'+PORT_NOTE[n],
+        {direction:PORT_DIR[n]||'right', offset:richOff(PORT_DIR[n]||'right'), className:'zh-rich', autoPan:false})
+      .addTo(map);
+    var rich=hit.getTooltip(), labelEl=labelTip.getElement(), timer=null;
+    function closeNow(){ hit.closeTooltip(); }
+    rich.on('add',function(){
+      var el=rich.getElement(); if(!el||el._zhWired) return; el._zhWired=true;
+      el.addEventListener('mouseenter',function(){ clearTimeout(timer); });
+      el.addEventListener('mouseleave',closeNow);
+    });
+    if(labelEl){ labelEl.style.pointerEvents='auto';
+      labelEl.addEventListener('mouseenter',function(){ clearTimeout(timer); hit.openTooltip(); });
+      labelEl.addEventListener('mouseleave',function(){ timer=setTimeout(closeNow,150); }); }
+  });
+  // 缩放按钮接 Leaflet(替换旧自绘缩放)
+  document.getElementById('zoomIn').addEventListener('click',function(){ map.zoomIn(); });
+  document.getElementById('zoomOut').addEventListener('click',function(){ map.zoomOut(); });
+  document.getElementById('zoomFit').addEventListener('click',function(){ map.fitBounds(INIT_BOUNDS); });
+  map.on('zoomend',function(){  // 缩放后清掉生长动画的 inline dash, 恢复实线
+    Object.keys(lines).forEach(function(k){
+      var el=lines[k].getElement(); if(!el) return;
+      el.style.strokeDasharray=''; el.style.strokeDashoffset=''; el.style.transition='';
+    });
+  });
+
+  function clearStates(){
+    Object.keys(lines).forEach(function(k){
+      var el=lines[k].getElement();
+      el.classList.remove('dim','hot','draw');
+      el.style.strokeDasharray=''; el.style.strokeDashoffset=''; el.style.transition='';
+    });
+  }
+  // 显示全部:流动虚线,无信息条
+  function showAll(){
+    stopPlay();
+    stageEl.classList.add('flow');
+    clearStates();
+    if(info) info.hidden=true;
+    setLegend('all');
+  }
+  // 单独显示某一次(带生长动画 + 时间信息)
+  function showOne(v, animate){
+    stageEl.classList.remove('flow');
+    Object.keys(lines).forEach(function(k){
+      var el=lines[k].getElement();
+      var on=k===String(v);
+      el.classList.toggle('dim', !on);
+      el.classList.toggle('hot', on);
+      el.style.strokeDasharray=''; el.style.strokeDashoffset=''; el.style.transition='';
+    });
+    var el=lines[v].getElement();
+    if(animate&&el){
+      var len=el.getTotalLength();
+      el.style.strokeDasharray=len;
+      el.style.strokeDashoffset=len;
+      void el.getBoundingClientRect();
+      el.style.transition='stroke-dashoffset 2.4s var(--ease-out)';
+      el.style.strokeDashoffset='0';
+    }
+    if(info){
+      info.hidden=false;
+      info.style.borderLeftColor=getComputedStyle(document.documentElement).getPropertyValue('--v'+v);
+      infoNo.textContent=cnNo[v]+'远航';
+      infoYr.textContent=CN_YR[v];
+      infoPath.textContent=paths[v]||'';
+    }
+    setLegend(v);
+  }
+
+  // 图例点击
+  legend.addEventListener('click',function(e){
+    var lg=e.target.closest('.lg'); if(!lg) return;
+    var vv=lg.getAttribute('data-v'); if(!vv) return;
+    if(vv==='all') showAll(); else showOne(parseInt(vv,10), true);
+  });
+
+  // 轮播控制
+  var idx=0, timer=null, playBtn=document.getElementById('playBtn');
+  function setPlayUI(on){
+    if(!playBtn) return;
+    playBtn.classList.toggle('playing', on);
+    playBtn.setAttribute('aria-label', on?'暂停轮播':'自动轮播');
+    var txt=playBtn.querySelector('.play-txt'); if(txt) txt.textContent=on?'暂停':'自动轮播';
+  }
+  function stopPlay(){ if(timer){ clearInterval(timer); timer=null; } setPlayUI(false); }
+  function startPlay(){
+    if(timer){ stopPlay(); return; }
+    if(idx<1) idx=1;
+    showOne(idx, true);
+    setPlayUI(true);
+    timer=setInterval(function(){ idx=idx>=7?1:idx+1; showOne(idx, true); }, 3000);
+  }
+  document.getElementById('playBtn').addEventListener('click',startPlay);
+  // 「上一次/下一次/显示全部」按钮已按用户要求移除: 逐次切换走图例 chip, 「显示全部」由图例「全部显示」chip 承担
+
+  // 初始:全部显示 + 流动
+  showAll();
+})();
+</script>
+<script>
+// ===== 目录 strip: 按钮触发浮窗(默认全收起, 地图完整可见; 点 chip 开一张, 再点或 Esc 关闭) =====
+(function(){
+  var nav=document.getElementById('sideNav');
+  var panels=Array.prototype.slice.call(document.querySelectorAll('.panel'));
+  if(!nav||!panels.length) return;
+  var links=Array.prototype.slice.call(nav.querySelectorAll('a[href^="#"]'));
+  links.forEach(function(a){ a.setAttribute('aria-controls', a.getAttribute('href').slice(1)); });
+  var openId=null;
+
+  function setOpen(id){
+    openId=id;
+    panels.forEach(function(p){
+      var on=p.id===id;
+      p.classList.toggle('open', on);
+      if('inert' in p){ p.inert=!on; }
+    });
+    links.forEach(function(a){
+      var on=a.getAttribute('href')==='#'+id;
+      a.classList.toggle('active', on);
+      a.setAttribute('aria-expanded', on?'true':'false');
+    });
+    if(history.replaceState) history.replaceState(null,'', id?'#'+id:' ');
+  }
+
+  // 点 chip: 开着的浮窗再点=收起, 其他浮窗=切换
+  nav.addEventListener('click',function(e){
+    var a=e.target.closest('a[href^="#"]'); if(!a) return;
+    e.preventDefault();
+    var id=a.getAttribute('href').slice(1);
+    if(!document.getElementById(id)) return;
+    setOpen(openId===id?null:id);
+  });
+
+  // 浮窗头部「关闭」
+  panels.forEach(function(p){
+    var c=p.querySelector('.close'); if(!c) return;
+    c.addEventListener('click',function(){ setOpen(null); });
+  });
+
+  // Esc 关闭
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&openId) setOpen(null); });
+
+  // 深链: 按 location.hash 开对应浮窗, 无 hash 默认全收(地图完整)
+  var h=(location.hash||'').replace('#','');
+  setOpen(panels.some(function(p){ return p.id===h; })?h:null);
+})();
+</script>
+
+<script>
+// ===== 名词气泡: fixed 挂 body 层(不被浮窗滚动区裁剪), 上方优先/放不下翻下方, 水平钳制视口 =====
+(function(){
+  var tips=Array.prototype.slice.call(document.querySelectorAll('.kw .tooltip'));
+  if(!tips.length) return;
+  function place(tip){
+    var kw=tip.parentNode;
+    if(!kw||!kw.classList.contains('kw')) return;
+    var r=kw.getBoundingClientRect();
+    var vw=window.innerWidth, vh=window.innerHeight;
+    var tw=tip.offsetWidth||300, th=tip.offsetHeight||120;
+    var up=r.top-8-th>=8;  // 触发词上方放得下就朝上, 否则翻到下方
+    tip.style.left=Math.max(8, Math.min(r.left, vw-tw-8))+'px';
+    tip.style.top=(up?r.top-8-th:r.bottom+8)+'px';
+    tip.classList.toggle('is-up', up);
+  }
+  function refresh(){ tips.forEach(place); }
+  // 显示时机重定位: hover / 键盘 focus(捕获阶段, 覆盖浮窗内部)
+  document.addEventListener('mouseover',function(e){
+    var kw=(e.target&&e.target.closest)?e.target.closest('.kw'):null;
+    if(kw){ var t=kw.querySelector('.tooltip'); if(t) place(t); }
+  },true);
+  document.addEventListener('focusin',function(e){
+    var kw=(e.target&&e.target.closest)?e.target.closest('.kw'):null;
+    if(kw){ var t=kw.querySelector('.tooltip'); if(t) place(t); }
+  },true);
+  // 浮窗内滚动/窗口变化时, 已显示的气泡跟随重定位
+  document.addEventListener('scroll',refresh,true);
+  window.addEventListener('resize',refresh);
+})();
+</script>
+</body>
+</html>

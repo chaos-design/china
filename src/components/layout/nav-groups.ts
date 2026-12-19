@@ -136,7 +136,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
   },
   {
     blurb:
-      "手艺与道路：二十项非遗是向内的传承，陆海丝路是向外的往来，两条线在唐宋交汇，也是这批内容最厚的一段。",
+      "手艺、道路与远洋：二十项非遗是向内的传承，陆海丝路是向外的往来，郑和下西洋把这两条线续到海上，从长江口一直铺到东非海岸；唐宋海贸到明代远航是这批内容最厚的一段。",
     id: "culture",
     items: [
       {
@@ -150,6 +150,12 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         highlights: ["陆上丝路", "海上丝路", "海疆经略"],
         label: "丝绸之路与海疆",
         to: "/silk-road",
+      },
+      {
+        dimensions: ["军事", "历史"],
+        highlights: ["1405—1433 七次远航", "航线地图自动轮播", "亚非港口串联"],
+        label: "郑和下西洋",
+        to: "/zhenghe",
       },
       {
         dimensions: ["历史"],
