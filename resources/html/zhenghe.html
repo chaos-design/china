@@ -28,7 +28,10 @@
  * Hallmark · redesign v7(用户要求): 名词注释气泡改 fixed 挂 body 层(z80, 不再被浮窗滚动区裁剪/被后续内容遮挡), 按触发词视口位置自动翻上/下(.is-up 箭头镜像), 水平钳制在视口内, 浮窗内滚动/resize 实时重定位; .kw 加 z-index 分层
  * Hallmark · redesign v8(用户要求, 参考真实地理底图效果): 手绘 SVG 地图整体换成 Leaflet 1.9.4 + Esri World Imagery 卫星瓦片 + 高德中文注记(与四渡赤水页同源组合), 航线按港口经纬度走 L.polyline(类名 r1..r7 沿用 --v1..v7 分色), 港口 L.circleMarker + 常驻楷体注记(起锚港朱砂), 滚轮/拖拽/缩放原生, 复位=fitBounds 初始视野, 缩放 1-4× 改为 Leaflet 3-9×; 瓦片需联网(与 territory-chronicle 同口径); noscript/离线时地图区显「需开启 JS/联网」提示, 内容全在浮窗
  * Hallmark · dropped the hand-drawn SVG map block(格网/陆地/海标/现疆九段线/旧 port/route path)与其全部 CSS · 用户点名换真实底图 · 航线分色/图例/播放/信息条 wiring 原样保留, 改由 Leaflet 承载
- * Hallmark · redesign v10(用户要求): dock 去顶部渐变(观感如阴影)改实纸底+顶细线; 左上功能 bar 改竖排(放大/缩小/复位), 播放钮移出 bar、改图例首枚 chip(挨着「全部显示」, 图标+「自动轮播/暂停」文案随状态); 常驻港名注记按该港航线走向选方位(东行港右/满剌加下/锡兰·古里·阿丹左/忽鲁谟斯·天方上), 注记不再压线; 端口 hover 弹富注释卡(圆点上方锚定, 注释均出自本页时间线与术语注记口径, 如陈祖义/官厂/天下第一码头)
+ * Hallmark · redesign v10(用户要求): dock 去顶部渐变(观感如阴影)改实纸底+顶细线; 左上功能 bar 改竖排(放大/缩小/复位), 播放钮移出 bar、改图例首枚 chip(挨着「全部显示」, 图标+「自动轮播/暂停」文案随状态); 常驻港名注记按该港航线走向选方位(东行港右/满剌加下/锡兰·古里·阿丹左/忽鲁谟斯·天方上), 注记不再压线; 端口 hover 弹富注释卡(圆点上方锚定, 注释均出自本页时间线与术语注记口径, 如陈祖义/官厂/天下第一码头) * Hallmark · redesign v11(用户要求): 复位 icon 换四角括线「取景框」+心点; dock 说明行改地图左下「图注」卡(三行简注: 底图/航线/回放口径), dock 收敛为单行(--dock-h 96→64); 海图罗盘由左下移右上(浮窗开启时自然被 z5 浮窗覆盖); hover 富注释卡改圆点右侧锚定并加大(正文 14px/标题 16px/定宽 240; tooltip-pane 是 0×0 包含块, 不定宽会塌成 45px 窄条) * Hallmark · fixed 67 · .chart-note .cn-t 去 1px 字距(标签角色不加 tracking)
+ * Hallmark · redesign v12(用户要求): 功能区去最外白框(按钮各自纸卡框保留); 图注卡缩小一档(208px/9px);播放钮改圆朱砂印章(静止朱印·播放三角/播放中墨印·暂停条, 纸色图标);hover 富注释卡改锚 PORT_DIR 注记侧(与注记气泡同侧、线外不压航线, 四向箭头覆写), 触发器由圆点改 hover 地点注记气泡(zh-tip pointer-events auto + 150ms 气泡↔卡停留, 卡 autoPan 不跟移)
+
+
  * Hallmark · redesign v9(用户要求): 功能区上移地图左上成一条功能 bar(播放/放大/缩小/复位, 纸卡底+细线+墨图标, 按钮阴影全去掉; dock 只留说明+图例); 地图左下加海图罗盘(纯装饰 aria-hidden, pointer-events none); 「基本背景」浮窗补船队规模数据条(数字均出自该卡正文与宝船注记)与季风候帆卡(长乐五虎门候风, 夏西南/冬东北, 教科书口径); dock 说明改瓦片底图口径
  * Hallmark · redesign: full · 系统按 AGENTS.md 强制规定继承; 地图 SVG/地图脚本/全部 id/锚点/正文文字逐字保留
  * Hallmark · dropped the .axis 卷轴装裱竖轴(双木轴+「印」) · 用户点名结构奇怪/空间浪费
@@ -84,7 +87,7 @@
   --dur-short: 220ms;
   --gutter: clamp(20px, 5vw, 64px);
   --head-h: 64px;   /* 实底页头带高度 */
---dock-h: 96px;   /* dock 两行: 说明(至多两行) + 图例/播放行, 实测 ~92px */
+--dock-h: 64px;  /* dock 单行(图例/播放); 说明已改地图左下「图注」卡 */
 
   /* 衍生 token (linter 48: all colour literals lifted here) */
   --ink-06:      hsl(220 14% 13% / 0.06);
@@ -201,14 +204,18 @@ body.js .stage{height:100vh; min-height:560px; overflow:hidden;}
 .leaflet-tooltip.zh-tip.leaflet-tooltip-left::before{border-left-color:var(--card-94);}
 .leaflet-tooltip.zh-tip.leaflet-tooltip-top::before{border-top-color:var(--card-94);}
 .leaflet-tooltip.zh-tip.leaflet-tooltip-bottom::before{border-bottom-color:var(--card-94);}
-/* hover 富注释卡: 圆点上方锚定 */
+/* hover 富注释卡: 圆点右侧锚定, 字号加大易读 */
 .zh-rich{background:var(--paper-card); border:1px solid var(--rule-40); border-left:2px solid var(--cinnabar);
-  border-radius:2px; padding:7px 10px; font-family:var(--font-body); font-size:var(--text-xs);
-  line-height:1.55; color:var(--ink-soft); max-width:230px; white-space:normal;
+  border-radius:2px; padding:10px 12px; font-family:var(--font-body); font-size:var(--text-sm);
+  line-height:1.6; color:var(--ink-soft); width:240px; white-space:normal;
   box-shadow:0 8px 20px var(--ink-14);}
-.zh-rich b{display:block; font-family:var(--font-kai); font-size:var(--text-sm); font-weight:700;
-  color:var(--ink); margin-bottom:2px; letter-spacing:0;}
+.zh-rich b{display:block; font-family:var(--font-kai); font-size:var(--text-md); font-weight:700;
+  color:var(--ink); margin-bottom:3px; letter-spacing:0;}
+.leaflet-tooltip.zh-rich.leaflet-tooltip-right::before{border-right-color:var(--paper-card);}
+.leaflet-tooltip.zh-rich.leaflet-tooltip-left::before{border-left-color:var(--paper-card);}
 .leaflet-tooltip.zh-rich.leaflet-tooltip-top::before{border-top-color:var(--paper-card);}
+.leaflet-tooltip.zh-rich.leaflet-tooltip-bottom::before{border-bottom-color:var(--paper-card);}
+.leaflet-tooltip.zh-tip{cursor:pointer;}  /* 地点注记气泡 = hover 触发区 */
 .zh-hit{width:18px; height:18px;}
 .zh-port-start{color:var(--cinnabar); border-color:var(--cinnabar); font-weight:700;}
 .leaflet-tooltip.zh-tip{margin:0;}
@@ -228,7 +235,7 @@ body.js .stage{height:100vh; min-height:560px; overflow:hidden;}
   line-height:1.5; margin:4px 0;}
 .wind-row b{color:var(--ink); font-weight:600;}
 .wind-row svg{flex:none; color:var(--blueprint);}
-.chart-compass{position:absolute; left:16px; bottom:calc(var(--dock-h) + 14px); z-index:2;
+.chart-compass{position:absolute; right:16px; top:calc(var(--head-h) + 10px); z-index:2;
   pointer-events:none; color:var(--paper-card); opacity:0.92;}
 .chart-compass .c-ring{fill:none; stroke:currentColor; stroke-width:1;}
 .chart-compass .c-ring2{fill:none; stroke:currentColor; stroke-width:0.6; opacity:0.5;}
@@ -371,9 +378,16 @@ body.js .map-info{position:absolute; right:16px; bottom:calc(var(--dock-h) + 12p
 body.js .dock{position:absolute; left:0; right:0; bottom:0; z-index:4;
   display:grid; gap:6px; padding:8px 16px 10px;
   background:var(--paper); border-top:1px solid var(--rule-40);}  /* 实底无渐变, 无阴影 */
-.dock .note{font-size:10.5px; color:var(--ink-soft); line-height:1.5; margin:0;
-  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;}  /* 至多两行内换行, 不横向滚; 全文在 title */
-.dock .note b{color:var(--cinnabar); font-weight:700;}
+/* 地图左下「图注」卡: 承接原 dock 说明行, 三行简注, 图示作用 */
+.chart-note{position:absolute; left:16px; bottom:calc(var(--dock-h) + 12px); z-index:2;
+  width:208px; background:var(--card-94); border:1px solid var(--rule-40); border-radius:2px;
+  padding:6px 8px; pointer-events:none;}  /* v12 缩小一档 */
+.chart-note .cn-t{display:block; font-family:var(--font-kai); font-size:10px; font-weight:700;
+  color:var(--ink); margin:0 0 3px;}
+.chart-note .cn-t::before{content:"◆"; color:var(--cinnabar); font-size:8px; margin-right:5px; vertical-align:1px;}
+.chart-note p{margin:0 0 1px; font-family:var(--font-body); font-size:9px; line-height:1.45; color:var(--ink-soft);}
+.chart-note p:last-child{margin:0;}
+.chart-note b{color:var(--ink); font-weight:600;}
 .dock-row{display:flex; align-items:center; gap:10px; flex-wrap:nowrap;}
 .dock .legend{flex:1 1 0; min-width:0; flex-wrap:nowrap; overflow-x:auto;}
 /* 功能 bar(地图左上): 播放 + 缩放, 与页头 chip 同风格(纸卡底 + 细线 + 墨图标), 无阴影 */
@@ -388,16 +402,16 @@ body.js .dock{position:absolute; left:0; right:0; bottom:0; z-index:4;
 .mapbar button:active{transform:translateY(1px);}
 .mapbar button svg{display:block; color:var(--ink);}
 /* 播放 chip(图例首枚, 挨着「全部显示」): 图标方块 + 文案随状态 */
-.lg-play .sw-play{display:grid; place-items:center; width:16px; height:16px; background:var(--paper);
-  border:1px solid var(--rule-40); border-radius:2px;}
-.lg-play .sw-play svg{color:var(--ink);}
-.lg-play .ic-pause{display:none;}
-.lg-play.playing .ic-play{display:none;}
-.lg-play.playing .ic-pause{display:block;}
+.legend .lg.lg-play .sw-play{display:grid; place-items:center; width:16px; height:16px; background:var(--cinnabar);
+  border:none; border-radius:50%;}  /* 圆朱砂印章: 静止=朱印播放三角; .legend .lg .sw 同段靠后且 0,3,0, 须 0,4,0 压制 */
+.legend .lg.lg-play .sw-play svg{color:var(--paper); width:10px; height:10px;}
+.legend .lg.lg-play .ic-pause{display:none;}
+.legend .lg.lg-play.playing .ic-play{display:none;}
+.legend .lg.lg-play.playing .ic-pause{display:block;}
+.legend .lg.lg-play.playing .sw-play{background:var(--ink);}  /* 播放中=墨印+暂停条 */
 .lg-play .play-txt{font-size:11px; font-weight:600;}
 .mapbar button:disabled{opacity:0.45; cursor:not-allowed; pointer-events:none;}
-body.js .mapbar{position:absolute; top:calc(var(--head-h) + 10px); left:16px; z-index:4;
-  background:var(--card-94); border:1px solid var(--rule-40); padding:5px;}
+body.js .mapbar{position:absolute; top:calc(var(--head-h) + 10px); left:16px; z-index:4;}  /* v12: 去最外白框, 按钮各自纸卡框 */
 
 .legend{display:flex; flex-wrap:wrap; gap:6px;}
 .legend .lg{--c:var(--v1); display:inline-flex; align-items:center; gap:6px; transform:none;
@@ -433,6 +447,7 @@ body.js .mapbar{position:absolute; top:calc(var(--head-h) + 10px); left:16px; z-
   .dock .legend{flex:1 1 100%; overflow-x:auto; padding-bottom:2px;}
   body.js .mapbar{position:static; margin:8px 12px 0;}
   .chart-compass{display:none;}
+  .chart-note{display:none;}
   body.js .dock{position:relative;}  /* 窄屏舞台滚动, dock 回到文档流 */
 }
 
@@ -473,7 +488,7 @@ body.js .mapbar{position:absolute; top:calc(var(--head-h) + 10px); left:16px; z-
     <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><path d="M2 7h10" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>
   </button>
   <button id="zoomFit" class="icon" type="button" aria-label="复位" title="复位">
-    <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="4.4" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="7" cy="7" r="1.3" fill="currentColor"/></svg>
+    <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><path d="M5.4 2.2H2.2V5.4M8.6 2.2H11.8V5.4M11.8 8.6V11.8H8.6M5.4 11.8H2.2V8.6" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="7" cy="7" r="1.4" fill="currentColor"/></svg>
   </button>
 </div>
 
@@ -655,7 +670,12 @@ body.js .mapbar{position:absolute; top:calc(var(--head-h) + 10px); left:16px; z-
 </div>
 
 <div class="dock">
-  <p class="note" title="说明: 底图为真实地理地图(卫星影像 + 中文注记), 海岸线为真实地形; 航线为按各历史港口坐标连线, 属示意而非精确航迹; 底图瓦片需联网。默认航线呈流动效果, 点「自动轮播」可按 1405 至 1433 的时间顺序逐次生长回放, 亦可用图例单独查看某次航程。">说明: 底图为真实地理地图(卫星影像 + 中文注记), 海岸线为真实地形; 航线为按各历史港口坐标连线, 属示意而非精确航迹; 底图瓦片需联网。默认航线呈流动效果, 点「自动轮播」可按 1405 至 1433 的时间顺序逐次生长回放, 亦可用图例单独查看某次航程。</p>
+<div class="chart-note" role="note" aria-label="图注">
+  <span class="cn-t">图注</span>
+  <p><b>底图</b> 卫星影像 + 中文注记, 瓦片需联网</p>
+  <p><b>航线</b> 港口坐标连线, 示意而非精确航迹</p>
+  <p><b>回放</b> 「自动轮播」按 1405 至 1433 逐次生长</p>
+</div>
   <div class="dock-row">
     <div class="legend" id="legend" role="group" aria-label="航线图例">
       <button id="playBtn" class="lg lg-play" type="button" aria-label="自动轮播" title="自动轮播">
@@ -751,18 +771,29 @@ body.js .mapbar{position:absolute; top:calc(var(--head-h) + 10px); left:16px; z-
     '木骨都束':'今索马里摩加迪沙一带, 船队到达的最远地区之一',
     '麻林':'今肯尼亚马拉维一带, 东非海岸航程的西端极限'
   };
+  function richOff(dir){ return dir==='left'?[-14,0]:(dir==='top'?[0,-14]:(dir==='bottom'?[0,14]:[14,0])); }
   Object.keys(PORTS).forEach(function(n){
     var start=n==='刘家港';
     L.circleMarker(PORTS[n],{radius:start?4.5:3, className:start?'leaflet-port-dot-start':'leaflet-port-dot'}).addTo(map);
-    L.tooltip({permanent:true, direction:PORT_DIR[n]||'right', offset:tipOff(PORT_DIR[n]||'right'),
+    var labelTip=L.tooltip({permanent:true, direction:PORT_DIR[n]||'right', offset:tipOff(PORT_DIR[n]||'right'),
       className:'zh-tip '+(start?'zh-port-start':'zh-port')})
       .setLatLng(PORTS[n]).setContent(PORT_LABEL[n]||n).addTo(map);
-    // hover 富注释: 透明命中区, 圆点上方锚定注释卡(锚定圆点, 不盖航线)
-    L.marker(PORTS[n],{icon:L.divIcon({className:'zh-hit', iconSize:[18,18], iconAnchor:[9,9]}),
-      zIndexOffset:500, interactive:true, keyboard:false, bubblingMouseEvents:false})
+    // hover 富注释: 注释卡锚在注记同侧(PORT_DIR, 线外不压航线), 触发器=hover 地点注记气泡(圆点自身不再触发)
+    var hit=L.marker(PORTS[n],{icon:L.divIcon({className:'zh-hit', iconSize:[18,18], iconAnchor:[9,9]}),
+      zIndexOffset:500, interactive:false, keyboard:false, bubblingMouseEvents:false})
       .bindTooltip('<b>'+(PORT_LABEL[n]||n)+'</b>'+PORT_NOTE[n],
-        {direction:'top', offset:[0,-10], className:'zh-rich'})
+        {direction:PORT_DIR[n]||'right', offset:richOff(PORT_DIR[n]||'right'), className:'zh-rich', autoPan:false})
       .addTo(map);
+    var rich=hit.getTooltip(), labelEl=labelTip.getElement(), timer=null;
+    function closeNow(){ hit.closeTooltip(); }
+    rich.on('add',function(){
+      var el=rich.getElement(); if(!el||el._zhWired) return; el._zhWired=true;
+      el.addEventListener('mouseenter',function(){ clearTimeout(timer); });
+      el.addEventListener('mouseleave',closeNow);
+    });
+    if(labelEl){ labelEl.style.pointerEvents='auto';
+      labelEl.addEventListener('mouseenter',function(){ clearTimeout(timer); hit.openTooltip(); });
+      labelEl.addEventListener('mouseleave',function(){ timer=setTimeout(closeNow,150); }); }
   });
   // 缩放按钮接 Leaflet(替换旧自绘缩放)
   document.getElementById('zoomIn').addEventListener('click',function(){ map.zoomIn(); });
