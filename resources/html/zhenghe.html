@@ -28,6 +28,7 @@
  * Hallmark · redesign v7(用户要求): 名词注释气泡改 fixed 挂 body 层(z80, 不再被浮窗滚动区裁剪/被后续内容遮挡), 按触发词视口位置自动翻上/下(.is-up 箭头镜像), 水平钳制在视口内, 浮窗内滚动/resize 实时重定位; .kw 加 z-index 分层
  * Hallmark · redesign v8(用户要求, 参考真实地理底图效果): 手绘 SVG 地图整体换成 Leaflet 1.9.4 + Esri World Imagery 卫星瓦片 + 高德中文注记(与四渡赤水页同源组合), 航线按港口经纬度走 L.polyline(类名 r1..r7 沿用 --v1..v7 分色), 港口 L.circleMarker + 常驻楷体注记(起锚港朱砂), 滚轮/拖拽/缩放原生, 复位=fitBounds 初始视野, 缩放 1-4× 改为 Leaflet 3-9×; 瓦片需联网(与 territory-chronicle 同口径); noscript/离线时地图区显「需开启 JS/联网」提示, 内容全在浮窗
  * Hallmark · dropped the hand-drawn SVG map block(格网/陆地/海标/现疆九段线/旧 port/route path)与其全部 CSS · 用户点名换真实底图 · 航线分色/图例/播放/信息条 wiring 原样保留, 改由 Leaflet 承载
+ * Hallmark · redesign v10(用户要求): dock 去顶部渐变(观感如阴影)改实纸底+顶细线; 左上功能 bar 改竖排(放大/缩小/复位), 播放钮移出 bar、改图例首枚 chip(挨着「全部显示」, 图标+「自动轮播/暂停」文案随状态); 常驻港名注记按该港航线走向选方位(东行港右/满剌加下/锡兰·古里·阿丹左/忽鲁谟斯·天方上), 注记不再压线; 端口 hover 弹富注释卡(圆点上方锚定, 注释均出自本页时间线与术语注记口径, 如陈祖义/官厂/天下第一码头)
  * Hallmark · redesign v9(用户要求): 功能区上移地图左上成一条功能 bar(播放/放大/缩小/复位, 纸卡底+细线+墨图标, 按钮阴影全去掉; dock 只留说明+图例); 地图左下加海图罗盘(纯装饰 aria-hidden, pointer-events none); 「基本背景」浮窗补船队规模数据条(数字均出自该卡正文与宝船注记)与季风候帆卡(长乐五虎门候风, 夏西南/冬东北, 教科书口径); dock 说明改瓦片底图口径
  * Hallmark · redesign: full · 系统按 AGENTS.md 强制规定继承; 地图 SVG/地图脚本/全部 id/锚点/正文文字逐字保留
  * Hallmark · dropped the .axis 卷轴装裱竖轴(双木轴+「印」) · 用户点名结构奇怪/空间浪费
@@ -195,6 +196,20 @@ body.js .stage{height:100vh; min-height:560px; overflow:hidden;}
 .zh-port{background:var(--card-94); border:1px solid var(--rule-40); border-radius:2px;
   padding:2px 7px; font-family:var(--font-kai); font-size:11px; font-weight:500; color:var(--ink);
   letter-spacing:0; white-space:nowrap; box-shadow:0 2px 6px var(--ink-14);}
+/* 常驻注记箭头跟背景同色(四向) */
+.leaflet-tooltip.zh-tip.leaflet-tooltip-right::before{border-right-color:var(--card-94);}
+.leaflet-tooltip.zh-tip.leaflet-tooltip-left::before{border-left-color:var(--card-94);}
+.leaflet-tooltip.zh-tip.leaflet-tooltip-top::before{border-top-color:var(--card-94);}
+.leaflet-tooltip.zh-tip.leaflet-tooltip-bottom::before{border-bottom-color:var(--card-94);}
+/* hover 富注释卡: 圆点上方锚定 */
+.zh-rich{background:var(--paper-card); border:1px solid var(--rule-40); border-left:2px solid var(--cinnabar);
+  border-radius:2px; padding:7px 10px; font-family:var(--font-body); font-size:var(--text-xs);
+  line-height:1.55; color:var(--ink-soft); max-width:230px; white-space:normal;
+  box-shadow:0 8px 20px var(--ink-14);}
+.zh-rich b{display:block; font-family:var(--font-kai); font-size:var(--text-sm); font-weight:700;
+  color:var(--ink); margin-bottom:2px; letter-spacing:0;}
+.leaflet-tooltip.zh-rich.leaflet-tooltip-top::before{border-top-color:var(--paper-card);}
+.zh-hit{width:18px; height:18px;}
 .zh-port-start{color:var(--cinnabar); border-color:var(--cinnabar); font-weight:700;}
 .leaflet-tooltip.zh-tip{margin:0;}
 .leaflet-control-attribution{font:10px var(--font-body); background:var(--card-94); color:var(--ink-soft);
@@ -355,36 +370,43 @@ body.js .map-info{position:absolute; right:16px; bottom:calc(var(--dock-h) + 12p
 /* ===== 底部 dock: 说明 + 图例 + 播放/分页 ===== */
 body.js .dock{position:absolute; left:0; right:0; bottom:0; z-index:4;
   display:grid; gap:6px; padding:8px 16px 10px;
-  background:linear-gradient(180deg, transparent, var(--paper) 58%);}
+  background:var(--paper); border-top:1px solid var(--rule-40);}  /* 实底无渐变, 无阴影 */
 .dock .note{font-size:10.5px; color:var(--ink-soft); line-height:1.5; margin:0;
   display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;}  /* 至多两行内换行, 不横向滚; 全文在 title */
 .dock .note b{color:var(--cinnabar); font-weight:700;}
 .dock-row{display:flex; align-items:center; gap:10px; flex-wrap:nowrap;}
 .dock .legend{flex:1 1 0; min-width:0; flex-wrap:nowrap; overflow-x:auto;}
 /* 功能 bar(地图左上): 播放 + 缩放, 与页头 chip 同风格(纸卡底 + 细线 + 墨图标), 无阴影 */
-.mapbar{display:inline-flex; gap:4px;}
+.mapbar{display:inline-flex; flex-direction:column; gap:4px;}  /* 竖排功能 bar */
 .mapbar button{display:inline-flex; align-items:center; gap:4px;
-  width:32px; height:32px; padding:0; justify-content:center;
+  width:32px; height:32px; padding:0; justify-content:center; transform:none;
   background:var(--paper-card); color:var(--ink);
   border:1px solid var(--rule-40); border-radius:2px; cursor:pointer;
-  transition:background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out);}
+  transition:background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out),
+    transform var(--dur-short) var(--ease-out);}
 .mapbar button:hover{background:var(--paper); border-color:var(--ink-soft);}
+.mapbar button:active{transform:translateY(1px);}
 .mapbar button svg{display:block; color:var(--ink);}
-.mapbar .ic-pause{display:none;}
-.mapbar .icon.playing .ic-play{display:none;}
-.mapbar .icon.playing .ic-pause{display:block;}
+/* 播放 chip(图例首枚, 挨着「全部显示」): 图标方块 + 文案随状态 */
+.lg-play .sw-play{display:grid; place-items:center; width:16px; height:16px; background:var(--paper);
+  border:1px solid var(--rule-40); border-radius:2px;}
+.lg-play .sw-play svg{color:var(--ink);}
+.lg-play .ic-pause{display:none;}
+.lg-play.playing .ic-play{display:none;}
+.lg-play.playing .ic-pause{display:block;}
+.lg-play .play-txt{font-size:11px; font-weight:600;}
 .mapbar button:disabled{opacity:0.45; cursor:not-allowed; pointer-events:none;}
 body.js .mapbar{position:absolute; top:calc(var(--head-h) + 10px); left:16px; z-index:4;
   background:var(--card-94); border:1px solid var(--rule-40); padding:5px;}
 
 .legend{display:flex; flex-wrap:wrap; gap:6px;}
-.legend .lg{--c:var(--v1); display:inline-flex; align-items:center; gap:6px;
+.legend .lg{--c:var(--v1); display:inline-flex; align-items:center; gap:6px; transform:none;
   padding:4px 10px; font-size:var(--text-xs); font-weight:500;
   flex:none; white-space:nowrap;  /* 不收缩不换行: 宽度不够时由图例行横向滚 */
   color:var(--ink-soft); background:var(--paper-card);
   border:1px solid var(--rule-40); cursor:pointer;
   transition:border-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out),
-    background-color var(--dur-short) var(--ease-out);}
+    background-color var(--dur-short) var(--ease-out), transform var(--dur-short) var(--ease-out);}
 .legend .lg .sw{width:10px; height:10px; border-radius:50%; flex:none;
   background:var(--c); border:1px solid var(--rule-40);}
 .lg-txt{display:flex; flex-direction:column; gap:1px; line-height:1.3; min-width:0; text-align:left;}
@@ -392,6 +414,7 @@ body.js .mapbar{position:absolute; top:calc(var(--head-h) + 10px); left:16px; z-
 .legend .lg .yr{font-family:var(--font-mono); font-size:9px; font-weight:500;
   color:var(--ink-fade); letter-spacing:0; font-variant-numeric:tabular-nums;}
 .legend .lg:hover{border-color:var(--c); color:var(--ink);}
+.legend .lg:active{transform:translateY(1px);}
 .legend .lg.active{border-color:var(--c); color:var(--ink); background:var(--paper);}
 .legend .lg.active .yr{color:var(--c);}
 .legend .lg.all{font-weight:700; --c:var(--ink);}
@@ -442,11 +465,7 @@ body.js .mapbar{position:absolute; top:calc(var(--head-h) + 10px); left:16px; z-
   </nav>
 </header>
 
-<div class="mapbar" role="group" aria-label="地图与播放控制">
-  <button id="playBtn" class="icon" type="button" aria-label="自动轮播" title="自动轮播">
-    <svg class="ic-play" viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><path d="M3.5 1.8 12 7 3.5 12.2Z" fill="currentColor"/></svg>
-    <svg class="ic-pause" viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><rect x="2.6" y="1.8" width="3.2" height="10.4" fill="currentColor"/><rect x="8.2" y="1.8" width="3.2" height="10.4" fill="currentColor"/></svg>
-  </button>
+<div class="mapbar" role="group" aria-label="地图缩放">
   <button id="zoomIn" class="icon" type="button" aria-label="放大" title="放大">
     <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><path d="M7 2v10M2 7h10" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>
   </button>
@@ -639,6 +658,10 @@ body.js .mapbar{position:absolute; top:calc(var(--head-h) + 10px); left:16px; z-
   <p class="note" title="说明: 底图为真实地理地图(卫星影像 + 中文注记), 海岸线为真实地形; 航线为按各历史港口坐标连线, 属示意而非精确航迹; 底图瓦片需联网。默认航线呈流动效果, 点「自动轮播」可按 1405 至 1433 的时间顺序逐次生长回放, 亦可用图例单独查看某次航程。">说明: 底图为真实地理地图(卫星影像 + 中文注记), 海岸线为真实地形; 航线为按各历史港口坐标连线, 属示意而非精确航迹; 底图瓦片需联网。默认航线呈流动效果, 点「自动轮播」可按 1405 至 1433 的时间顺序逐次生长回放, 亦可用图例单独查看某次航程。</p>
   <div class="dock-row">
     <div class="legend" id="legend" role="group" aria-label="航线图例">
+      <button id="playBtn" class="lg lg-play" type="button" aria-label="自动轮播" title="自动轮播">
+        <span class="sw sw-play"><svg class="ic-play" viewBox="0 0 14 14" width="12" height="12" aria-hidden="true"><path d="M3.5 1.8 12 7 3.5 12.2Z" fill="currentColor"/></svg><svg class="ic-pause" viewBox="0 0 14 14" width="12" height="12" aria-hidden="true"><rect x="2.6" y="1.8" width="3.2" height="10.4" fill="currentColor"/><rect x="8.2" y="1.8" width="3.2" height="10.4" fill="currentColor"/></svg></span>
+        <span class="lg-txt"><span class="cnt play-txt">自动轮播</span></span>
+      </button>
       <button type="button" class="lg all active" data-v="all"><span class="sw"></span><span class="lg-txt"><span class="cnt">全部显示</span></span></button>
       <button type="button" class="lg" data-v="1" style="--c:var(--v1)"><span class="sw"></span><span class="lg-txt"><span class="cnt">第一次</span><span class="yr">1405-07</span></span></button>
       <button type="button" class="lg" data-v="2" style="--c:var(--v2)"><span class="sw"></span><span class="lg-txt"><span class="cnt">第二次</span><span class="yr">1407-09</span></span></button>
@@ -710,12 +733,36 @@ body.js .mapbar{position:absolute; top:calc(var(--head-h) + 10px); left:16px; z-
     var pts=paths[v].split(' › ').map(function(n){ return PORTS[n]; }).filter(Boolean);
     lines[v]=L.polyline(pts,{className:'route r'+v, color:'hsl(220 14% 30%)', weight:2.2, opacity:0.92, interactive:false}).addTo(map);
   }
-  // 港口: 圆点 + 常驻注记(起锚港朱砂)
+  // 注记方位按该港航线走向选, 让注记落在线外(东行港→右/开阔海; 满剌加→下/南海; 锡兰·古里·阿丹→左/印度洋·红海; 忽鲁谟斯·天方→上/海湾)
+  var PORT_DIR={'刘家港':'right','占城':'right','爪哇':'right','旧港':'right','满剌加':'bottom',
+    '锡兰':'left','古里':'left','阿丹':'left','忽鲁谟斯':'top','天方':'top','木骨都束':'right','麻林':'right'};
+  function tipOff(dir){ return dir==='left'?[-7,0]:(dir==='top'?[0,-7]:(dir==='bottom'?[0,7]:[7,0])); }
+  var PORT_NOTE={
+    '刘家港':'永乐首航起锚港, 在今江苏太仓, 号称「天下第一码头」',
+    '占城':'今越南中南部的占城一带, 船队南下的要站',
+    '爪哇':'今印度尼西亚爪哇岛, 第七次经巽他海峡而西',
+    '旧港':'今印度尼西亚巨港, 首航时在此剿灭海盗陈祖义',
+    '满剌加':'今马来西亚马六甲, 明代设「官厂」作船队关键补给中转',
+    '锡兰':'今斯里兰卡, 船队在印度洋的重要中转港',
+    '古里':'今印度科泽科德, 船队多次往返的西洋核心据点',
+    '忽鲁谟斯':'今伊朗霍尔木兹, 波斯湾出口, 东西方海上贸易枢纽',
+    '阿丹':'今也门亚丁, 红海西进口岸的咽喉要冲',
+    '天方':'船队到达阿拉伯半岛麦加一带, 明代称「天方」',
+    '木骨都束':'今索马里摩加迪沙一带, 船队到达的最远地区之一',
+    '麻林':'今肯尼亚马拉维一带, 东非海岸航程的西端极限'
+  };
   Object.keys(PORTS).forEach(function(n){
     var start=n==='刘家港';
     L.circleMarker(PORTS[n],{radius:start?4.5:3, className:start?'leaflet-port-dot-start':'leaflet-port-dot'}).addTo(map);
-    L.tooltip({permanent:true, direction:'right', offset:[7,0], className:'zh-tip '+(start?'zh-port-start':'zh-port')})
+    L.tooltip({permanent:true, direction:PORT_DIR[n]||'right', offset:tipOff(PORT_DIR[n]||'right'),
+      className:'zh-tip '+(start?'zh-port-start':'zh-port')})
       .setLatLng(PORTS[n]).setContent(PORT_LABEL[n]||n).addTo(map);
+    // hover 富注释: 透明命中区, 圆点上方锚定注释卡(锚定圆点, 不盖航线)
+    L.marker(PORTS[n],{icon:L.divIcon({className:'zh-hit', iconSize:[18,18], iconAnchor:[9,9]}),
+      zIndexOffset:500, interactive:true, keyboard:false, bubblingMouseEvents:false})
+      .bindTooltip('<b>'+(PORT_LABEL[n]||n)+'</b>'+PORT_NOTE[n],
+        {direction:'top', offset:[0,-10], className:'zh-rich'})
+      .addTo(map);
   });
   // 缩放按钮接 Leaflet(替换旧自绘缩放)
   document.getElementById('zoomIn').addEventListener('click',function(){ map.zoomIn(); });
@@ -781,12 +828,18 @@ body.js .mapbar{position:absolute; top:calc(var(--head-h) + 10px); left:16px; z-
 
   // 轮播控制
   var idx=0, timer=null, playBtn=document.getElementById('playBtn');
-  function stopPlay(){ if(timer){ clearInterval(timer); timer=null; } if(playBtn){ playBtn.classList.remove('playing'); playBtn.setAttribute('aria-label','自动轮播'); } }
+  function setPlayUI(on){
+    if(!playBtn) return;
+    playBtn.classList.toggle('playing', on);
+    playBtn.setAttribute('aria-label', on?'暂停轮播':'自动轮播');
+    var txt=playBtn.querySelector('.play-txt'); if(txt) txt.textContent=on?'暂停':'自动轮播';
+  }
+  function stopPlay(){ if(timer){ clearInterval(timer); timer=null; } setPlayUI(false); }
   function startPlay(){
     if(timer){ stopPlay(); return; }
     if(idx<1) idx=1;
     showOne(idx, true);
-    if(playBtn){ playBtn.classList.add('playing'); playBtn.setAttribute('aria-label','暂停轮播'); }
+    setPlayUI(true);
     timer=setInterval(function(){ idx=idx>=7?1:idx+1; showOne(idx, true); }, 3000);
   }
   document.getElementById('playBtn').addEventListener('click',startPlay);
