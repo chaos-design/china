@@ -23,6 +23,7 @@
  * Hallmark · redesign v5(用户要求): 地图默认态再小 15%(BASE=0.85, 复位=默认小态; 放大 1.25-4× 不变, 平移钳制随 BASE 重算); 右下控制区弃木质深棕改宣纸风(纸卡底 + 细线 + 墨色图标, 30px 方形); 复位 icon 换圆环准星(环+心点)
  * Hallmark · redesign v6(用户要求): 舞台改满幅靛蓝海(地图 SVG 海 rect 转透明, 缩小后四周是海不是纸白边); 浮窗禁横向滚(overflow-x hidden, 术语卡等不撑出滚条); 页头加朱砂「印」章 + 收紧 padding
  * Hallmark · dropped the --sea-wash token · 满幅海改用既有 --sea-1/2/3 三层
+ * Hallmark · redesign v7(用户要求): 名词注释气泡改 fixed 挂 body 层(z80, 不再被浮窗滚动区裁剪/被后续内容遮挡), 按触发词视口位置自动翻上/下(.is-up 箭头镜像), 水平钳制在视口内, 浮窗内滚动/resize 实时重定位; .kw 加 z-index 分层
  * Hallmark · redesign: full · 系统按 AGENTS.md 强制规定继承; 地图 SVG/地图脚本/全部 id/锚点/正文文字逐字保留
  * Hallmark · dropped the .axis 卷轴装裱竖轴(双木轴+「印」) · 用户点名结构奇怪/空间浪费
  * Hallmark · dropped the footer 卷轴收轴 · 落款内容并入左上标题浮窗(「1405 至 1433, 七次远航跨越亚非」保留, 元素摘除)
@@ -135,12 +136,13 @@ a{color:inherit;}
 button{font:inherit; color:inherit;}
 
 /* ===== 术语悬浮卡 ===== */
-.kw{position:relative; color:var(--ink); font-weight:500;
+.kw{position:relative; z-index:1; color:var(--ink); font-weight:500;
   background:linear-gradient(transparent 78%, var(--hl-55) 78%);
   cursor:help; padding:0 2px; transition:background-color var(--dur-short) var(--ease-out);}
+.kw:hover,.kw:focus-within{z-index:2;}
 .kw:hover{background:linear-gradient(transparent 20%, var(--hl-50) 20%, var(--hl-50) 92%, transparent 92%);}
 .kw .tooltip{
-  opacity:0; position:absolute; left:0; bottom:135%;
+  opacity:0; position:fixed; left:0; top:0;
   width:min(320px, 84vw);
   background:var(--paper-card);
   color:var(--ink-soft);
@@ -148,11 +150,13 @@ button{font:inherit; color:inherit;}
   padding:12px 14px;
   border-left:2px solid var(--cinnabar);
   box-shadow:0 12px 30px var(--ink-14), inset 0 0 0 1px var(--rule-40);
-  z-index:60; pointer-events:none; text-align:left; white-space:normal;
+  z-index:80; pointer-events:none; text-align:left; white-space:normal;
   transform:translateY(4px);
   transition:opacity var(--dur-short) var(--ease-out), transform var(--dur-short) var(--ease-out);}
 .kw .tooltip::after{content:""; position:absolute; top:100%; left:22px;
   border:6px solid transparent; border-top-color:var(--paper-card);}
+.kw .tooltip.is-up::after{top:auto; bottom:100%; left:auto; right:22px;
+  border-top-color:transparent; border-bottom-color:var(--paper-card);}
 .kw:hover .tooltip,.kw:focus-within .tooltip{opacity:1; transform:translateY(0);}
 .kw:hover .tooltip,.kw:focus-within .tooltip{@starting-style{opacity:0; transform:translateY(4px);}}
 
@@ -870,6 +874,37 @@ body.js .stage.dragging svg.map-svg{cursor:grabbing;}
   window.addEventListener('resize',function(){ clampT(); apply(); });
 
   apply();
+})();
+</script>
+<script>
+// ===== 名词气泡: fixed 挂 body 层(不被浮窗滚动区裁剪), 上方优先/放不下翻下方, 水平钳制视口 =====
+(function(){
+  var tips=Array.prototype.slice.call(document.querySelectorAll('.kw .tooltip'));
+  if(!tips.length) return;
+  function place(tip){
+    var kw=tip.parentNode;
+    if(!kw||!kw.classList.contains('kw')) return;
+    var r=kw.getBoundingClientRect();
+    var vw=window.innerWidth, vh=window.innerHeight;
+    var tw=tip.offsetWidth||300, th=tip.offsetHeight||120;
+    var up=r.top-8-th>=8;  // 触发词上方放得下就朝上, 否则翻到下方
+    tip.style.left=Math.max(8, Math.min(r.left, vw-tw-8))+'px';
+    tip.style.top=(up?r.top-8-th:r.bottom+8)+'px';
+    tip.classList.toggle('is-up', up);
+  }
+  function refresh(){ tips.forEach(place); }
+  // 显示时机重定位: hover / 键盘 focus(捕获阶段, 覆盖浮窗内部)
+  document.addEventListener('mouseover',function(e){
+    var kw=(e.target&&e.target.closest)?e.target.closest('.kw'):null;
+    if(kw){ var t=kw.querySelector('.tooltip'); if(t) place(t); }
+  },true);
+  document.addEventListener('focusin',function(e){
+    var kw=(e.target&&e.target.closest)?e.target.closest('.kw'):null;
+    if(kw){ var t=kw.querySelector('.tooltip'); if(t) place(t); }
+  },true);
+  // 浮窗内滚动/窗口变化时, 已显示的气泡跟随重定位
+  document.addEventListener('scroll',refresh,true);
+  window.addEventListener('resize',refresh);
 })();
 </script>
 </body>
