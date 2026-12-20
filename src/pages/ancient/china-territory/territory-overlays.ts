@@ -1,5 +1,6 @@
 import { activeUprisings } from "./chronicle-context";
 import {
+  activeLooseZones,
   controlSignature,
   type ResolvedPeriod,
   type ResolvedRing,
@@ -203,8 +204,13 @@ export interface PolitySpec {
   rings: PolityRingSpec[];
   /** 主疆域最大外环 [lat, lng] 数组（兼容旧调用）。 */
   ring: Array<[number, number]>;
-  /** 羁縻范围闭合环（虚线），可缺省。 */
+  /** 羁縻范围闭合环（虚线，最大的一块，兼容旧调用），可缺省。 */
   looseRing?: Array<[number, number]>;
+  /**
+   * 羁縻范围各闭合环（虚线，面积降序）：全期的 looseTerritory 与当月生效的
+   * looseZones 求并集后的外轮廓；scene 逐环描边。
+   */
+  looseRings: Array<Array<[number, number]>>;
   /** 政权名标注锚点 [lat, lng]（落在疆域内部）。 */
   labelAt: [number, number];
   /**
@@ -310,11 +316,11 @@ export interface ZoneSpec {
 }
 
 /** 疆域边界起伏幅度（度）：随环的跨度按 0.6–1.8 倍取用，见 `smoothRing`。 */
-const TERRITORY_WOBBLE = 0.2;
+const TERRITORY_WOBBLE = 0.03;
 /** 起义区 / 割据地盘的数据环多是矩形：起伏加大，才读得出「地盘」而不是一个方框。 */
-const ZONE_WOBBLE = 0.46;
+const ZONE_WOBBLE = 0.12;
 /** 岛屿示意环只做轻度圆滑——真实岛形由陆地掩模裁出来。 */
-const ISLAND_WOBBLE = 0.08;
+const ISLAND_WOBBLE = 0.015;
 
 /**
  * 布尔几何收尾：原始环求并集 → 每条边曲线化 → 扣除割让 / 起义区 / 邻国 →
@@ -342,7 +348,7 @@ function smoothPolygons(
         smoothRing(ring, {
           seed: `${seed}/${index}/${ringIndex}`,
           wobble,
-          chaikinIterations: 3,
+          chaikinIterations: 2,
         }),
       ),
     ),
@@ -412,9 +418,20 @@ function resolveMapShapes(period: ChroniclePeriod, month: number): MapShapes {
       .map((zone) => zone.polityId),
   );
 
-  // 起义军 / 割据势力地盘：先于政权解析，它们要从各政权疆域里挖出来。
+  // 起义军 / 割据势力地盘：只画「当前仍在叛 / 据」的地盘。
+  // - 没配分区时间线（regions）的起义势力，一旦 changes 把归属还给原政权（平叛收复），
+  //   当月就不再绘制——过去忽略归属，平叛后红块仍压在原朝疆域上，时间轴与图面自相矛盾；
+  // - 有分区时间线的势力（安史、红巾等）以逐块得失为准，收复部分由 regions 的 until 字段
+  //   逐块移除，不因一条「部分收复」的 changes 整块消失；
+  // - 割据 / 边疆势力（降元复叛、藩镇等）即使名义归附也仍在图上，不按归属隐藏。
   const zonePolygons: Polygon[] = [];
-  const zones: ZoneSpec[] = resolved.zones.map((zone: ResolvedZone) => {
+  const visibleZones = resolved.zones.filter((zone: ResolvedZone) => {
+    if (zone.zone.regions?.length) return true;
+    if (zone.zone.kind !== "uprising") return true;
+    const baseId = zone.zone.polityId;
+    return !(baseId && zone.polity?.id === baseId);
+  });
+  const zones: ZoneSpec[] = visibleZones.map((zone: ResolvedZone) => {
     const polygons = finalizeShapes(
       smoothPolygons(
         zone.rings.map((item) => item.ring),
@@ -485,12 +502,16 @@ function resolveMapShapes(period: ChroniclePeriod, month: number): MapShapes {
       (loss) =>
         coveredRatio(loss.display.length > 0 ? loss.display : loss.shapes, zonePolygons) < 0.5,
     );
-    const lossShapes = losses.flatMap((loss) => loss.shapes);
-    // 本政权要扣掉的：自己的割让、全部起义区、更高优先级政权的最终疆域、
-    // 更低优先级政权的战争所得块。
+    // 已被起义区 / 割据地块覆盖的失地不再单独扣图：否则「失地虚线环」会把
+    // 疆域面挖出一个硬边缺口，起义地块半透明叠上去只看到一块发黑的方斑；
+    // 交给出让地块本身表达即可。
+    const lossShapes = visibleLosses.flatMap((loss) => loss.shapes);
+    // 本政权要扣掉的：自己的割让 / 战败失地、更高优先级政权的最终疆域、
+    // 更低优先级政权的战争所得块。起义军 / 割据地盘**不再从疆域面里挖掉**：
+    // 挖洞会在填充面上留下锯齿状缺口与双重描边；改为把地块半透明叠在完整
+    // 疆域之上，失地与光复由地块自身的出现 / 消失表达，底下的疆域始终连续。
     const cutters: Polygon[] = [
       ...lossShapes,
-      ...zonePolygons,
       ...claimed,
       ...resolved.activePolities
         .slice(index + 1)
@@ -526,6 +547,16 @@ function resolveMapShapes(period: ChroniclePeriod, month: number): MapShapes {
         ),
       }));
     const gains = gainRings.flatMap((gain) => intersectComponents(gain.shapes, polygons));
+    // 羁縻范围：全期的一块 + 当月生效的分时段辖区，先求并集再圆滑，
+    // 相邻的两片羁縻地只有一圈外轮廓，不在内部多描一条虚线。
+    const looseRings = smoothPolygons(
+      [
+        ...(polity.looseTerritory ? [polity.looseTerritory] : []),
+        ...activeLooseZones(polity, month).map((zone) => zone.ring),
+      ],
+      `${period.id}/${polity.id}/loose`,
+      0.1,
+    ).map((polygon) => polygon[0].map(toLatLng));
     return {
       id: polity.id,
       name: polity.name,
@@ -561,13 +592,8 @@ function resolveMapShapes(period: ChroniclePeriod, month: number): MapShapes {
           })),
       ],
       ring: largestOuter(polygons),
-      looseRing: polity.looseTerritory
-        ? smoothRing(polity.looseTerritory, {
-            seed: `${period.id}/${polity.id}/loose`,
-            samplesPerSegment: 5,
-            wobble: 0.1,
-          }).map(toLatLng)
-        : undefined,
+      looseRing: looseRings[0],
+      looseRings,
       labelAt: (() => {
         const [lng, lat] = labelAnchor(polygons);
         return [lat, lng] as [number, number];
@@ -1319,7 +1345,7 @@ export function smoothRing(
   // 而几乎不改面积（单纯拉普拉斯会把小邦越磨越小）。迭代数随环的跨度增加：
   // 20° 以上的疆域把 90° 硬角磨成 1° 量级的圆弧；起义区这类十度内的小环
   // 是矩形数据，也要把四个角磨圆，才读得出「地盘」而不是一个方框。
-  const relaxIterations = Math.round(Math.max(14, Math.min(36, span * 2.2)));
+  const relaxIterations = Math.round(Math.max(8, Math.min(16, span * 1.1)));
   const build = (amp: number) =>
     taubinLoop(undulateRing(smoothed, options.seed, amp, clearance), relaxIterations);
   let detail = build(amplitude);

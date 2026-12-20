@@ -71,8 +71,38 @@ function forEachPoint(
     for (const [index, ll] of (polity.looseTerritory ?? []).entries()) {
       visit(ll, `${polity.id}.looseTerritory[${index}]`);
     }
+    for (const zone of polity.looseZones ?? []) {
+      for (const [index, ll] of zone.ring.entries()) {
+        visit(ll, `${polity.id}.looseZones(${zone.id}).ring[${index}]`);
+      }
+    }
+    for (const stage of polity.territoryStages ?? []) {
+      for (const [index, ll] of stage.ring.entries()) {
+        visit(ll, `${polity.id}.territoryStages(${stage.id}).ring[${index}]`);
+      }
+    }
+    for (const region of polity.territoryRegions ?? []) {
+      for (const [index, ll] of (region.ring ?? []).entries()) {
+        visit(ll, `${polity.id}.territoryRegions(${region.id}).ring[${index}]`);
+      }
+    }
+    for (const island of polity.islands ?? []) {
+      for (const [index, ll] of island.ring.entries()) {
+        visit(ll, `${polity.id}.islands(${island.name}).ring[${index}]`);
+      }
+    }
     for (const capital of polity.capitals) {
       visit(capital.ll, `${polity.id}.capital(${capital.name})`);
+    }
+  }
+  for (const patch of period.territoryPatches ?? []) {
+    for (const [index, ll] of patch.ring.entries()) {
+      visit(ll, `territoryPatches(${patch.id}).ring[${index}]`);
+    }
+    for (const [index, stage] of (patch.stages ?? []).entries()) {
+      for (const [pointIndex, ll] of stage.ring.entries()) {
+        visit(ll, `territoryPatches(${patch.id}).stages[${index}].ring[${pointIndex}]`);
+      }
     }
   }
   for (const region of period.coreRegions) {

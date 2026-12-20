@@ -84,11 +84,11 @@ export const DEFENSE_SCHEDULE: Record<string, Record<string, Partial<DefenseFeat
   tang: {
     "shouxiang-cheng-tang": { sinceYear: 708 },
     "tang-yunhe": { sinceYear: 618 },
-    "anxi-sizhen": { sinceYear: 640 },
+    "anxi-sizhen": { sinceYear: 640, untilYear: 790 },
     "ex-tongguan-tang": { sinceYear: 618 },
-    "ex-anxi-duhu": { sinceYear: 640 },
-    "ex-beiting-duhu": { sinceYear: 702 },
-    "ex-hexi-jiedu": { sinceYear: 711 },
+    "ex-anxi-duhu": { sinceYear: 640, untilYear: 790 },
+    "ex-beiting-duhu": { sinceYear: 702, untilYear: 790 },
+    "ex-hexi-jiedu": { sinceYear: 711, untilYear: 776 },
     "ex-fanyang-jiedu": { sinceYear: 713 },
   },
   "wudai-shiguo": {

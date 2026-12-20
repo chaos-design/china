@@ -134,12 +134,37 @@ function fromClipping(result: unknown): Polygon[] {
   // 碎片）清成空数组；空环既不是合法多边形、喂给 smoothRing 又会让
   // subdivideLoop 读 loop[0][0] 崩掉，这里统一过滤掉，空多边形一并丢弃。
   return (result as Polygon[])
-    .map((polygon) =>
-      polygon
+    .map((polygon) => {
+      const rings = polygon
         .map((ring) => simplifyRing(ring.map(([x, y]) => [x, y] as [number, number])))
-        .filter((ring) => ring.length >= 3),
-    )
+        .filter((ring) => ring.length >= 3);
+      if (rings.length === 0) return [];
+      // 布尔运算在交点 / 岸线接缝处偶尔留下针尖大的「假洞」：小洞直接填平，
+      // 长条形的细缝（区域拼接处零点几度的缝，圆滑后会在填充面里描出一条暗线）
+      // 也一并填掉——真实疆域里没有比这些还小的合法内洞。
+      const [outer, ...holes] = rings;
+      return [outer, ...holes.filter((hole) => !isHoleSliver(hole))];
+    })
     .filter((polygon) => polygon.length > 0);
+}
+
+/** 小洞 / 细缝洞：面积不足 0.01 平方度（约一百平方公里），或极扁的长条。 */
+function isHoleSliver(ring: Ring): boolean {
+  const area = ringArea(ring);
+  if (area < 0.01) return true;
+  if (area >= 0.5) return false;
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const [x, y] of ring) {
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+  const extent = Math.max(maxX - minX, maxY - minY);
+  return area / Math.max(extent * extent, 1e-9) < 0.012;
 }
 
 /** 去掉面积过小的碎片（< minArea 平方度，默认 0.02 ≈ 5 km 见方）。 */
@@ -230,6 +255,20 @@ export function diffPolygons(
 /** 每个环视为独立多边形（布尔运算的输入形态）。 */
 export function ringsToPolygons(rings: readonly Ring[]): Polygon[] {
   return rings.map((ring) => [[...ring] as Ring]);
+}
+
+/**
+ * subject ∩ 单个闭合环。与 `intersectPolygons` 不同，布尔运算失败时返回 null
+ * 而不是原样返回 subject——区域裁剪用它，失败时把整块最大疆域当成一个区域
+ * 会是明显的错图，降级策略必须由调用方决定。
+ */
+export function intersectRing(subject: readonly Polygon[], mask: Ring): Polygon[] | null {
+  if (subject.length === 0 || mask.length < 4) return [];
+  try {
+    return fromClipping(clipping.intersection(subject, [[...mask]]));
+  } catch {
+    return null;
+  }
 }
 
 /** 射线法：点是否落在多边形（外环内且不在洞里）。 */

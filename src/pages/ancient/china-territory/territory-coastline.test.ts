@@ -148,17 +148,25 @@ describe("territory shapes are clean, disjoint and land-bound", () => {
     expect(ming.polygons[0].outer.length).toBeGreaterThan(1000);
   }, 90000);
 
-  it("a ceded patch really shrinks the territory and the uprising zone is carved out", () => {
+  it("a ceded patch really shrinks the territory", () => {
+    // 靖康之变前后：金取河北、河东、山东，北宋疆域面随之缩小。
+    const song = getChroniclePeriod("beisong");
+    const before = buildPolitySpecs(song, toMonthIndex(1125, 1))[0];
+    const ceded = buildPolitySpecs(song, toMonthIndex(1127, 6))[0];
+    expect(area(ceded.polygons)).toBeLessThan(area(before.polygons));
+  }, 90000);
+
+  it("uprising zones overlay as closed shapes without carving the polity fill", () => {
     const tang = getChroniclePeriod("tang");
-    const before = buildPolitySpecs(tang, toMonthIndex(754, 1))[0];
-    const after = buildPolitySpecs(tang, toMonthIndex(757, 1))[0];
-    expect(area(after.polygons)).toBeLessThan(area(before.polygons));
-    // 安史叛军地盘同时出现在图面上，且是闭合环
     const zones = buildZoneSpecs(tang, toMonthIndex(757, 1));
     expect(zones.length).toBeGreaterThan(0);
     const outer = zones[0].polygons[0].outer;
     expect(outer[0]).toEqual(outer[outer.length - 1]);
-  }, 90000);
+    // 被地块覆盖的失地不再单独挖图：唐在 757 年初仍保有河北，疆域面面积与乱前一致
+    const tangBefore = buildPolitySpecs(tang, toMonthIndex(754, 1))[0];
+    const tangDuring = buildPolitySpecs(tang, toMonthIndex(757, 1))[0];
+    expect(area(tangDuring.polygons)).toBeCloseTo(area(tangBefore.polygons), 6);
+  }, 120000);
 
   it("uprising markers follow the timeline", () => {
     const ming = getChroniclePeriod("ming");

@@ -133,8 +133,14 @@ export interface TerritoryRegion {
   id: string;
   /** 区域名（关中 / 河西 / 岭南…）。 */
   name: string;
-  /** 裁剪窗 [西, 南, 东, 北]，与本政权最大示意疆域求交。 */
+  /** 裁剪窗 [西, 南, 东, 北]，与本政权最大示意疆域求交（有 ring 时即 ring 的包围盒）。 */
   clip: readonly [number, number, number, number];
+  /**
+   * 区域多边形（闭合）：给出时取代矩形窗，与本政权最大示意疆域求交。失去邻区后
+   * 裸露出来的边界因此沿山川走势，而不是一条笔直的矩形边；相邻区域可以互相
+   * 多伸进去一截——并集后内部接缝不露，只有外侧边界留痕。
+   */
+  ring?: readonly LngLat[];
   sinceYear: number;
   sinceMonth?: number;
   /** 失去年份（含）；缺省 = 保持到期末。 */
@@ -464,6 +470,24 @@ export interface ChronicleFigure {
   note?: string;
 }
 
+/**
+ * 分时段的羁縻 / 都护府辖区（虚线）。`looseTerritory` 是全期有效的一整块；
+ * 漠北、安东这类只在某段时间内成立的羁縻府州用本字段，按月份取舍后与
+ * `looseTerritory` 一起求并集，画成一圈虚线。
+ */
+export interface LooseZone {
+  id: string;
+  /** 示意范围闭合环（手绘概化）。 */
+  ring: readonly LngLat[];
+  /** 生效起年（含）；缺省 = 全期。 */
+  sinceYear?: number;
+  sinceMonth?: number;
+  /** 失效止年（含）；缺省 = 保持到期终。 */
+  untilYear?: number;
+  untilMonth?: number;
+  note: string;
+}
+
 /** 一期之内的一个政权（统一王朝只有一个，分裂期每政权一份）。 */
 export interface ChroniclePolity {
   /** 期内唯一 id（如战国「qin-state」）。 */
@@ -481,6 +505,8 @@ export interface ChroniclePolity {
   territoryRegions?: readonly TerritoryRegion[];
   /** 羁縻 / 势力范围（虚线绘制，可缺省）。 */
   looseTerritory?: readonly LngLat[];
+  /** 分时段的羁縻范围（虚线绘制，按月份取舍，可缺省）。 */
+  looseZones?: readonly LooseZone[];
   capitals: readonly PolityCapital[];
   /** 重要城市采样（渲染为小圆点，放大后出现）；游牧政权可缺省。 */
   cities?: readonly PolityCity[];

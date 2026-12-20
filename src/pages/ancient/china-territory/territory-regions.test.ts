@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { periodEndMonth, periodStartMonth, toMonthIndex } from "./chronicle-time";
 import { CHRONICLE_PERIODS } from "./registry";
-import { clipRingToRect, ringBBox } from "./territory-clip";
+import { clipRingToRect, clipRingToRegion, ringBBox } from "./territory-clip";
+import { pointInPolygon } from "./territory-geometry";
+import { findRingSelfIntersection } from "./territory-overlays";
 
 /**
  * 疆域区域时间线的不变量：
@@ -25,8 +27,17 @@ describe("territory regions", () => {
           if (e <= west || w >= east || n <= south || s >= north) {
             offenders.push(`${period.id}/${region.id}: 裁剪窗完全在疆域之外`);
           }
-          if (!clipRingToRect(polity.territory, region.clip)) {
+          if (clipRingToRegion(polity.territory, region).length === 0) {
             offenders.push(`${period.id}/${region.id}: 裁剪后无有效面积`);
+          }
+          if (region.ring) {
+            // 多边形区域必须是闭合的简单环：它的边会直接成为裸露的国界。
+            const [first, last] = [region.ring[0], region.ring[region.ring.length - 1]];
+            if (!first || !last || first[0] !== last[0] || first[1] !== last[1]) {
+              offenders.push(`${period.id}/${region.id}: 区域环未闭合`);
+            }
+            const crossing = findRingSelfIntersection(region.ring);
+            if (crossing) offenders.push(`${period.id}/${region.id}: 区域环自相交 ${crossing}`);
           }
           if (region.untilYear != null && region.untilYear < region.sinceYear) {
             offenders.push(`${period.id}/${region.id}: 失年早于取年`);
@@ -71,6 +82,9 @@ describe("territory regions", () => {
           }
           for (let i = 0; i < active.length; i += 1) {
             for (let j = i + 1; j < active.length; j += 1) {
+              // 带 ring 的区域允许互相多伸一截（并集后内部接缝不露），
+              // 「互不重叠」只约束矩形窗。
+              if (active[i].ring || active[j].ring) continue;
               const a = active[i].clip;
               const b = active[j].clip;
               const overlapW = Math.min(a[2], b[2]) - Math.max(a[0], b[0]);
@@ -209,12 +223,13 @@ describe("territory regions", () => {
       const regions =
         period.polities.find((polity) => polity.id === polityId)!.territoryRegions ?? [];
       for (const [name, [lng, lat]] of points) {
-        const covered = regions.some(
-          (region) =>
-            lng >= region.clip[0] &&
-            lng <= region.clip[2] &&
-            lat >= region.clip[1] &&
-            lat <= region.clip[3],
+        const covered = regions.some((region) =>
+          region.ring
+            ? pointInPolygon([lng, lat], [[...region.ring] as Array<[number, number]>])
+            : lng >= region.clip[0] &&
+              lng <= region.clip[2] &&
+              lat >= region.clip[1] &&
+              lat <= region.clip[3],
         );
         if (!covered) offenders.push(`${periodId}/${polityId}: ${name} 不在任何区域裁剪窗内`);
       }

@@ -25,6 +25,8 @@ interface Stage {
   year: number;
   month?: number;
   box: readonly [number, number, number, number];
+  /** 可选的不规则轮廓；给出时取代 box 生成的矩形，让新势力地盘不像方块。 */
+  ring?: readonly LngLat[];
   note: string;
 }
 
@@ -348,15 +350,81 @@ const SUCCESSIONS: readonly Succession[] = [
     name: "李自成大顺军",
     polityId: "ming-empire",
     kind: "uprising",
-    sinceYear: 1640,
+    sinceYear: 1627,
     untilYear: 1644,
     stages: [
-      { year: 1640, box: [108.0, 32.0, 112.0, 36.0], note: "李自成转战河南，均田免赋，队伍骤盛" },
-      { year: 1643, box: [104.0, 31.0, 111.0, 37.0], note: "攻入西安建大顺，据关中" },
+      {
+        year: 1627,
+        box: [108.4, 35.8, 110.2, 37.4],
+        ring: [
+          [108.4, 35.8],
+          [108.6, 36.8],
+          [109.4, 37.4],
+          [110.2, 37.0],
+          [110.0, 36.0],
+          [109.2, 35.5],
+          [108.4, 35.8],
+        ],
+        note: "陕北灾荒，李自成起于米脂，转战陕晋",
+      },
+      {
+        year: 1635,
+        box: [106.0, 32.4, 113.2, 37.6],
+        ring: [
+          [106.0, 32.4],
+          [106.4, 34.6],
+          [107.6, 36.6],
+          [109.4, 37.6],
+          [111.4, 37.2],
+          [112.8, 35.8],
+          [113.2, 33.8],
+          [112.0, 32.2],
+          [110.0, 31.6],
+          [108.0, 31.8],
+          [106.0, 32.4],
+        ],
+        note: "荥阳大会后转战河南、湖广，队伍迅速壮大",
+      },
+      {
+        year: 1643,
+        box: [104.8, 30.8, 113.0, 37.0],
+        ring: [
+          [104.8, 32.0],
+          [105.0, 34.2],
+          [106.0, 36.2],
+          [107.8, 37.0],
+          [110.2, 36.8],
+          [112.2, 35.6],
+          [113.0, 33.8],
+          [112.6, 31.8],
+          [111.2, 30.8],
+          [109.2, 31.0],
+          [107.2, 31.6],
+          [105.6, 31.6],
+          [104.8, 32.0],
+        ],
+        note: "攻占西安，建立大顺；旋取襄阳，据关中—荆襄",
+      },
       {
         year: 1644,
         month: 3,
-        box: [108.0, 34.0, 118.0, 41.0],
+        box: [105.0, 33.4, 118.2, 41.2],
+        ring: [
+          [105.0, 33.4],
+          [105.8, 35.6],
+          [107.6, 37.8],
+          [109.8, 39.6],
+          [112.4, 41.0],
+          [115.4, 41.2],
+          [117.6, 40.6],
+          [118.2, 39.0],
+          [117.0, 37.2],
+          [115.0, 35.4],
+          [112.6, 34.6],
+          [110.0, 33.6],
+          [107.4, 33.2],
+          [105.0, 33.4],
+        ],
         note: "破北京，崇祯自缢，明亡；旋败于山海关",
       },
     ],
@@ -399,11 +467,11 @@ for (const item of SUCCESSIONS) {
     polityId: item.polityId,
     sinceYear: item.sinceYear,
     untilYear: item.untilYear,
-    ring: rect(...item.stages[0].box),
+    ring: item.stages[0].ring ? [...item.stages[0].ring] : rect(...item.stages[0].box),
     ringStages: item.stages.map((stage) => ({
       year: stage.year,
       month: stage.month,
-      ring: rect(...stage.box),
+      ring: stage.ring ? [...stage.ring] : rect(...stage.box),
       note: stage.note,
     })),
     changes: [

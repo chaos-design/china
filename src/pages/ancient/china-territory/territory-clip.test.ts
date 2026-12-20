@@ -2,11 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import {
   clipRingToRect,
+  clipRingToRegion,
   orderBoundarySegments,
   ringBBox,
   unionBoundarySegments,
 } from "./territory-clip";
-import type { LngLat } from "./types";
+import type { LngLat, TerritoryRegion } from "./types";
 
 const SQUARE: LngLat[] = [
   [0, 0],
@@ -56,6 +57,85 @@ describe("territory clip", () => {
 
   it("reports the bounding box of a ring", () => {
     expect(ringBBox(SQUARE)).toEqual([0, 0, 10, 10]);
+  });
+});
+
+describe("territory region clip", () => {
+  const region = (shape: [number, number, number, number] | LngLat[], id = "r"): TerritoryRegion =>
+    typeof shape[0] === "number"
+      ? { id, name: id, clip: shape as [number, number, number, number], sinceYear: 1, note: "" }
+      : {
+          id,
+          name: id,
+          clip: ringBBox(shape as LngLat[]),
+          ring: shape as LngLat[],
+          sinceYear: 1,
+          note: "",
+        };
+
+  it("falls back to the rect window when the region has no ring", () => {
+    const pieces = clipRingToRegion(SQUARE, region([0, 0, 5, 5]));
+    expect(pieces).toHaveLength(1);
+    expect(pieces[0]).toEqual(clipRingToRect(SQUARE, [0, 0, 5, 5]));
+  });
+
+  it("intersects the max territory with the region ring, keeping outer rings only", () => {
+    // 区域环伸到最大疆域之外：多出来的部分被切掉，只留右半边。
+    const rightHalf: LngLat[] = [
+      [5, -5],
+      [15, -5],
+      [15, 15],
+      [5, 15],
+      [5, -5],
+    ];
+    const pieces = clipRingToRegion(SQUARE, region(rightHalf));
+    expect(pieces).toHaveLength(1);
+    const [west, south, east, north] = ringBBox(pieces[0]);
+    expect([west, south, east, north]).toEqual([5, 0, 10, 10]);
+    expect(pieces[0][pieces[0].length - 1]).toEqual(pieces[0][0]);
+  });
+
+  it("returns one ring per disconnected piece", () => {
+    // U 形疆域（中间有一道豁口）被顶部横带区域裁剪，得到左右两条互不相连的竖条。
+    const uShape: LngLat[] = [
+      [0, 0],
+      [10, 0],
+      [10, 10],
+      [6, 10],
+      [6, 4],
+      [4, 4],
+      [4, 10],
+      [0, 10],
+      [0, 0],
+    ];
+    const topBand: LngLat[] = [
+      [-1, 8],
+      [11, 8],
+      [11, 11],
+      [-1, 11],
+      [-1, 8],
+    ];
+    const pieces = clipRingToRegion(uShape, region(topBand));
+    expect(pieces).toHaveLength(2);
+    const centers = pieces.map((ring) => {
+      const [w, , e] = ringBBox(ring);
+      return (w + e) / 2;
+    });
+    expect(centers[0]).toBeLessThan(5);
+    expect(centers[1]).toBeGreaterThan(5);
+  });
+
+  it("reuses the clipped geometry of the same region object", () => {
+    const shape: LngLat[] = [
+      [0, 0],
+      [20, 0],
+      [20, 20],
+      [0, 20],
+      [0, 0],
+    ];
+    const same = region(shape);
+    expect(clipRingToRegion(SQUARE, same)).toBe(clipRingToRegion(SQUARE, same));
+    expect(clipRingToRegion(SQUARE, region(shape))).not.toBe(clipRingToRegion(SQUARE, same));
   });
 });
 

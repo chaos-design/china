@@ -1,4 +1,5 @@
-import type { LngLat } from "./types";
+import { intersectRing, type Ring, ringsToPolygons } from "./territory-geometry";
+import type { LngLat, TerritoryRegion } from "./types";
 
 /**
  * 矩形裁剪：把政权的**本期最大示意疆域**切成若干历史区域。
@@ -98,6 +99,42 @@ export function ringBBox(ring: readonly LngLat[]): ClipRect {
   const xs = ring.map((point) => point[0]);
   const ys = ring.map((point) => point[1]);
   return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+}
+
+const regionClipCache = new WeakMap<TerritoryRegion, LngLat[][]>();
+
+/**
+ * 把政权的最大示意疆域裁到某个区域：区域带 ring 时与区域多边形求交（可能得到互不
+ * 相连的几块，区域伸到最大疆域之外的多余部分也被切掉），否则退回矩形窗。
+ * 一个区域只从属于一个政权，裁剪结果与月份无关，故按区域对象缓存——每月推进时
+ * 不必重做布尔运算。
+ */
+export function clipRingToRegion(
+  territory: readonly LngLat[],
+  region: TerritoryRegion,
+): LngLat[][] {
+  if (!region.ring) {
+    const clipped = clipRingToRect(territory, region.clip);
+    return clipped ? [clipped] : [];
+  }
+  const cached = regionClipCache.get(region);
+  if (cached) return cached;
+  // 数据环是只读元组，布尔几何用的是可变元组：拷贝一份再算（结果按区域缓存）。
+  const regionRing: Ring = region.ring.map(([lng, lat]) => [lng, lat]);
+  const territoryRing: Ring = territory.map(([lng, lat]) => [lng, lat]);
+  const pieces: LngLat[][] = [];
+  const clipped = intersectRing(ringsToPolygons([territoryRing]), regionRing);
+  if (clipped === null) {
+    // 布尔运算失败：区域环本就画在最大疆域之内，直接当裁剪结果，宁可多留一圈边。
+    pieces.push([...region.ring]);
+  } else {
+    // 只取外环：区域之间允许重叠，洞交给并集之后的布尔差集处理。
+    for (const polygon of clipped) {
+      if (polygon[0].length >= 4) pieces.push(polygon[0]);
+    }
+  }
+  regionClipCache.set(region, pieces);
+  return pieces;
 }
 
 /** 相邻区域的公共边（用于合并轮廓）。 */

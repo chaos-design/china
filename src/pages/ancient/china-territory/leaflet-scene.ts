@@ -14,7 +14,7 @@ import {
   type LabelObstacle,
   placeMapLabels,
 } from "./map-label-layout";
-import { diffPolygons, type Polygon } from "./territory-geometry";
+import { diffPolygons, type Polygon, pointInPolygon } from "./territory-geometry";
 import type { DefenseSpec, ShapeSpec } from "./territory-overlays";
 import {
   buildCapitalSpecs,
@@ -670,7 +670,7 @@ export function createTerritoryScene(
   ).addTo(map);
   const modernLabels = L.tileLayer(
     "https://webst0{s}.is.autonavi.com/appmaptile?x={x}&y={y}&z={z}&lang=zh_cn&size=1&scale=1&style=8",
-    { maxZoom: 18, subdomains: ["1", "2", "3", "4"], opacity: 0.85, attribution: AMAP_ATTRIBUTION },
+    { maxZoom: 18, subdomains: ["1", "2", "3", "4"], opacity: 0.5, attribution: AMAP_ATTRIBUTION },
   ).addTo(map);
 
   // 旧疆残影层：扩张 / 收缩 / 割让 / 改朝换代时淡出，与新区缓慢交接。
@@ -1020,7 +1020,9 @@ export function createTerritoryScene(
   function renderPeriod(period: ChroniclePeriod, month: number, animate: boolean): void {
     // 王朝末期（最后 15%）疆域渐混向灰，与交错期的朱色刻度衔接。
     const span = monthRatio(month, periodStartMonth(period), periodEndMonth(period));
-    const lateFade = span > 0.85 ? (span - 0.85) / 0.15 : 0;
+    // 只在本朝最后 6% 的时间里轻褪一层灰（提示旧朝将终），褪色幅度克制，
+    // 免得王朝末年整幅地图被洗成灰褐色、连疆域色都分不清。
+    const lateFade = span > 0.94 ? (span - 0.94) / 0.06 : 0;
     // 先把上一帧疆域作为残影：逐帧淡出，帧末才撤层，不再突然消失。
     stopTerritoryTransition();
     ghostGroup.clearLayers();
@@ -1087,6 +1089,16 @@ export function createTerritoryScene(
       leaderColor: string;
       makeIcon: (dx: number, dy: number) => L.DivIcon;
     }> = [];
+    // 同一地点只留一条最高优先级的注记：都城（★）压过州府 / 政区 / 城塞点，
+    // 避免「★ 大都」旁边再挂「大都城 都城」、「东京开封府」旁边再挂「开封府」。
+    const capitalSpecs = buildCapitalSpecs(period, month);
+    const citySpecs = buildCitySpecs(period, month);
+    const divisionSpecs = buildDivisionSpecs(period, month);
+    const capitalAnchors = capitalSpecs.map((capital) => capital.latlng);
+    const cityAnchors = citySpecs.map((city) => city.latlng);
+    const placeAnchors: Array<[number, number]> = [...capitalAnchors, ...cityAnchors];
+    const nearAny = (ll: readonly [number, number], anchors: readonly [number, number][]) =>
+      anchors.some(([lat, lng]) => Math.abs(lat - ll[0]) <= 0.16 && Math.abs(lng - ll[1]) <= 0.2);
     function addLabel(
       group: L.LayerGroup,
       latlng: [number, number],
@@ -1209,18 +1221,21 @@ export function createTerritoryScene(
       }
     }
     // 羁縻 / 藩属范围先铺在最底层：只描边不填充，实控疆域压在上面，不再叠出深色。
+    // 互不相连的几片羁縻地各描一环，「藩属」标签只标在最大的一片上。
     for (const polity of politySpecs) {
+      for (const looseRing of polity.looseRings) {
+        const loose = L.polygon(looseRing, {
+          color: VASSEL_COLOR,
+          weight: 1.3,
+          opacity: 0.55,
+          fill: false,
+          dashArray: "6 6",
+          interactive: false,
+          className: "tch-territory is-vassal",
+        }).addTo(baseGroup);
+        reveal(loose, 0.55, 0);
+      }
       if (!polity.looseRing) continue;
-      const loose = L.polygon(polity.looseRing, {
-        color: VASSEL_COLOR,
-        weight: 1.3,
-        opacity: 0.55,
-        fill: false,
-        dashArray: "6 6",
-        interactive: false,
-        className: "tch-territory is-vassal",
-      }).addTo(baseGroup);
-      reveal(loose, 0.55, 0);
       const vassalText = `藩属 · ${polity.name}`;
       addLabel(
         baseGroup,
@@ -1246,12 +1261,12 @@ export function createTerritoryScene(
         return true;
       };
       labelSeen.add(labelKey(polity.name));
-      const fillColor = late ? fadeTowardLate(polity.color, lateFade * 0.65) : polity.color;
+      const fillColor = late ? fadeTowardLate(polity.color, lateFade * 0.35) : polity.color;
       const bandColor = late
-        ? fadeTowardLate(lightenHex(polity.color, 0.2), lateFade * 0.65)
+        ? fadeTowardLate(lightenHex(polity.color, 0.2), lateFade * 0.35)
         : lightenHex(polity.color, 0.2);
       const lineColor = darkenHex(fillColor, 0.42);
-      const dim = late ? 1 - lateFade * 0.5 : 1;
+      const dim = late ? 1 - lateFade * 0.22 : 1;
       // 只有首次登场的政权整块生长；已有政权的疆域变化只让差集块渐显，
       // 不再把整块疆域按比例缩放（那会让未变化的国土也跟着「跳动」）。
       const revealWhole = !previousById.has(polity.id);
@@ -1279,7 +1294,7 @@ export function createTerritoryScene(
           weight: 1.4,
           opacity: 0.95,
           fillColor,
-          fillOpacity: 0.4 * dim,
+          fillOpacity: 0.5 * dim,
           className: "tch-territory is-own",
         });
         polygon.bindTooltip(
@@ -1290,7 +1305,7 @@ export function createTerritoryScene(
         polygon.on("mouseout", () => callbacks.onPolityHover?.(null));
         baseGroup.addLayer(polygon);
         if (revealWhole) {
-          reveal(polygon, 0.95, 0.4 * dim, shape.outer);
+          reveal(polygon, 0.95, 0.5 * dim, shape.outer);
           if (animate) reveal(band, 0.5 * dim, 0);
         }
       }
@@ -1299,7 +1314,7 @@ export function createTerritoryScene(
       for (const ring of polity.rings) {
         const text = ring.fromName
           ? ring.kind === "loss"
-            ? `${ring.fromName}旧疆`
+            ? `${ring.fromName}所据`
             : ring.fromName
           : polity.name;
         const color = ring.kind === "loss" ? "#8b949e" : "#4aa3ff";
@@ -1434,17 +1449,8 @@ export function createTerritoryScene(
     }
 
     for (const core of buildCoreRegionSpecs(period)) {
-      if (core.ring) {
-        const polygon = L.polygon(core.ring, {
-          color: "#f5c66b",
-          weight: 1,
-          opacity: 0.5,
-          fillColor: "#f5c66b",
-          fillOpacity: 0.1,
-          interactive: false,
-        });
-        baseGroup.addLayer(polygon);
-      }
+      // 核心地区只留文字注记：手绘的示意环叠在已着色的疆域上会像一块块
+      // 金色补丁，与政区边界混淆。
       const label = addLabel(
         baseGroup,
         core.latlng,
@@ -1461,7 +1467,7 @@ export function createTerritoryScene(
       });
     }
 
-    for (const capital of buildCapitalSpecs(period, month)) {
+    for (const capital of capitalSpecs) {
       const marker = addLabel(
         baseGroup,
         capital.latlng,
@@ -1483,10 +1489,45 @@ export function createTerritoryScene(
       baseGroup.addLayer(marker);
     }
 
+    // 当前疆域（含合围、海岸裁剪后的真实面）：边防 / 军镇点位若已不在本国
+    // 境内（如唐后期安西、河西陷蕃后），随疆域收缩一并隐去，避免把敌境重镇
+    // 仍标成自家军镇。
+    const territoryHitPolys = politySpecs.flatMap((polity) =>
+      polity.polygons.map((shape) => shapeToPolygon(shape)),
+    );
+    const nearTerritory = (ll: readonly [number, number]): boolean => {
+      const [lat, lng] = ll;
+      for (const [dLat, dLng] of [
+        [0, 0],
+        [0.28, 0],
+        [-0.28, 0],
+        [0, 0.32],
+        [0, -0.32],
+        [0.2, 0.24],
+        [0.2, -0.24],
+        [-0.2, 0.24],
+        [-0.2, -0.24],
+      ]) {
+        const point: [number, number] = [lng + dLng, lat + dLat];
+        if (territoryHitPolys.some((polygon) => pointInPolygon(point, polygon))) return true;
+      }
+      return false;
+    };
+    const seenDefenseNames = new Set<string>();
+    const defensePointAnchors: Array<[number, number]> = [];
     for (const defense of buildDefenseSpecs(period, month)) {
       if (defense.line) {
         drawDefenseLine(map, defenseGroup, defense, { weight: 2.2, opacity: 0.8 });
       } else if (defense.point) {
+        // 城塞 / 都城类点位与都城、城市重合时不再重复标注（保留真实关隘、边镇）；
+        // 名为「XX城」的城塞点只是城市注记的重复，统一交给城市 / 都城层。
+        if (/城$/.test(defense.name) || /城塞|都城/.test(defense.kind)) continue;
+        if (nearAny(defense.point, placeAnchors)) continue;
+        if (!nearTerritory(defense.point)) continue;
+        // 同名军镇 / 边镇在补遗里重复登记（如宁夏镇既是九边又列军镇）只留一枚。
+        if (seenDefenseNames.has(defense.name)) continue;
+        seenDefenseNames.add(defense.name);
+        defensePointAnchors.push(defense.point);
         const marker = addLabel(
           defenseGroup,
           defense.point,
@@ -1521,7 +1562,8 @@ export function createTerritoryScene(
       );
     }
 
-    for (const city of buildCitySpecs(period, month)) {
+    for (const city of citySpecs) {
+      if (nearAny(city.latlng, capitalAnchors)) continue;
       const marker = addLabel(
         defenseGroup,
         city.latlng,
@@ -1560,7 +1602,11 @@ export function createTerritoryScene(
 
     // 州府点位统一交给屏幕空间去重叠；放大后阈值不变，但候选位按像素计算，
     // 缩放结束会重新布局（见 zoomend），不会出现「放大的字仍叠在一起」。
-    for (const division of buildDivisionSpecs(period, month)) {
+    for (const division of divisionSpecs) {
+      // 省 / 路治所与都城、城市或军镇同城时不重复挂两块牌子。
+      if (nearAny(division.latlng, placeAnchors)) continue;
+      if (nearAny(division.latlng, defensePointAnchors)) continue;
+      if (seenDefenseNames.has(division.name)) continue;
       const marker = addLabel(
         divisionGroup,
         division.latlng,

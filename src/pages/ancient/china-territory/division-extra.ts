@@ -666,6 +666,8 @@ export const EXTRA_DIVISIONS: Record<string, readonly AdminDivision[]> = {
       seat: [82.95, 41.77],
       note: "统西域十六州，龟兹故地",
       modern: "今新疆库车",
+      sinceYear: 640,
+      untilYear: 790,
     },
     {
       name: "北庭都护府",
@@ -673,6 +675,8 @@ export const EXTRA_DIVISIONS: Record<string, readonly AdminDivision[]> = {
       seat: [88.32, 44.08],
       note: "天山以北，庭州故地",
       modern: "今新疆吉木萨尔",
+      sinceYear: 702,
+      untilYear: 790,
     },
     {
       name: "安东都护府",
@@ -680,6 +684,8 @@ export const EXTRA_DIVISIONS: Record<string, readonly AdminDivision[]> = {
       seat: [125.75, 41.8],
       note: "辽东故地，后迁平壤",
       modern: "今辽宁辽阳一带",
+      sinceYear: 668,
+      untilYear: 676,
     },
   ],
   "wudai-shiguo": [

@@ -1,5 +1,5 @@
 import { toMonthIndex } from "./chronicle-time";
-import { clipRingToRect } from "./territory-clip";
+import { clipRingToRect, clipRingToRegion } from "./territory-clip";
 import { interpolateRing } from "./territory-interpolation";
 import type {
   ChroniclePeriod,
@@ -8,6 +8,7 @@ import type {
   ControlChange,
   ControlZone,
   LngLat,
+  LooseZone,
   TerritoryRegion,
   TerritoryStage,
 } from "./types";
@@ -202,32 +203,31 @@ function activeRegionRings(
     ) {
       continue;
     }
-    const ring = clipRingToRect(polity.territory, region.clip);
-    if (ring) active.push({ region, ring });
+    const pieces = clipRingToRegion(polity.territory, region);
+    for (const ring of pieces) active.push({ region, ring });
   }
   return active;
 }
 
-/** 地盘的区域时间线：以起义军最大地盘为裁剪底图，只并集当前保有的地块。 */
+/** 当前月生效的羁縻范围（时间窗按月份取舍）；全期的 looseTerritory 不在此列。 */
+export function activeLooseZones(polity: ChroniclePolity, month: number): readonly LooseZone[] {
+  return (polity.looseZones ?? []).filter((zone) => {
+    if (zone.sinceYear != null && month < toMonthIndex(zone.sinceYear, zone.sinceMonth ?? 1)) {
+      return false;
+    }
+    return !(zone.untilYear != null && month > endMonth(zone.untilYear, zone.untilMonth));
+  });
+}
+
+/** 地盘的区域时间线：以当前阶段的势力轮廓为底图，只保留仍保有的分区。 */
 function activeZoneRings(
   zone: ControlZone,
   month: number,
 ): { ring: LngLat[]; region: TerritoryRegion }[] | null {
   if (!zone.regions?.length) return null;
-  // 裁剪底图取基础环与各阶段环的**并集包围盒**：起义军可能先在广西、
-  // 后跳到南京，单一最大环覆盖不到早期根据地。
-  const all = [zone.ring, ...(zone.ringStages?.map((stage) => stage.ring) ?? [])];
-  const xs = all.flatMap((ring) => ring.map((point) => point[0]));
-  const ys = all.flatMap((ring) => ring.map((point) => point[1]));
-  const [west, east] = [Math.min(...xs), Math.max(...xs)];
-  const [south, north] = [Math.min(...ys), Math.max(...ys)];
-  const extent: LngLat[] = [
-    [west, south],
-    [east, south],
-    [east, north],
-    [west, north],
-    [west, south],
-  ];
+  // 裁剪底图取「当前阶段的势力轮廓」而不是最大外接矩形：分区矩形只负责
+  // 圈出此刻还保有的地盘范围，外缘仍沿势力本身的轮廓走，不再是若干方块拼接。
+  const { ring: base } = stagedRingAt(zone.ringStages, month, zone.ring);
   const active: { ring: LngLat[]; region: TerritoryRegion }[] = [];
   for (const region of zone.regions) {
     if (toMonthIndex(region.sinceYear, region.sinceMonth ?? 1) > month) continue;
@@ -237,7 +237,7 @@ function activeZoneRings(
     ) {
       continue;
     }
-    const ring = clipRingToRect(extent, region.clip);
+    const ring = clipRingToRect(base, region.clip);
     if (ring) active.push({ ring, region });
   }
   return active.length > 0 ? active : [];
@@ -529,6 +529,10 @@ export function controlSignature(resolved: ResolvedPeriod): string {
       parts.push(
         `${ring.kind}:${ring.fromPolity?.id ?? ring.warId ?? "own"}:${ring.sinceYear ?? ""}:${ring.ringKey ?? ring.stageId ?? ""}`,
       );
+    }
+    // 羁縻范围按时间窗出现 / 退出，同样要触发重绘。
+    for (const zone of activeLooseZones(entry.polity, resolved.month)) {
+      parts.push(`loose:${zone.id}`);
     }
   }
   for (const city of resolved.cities) {
