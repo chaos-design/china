@@ -29,7 +29,8 @@
  * Hallmark · redesign v8(用户要求, 参考真实地理底图效果): 手绘 SVG 地图整体换成 Leaflet 1.9.4 + Esri World Imagery 卫星瓦片 + 高德中文注记(与四渡赤水页同源组合), 航线按港口经纬度走 L.polyline(类名 r1..r7 沿用 --v1..v7 分色), 港口 L.circleMarker + 常驻楷体注记(起锚港朱砂), 滚轮/拖拽/缩放原生, 复位=fitBounds 初始视野, 缩放 1-4× 改为 Leaflet 3-9×; 瓦片需联网(与 territory-chronicle 同口径); noscript/离线时地图区显「需开启 JS/联网」提示, 内容全在浮窗
  * Hallmark · dropped the hand-drawn SVG map block(格网/陆地/海标/现疆九段线/旧 port/route path)与其全部 CSS · 用户点名换真实底图 · 航线分色/图例/播放/信息条 wiring 原样保留, 改由 Leaflet 承载
  * Hallmark · redesign v10(用户要求): dock 去顶部渐变(观感如阴影)改实纸底+顶细线; 左上功能 bar 改竖排(放大/缩小/复位), 播放钮移出 bar、改图例首枚 chip(挨着「全部显示」, 图标+「自动轮播/暂停」文案随状态); 常驻港名注记按该港航线走向选方位(东行港右/满剌加下/锡兰·古里·阿丹左/忽鲁谟斯·天方上), 注记不再压线; 端口 hover 弹富注释卡(圆点上方锚定, 注释均出自本页时间线与术语注记口径, 如陈祖义/官厂/天下第一码头) * Hallmark · redesign v11(用户要求): 复位 icon 换四角括线「取景框」+心点; dock 说明行改地图左下「图注」卡(三行简注: 底图/航线/回放口径), dock 收敛为单行(--dock-h 96→64); 海图罗盘由左下移右上(浮窗开启时自然被 z5 浮窗覆盖); hover 富注释卡改圆点右侧锚定并加大(正文 14px/标题 16px/定宽 240; tooltip-pane 是 0×0 包含块, 不定宽会塌成 45px 窄条) * Hallmark · fixed 67 · .chart-note .cn-t 去 1px 字距(标签角色不加 tracking)
- * Hallmark · redesign v12(用户要求): 功能区去最外白框(按钮各自纸卡框保留); 图注卡缩小一档(208px/9px);播放钮改圆朱砂印章(静止朱印·播放三角/播放中墨印·暂停条, 纸色图标);hover 富注释卡改锚 PORT_DIR 注记侧(与注记气泡同侧、线外不压航线, 四向箭头覆写), 触发器由圆点改 hover 地点注记气泡(zh-tip pointer-events auto + 150ms 气泡↔卡停留, 卡 autoPan 不跟移) * Hallmark · redesign v13(用户要求): 航线分色 --v1..--v7 整体提亮(同 token 图例 swatch 一并提亮, 卫星图上更醒目);富注释卡加独立 RICH_DIR(刘家港→左/阿丹→下, 贴地图缘的港翻到开阔海侧, 240px 定宽卡不再被视口裁切; 注记仍按 PORT_DIR)
+ * Hallmark · redesign v12(用户要求): 功能区去最外白框(按钮各自纸卡框保留); 图注卡缩小一档(208px/9px);播放钮改圆朱砂印章(静止朱印·播放三角/播放中墨印·暂停条, 纸色图标);hover 富注释卡改锚 PORT_DIR 注记侧(与注记气泡同侧、线外不压航线, 四向箭头覆写), 触发器由圆点改 hover 地点注记气泡(zh-tip pointer-events auto + 150ms 气泡↔卡停留, 卡 autoPan 不跟移) * Hallmark · redesign v13(用户要求): 航线分色 --v1..--v7 整体提亮(同 token 图例 swatch 一并提亮, 卫星图上更醒目);富注释卡加独立 RICH_DIR(刘家港→左/阿丹→下, 贴地图缘的港翻到开阔海侧, 240px 定宽卡不再被视口裁切; 注记仍按 PORT_DIR) * Hallmark · redesign v14(用户要求): 航线七色改高饱和「标记色」(蓝/橙/黄绿/紫/粉/绿/朱, 避开卫星图的青绿海与沙漠黄褐,图例 swatch 同 token 自动跟随); 航线流动动画 2.6s→4.5s 放慢
+
 
 
 
@@ -66,13 +67,13 @@
   --rule-2:       hsl(220 8% 30% / 0.15);
 
   /* 七次航线的分色(宣纸晕染版: 靛蓝/朱砂/墨 交替, 不再用 7 色高饱和) */
-  --v1: hsl(210 55% 60%);   /* 靛蓝·首航(v13 提亮) */
-  --v2: hsl(42 72% 60%);    /* 赭石(v13 提亮) */
-  --v3: hsl(158 45% 56%);   /* 玉(v13 提亮) */
-  --v4: hsl(222 22% 46%);   /* 深墨(v13 提亮) */
-  --v5: hsl(275 42% 62%);   /* 青紫(v13 提亮) */
-  --v6: hsl(190 55% 55%);   /* 青(v13 提亮) */
-  --v7: hsl(4 78% 55%);     /* 朱砂·最远(v13 提亮) */
+  --v1: hsl(215 95% 55%);   /* 蓝·首航(v14 标记色, 避海色) */
+  --v2: hsl(25 95% 55%);    /* 橙 */
+  --v3: hsl(75 85% 50%);    /* 黄绿 */
+  --v4: hsl(265 80% 58%);   /* 紫 */
+  --v5: hsl(330 85% 58%);   /* 粉 */
+  --v6: hsl(140 70% 45%);   /* 绿 */
+  --v7: hsl(2 80% 52%);     /* 朱砂·最远 */
 
   /* 字体(与主站一致) */
   --font-display: "Fraunces","Noto Serif SC",Georgia,serif;
@@ -193,7 +194,7 @@ body.js .stage{height:100vh; min-height:560px; overflow:hidden;}
 .leaflet-stage .route.r7{stroke:var(--v7);}
 .leaflet-stage .route.dim{opacity:0.12;}
 .leaflet-stage .route.hot{stroke-width:3.4; filter:drop-shadow(0 2px 3px var(--ink-24));}
-.leaflet-stage.flow .route{stroke-dasharray:14 10; animation:routeFlow 2.6s linear infinite;}
+.leaflet-stage.flow .route{stroke-dasharray:14 10; animation:routeFlow 4.5s linear infinite;}  /* v14 放慢 */
 @keyframes routeFlow{to{stroke-dashoffset:-48;}}
 .leaflet-port-dot{fill:var(--ink); stroke:var(--paper-card); stroke-width:1.5;}
 .leaflet-port-dot-start{fill:var(--cinnabar); stroke:var(--paper-card);}
