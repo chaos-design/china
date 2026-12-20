@@ -28,6 +28,7 @@
 | 台湾专题 | https://china.chaosmic.cn/taiwan | 五卷分页：地形剖面与经纬度投影地图、岛屿编年、风土人情，以及 1895—1945 年日治与 1947 年之后的近代，逐节标注资料出处。内容存于 `resources/html-data/taiwan.json`，渲染逻辑在 `resources/html/taiwan.html`。 | - |
 | 解放战争交互图 | https://china.chaosmic.cn/liberation-war | 1946—1951 战局沙盘：真实省界地形上的攻防连线、包围圈与起义/和平解放部署，可拖动时间轴逐阶段推演。 | - |
 | 四渡赤水交互沙盘 | https://china.chaosmic.cn/siduchishui | 1935 年 1 月至 5 月中央红军四渡赤水的十阶段地图沙盘：双方部队与渡口、行军路线、战况速报与兵力对比，可播放或拖动时间轴；原始 HTML 原样嵌入 `iframe srcDoc`。 | - |
+| 郑和下西洋 | https://china.chaosmic.cn/zhenghe | 十五世纪远洋远征历史科普：等距经纬度投影世界地图上的七下西洋航线网络（1405—1433），可自动轮播逐次回放或点图例单独查看某次航程，串联亚非港口，并梳理时间线、核心航线与历史意义。 | - |
 
 ## 技术栈
 
@@ -128,7 +129,7 @@ GitHub Actions 会在 `main` 分支的 push 与 PR 上自动执行同一组检�
 
 `/ancient-china` 是唯一保留的旧版 HTML 页面（141 kB，`showInHome: false`），它同时是生成式路由的测试夹具。
 
-当前 HTML 资源路由：`/ancient-china`（旧版，首页不展示）、`/intangible-culture-heritage`、`/silk-road`、`/taiwan`、`/liberation-war`、`/siduchishui`。
+当前 HTML 资源路由：`/ancient-china`（旧版，首页不展示）、`/intangible-culture-heritage`、`/silk-road`、`/taiwan`、`/liberation-war`、`/siduchishui`、`/zhenghe`。
 
 > **关于站点定位**：本项目自称「中国古代全览」，但 HTML 资源并非都属于中国古代范畴。非遗、丝绸之路与旧版朝代页符合；`/taiwan`（地理与 1895 年以来的近现代）、`/liberation-war`（1946—1951）、`/siduchishui`（1935 年长征中的四渡赤水）是近现代主题，属于有意保留的例外。站点名与 `<title>` 保持不变——改动品牌文案的影响面（SEO、分享卡片、已部署 URL 语义）远大于收益。此处显式记录该例外，后续新增专题时应明确判断它是否落在「中国古代」框架内；框架之外的资源，要么同步放宽 README 与 `index.html` 的定位表述，要么像本条一样把例外写在文档里，不要让一个页面悄悄改变站点的含义。
 
