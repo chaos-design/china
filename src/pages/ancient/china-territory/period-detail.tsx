@@ -1,3 +1,4 @@
+import { useCallback, useState } from "react";
 import { cn } from "../../../lib/utils";
 import { DATA_CAVEATS, ERA_BIBLIOGRAPHY, GENERAL_BIBLIOGRAPHY } from "./chronicle-bibliography";
 import type { ResolvedPeriod } from "./chronicle-control";
@@ -25,8 +26,10 @@ import {
   periodStartMonth,
   toMonthIndex,
 } from "./chronicle-time";
+import { FullmapLightbox } from "./fullmap-lightbox";
 import type { PolityHoverInfo, WarOpHoverInfo } from "./leaflet-scene";
 import { RareName } from "./rare-pinyin";
+import { CHRONICLE_PERIODS } from "./registry";
 import { type StageItem, StageTrack } from "./stage-track";
 import { buildWarList, divisionsAt, polityColorMap } from "./territory-overlays";
 import {
@@ -191,6 +194,13 @@ export function PeriodDetail({
   }
   const bibliography = [...ERA_BIBLIOGRAPHY[period.era], ...GENERAL_BIBLIOGRAPHY];
   const references = referencesFor(period.id);
+  // 全疆域图灯箱：index 为当期在 CHRONICLE_PERIODS 中的位置，null 表示关闭。
+  const [fullmapIndex, setFullmapIndex] = useState<number | null>(null);
+  const closeFullmap = useCallback(() => setFullmapIndex(null), []);
+  const openFullmap = useCallback(() => {
+    const position = CHRONICLE_PERIODS.findIndex((entry) => entry.id === period.id);
+    if (position >= 0) setFullmapIndex(position);
+  }, [period.id]);
   const cursorLeft = ((month - periodStart) / periodSpan) * 100;
   const currentCapitalNames = resolved.cities
     .filter((city) => city.kind === "capital" && city.polity)
@@ -236,6 +246,14 @@ export function PeriodDetail({
       <header className="tch-detail-head">
         <div className="tch-detail-title">
           <h2>{period.display ?? period.name}</h2>
+          <button
+            type="button"
+            className="tch-fullmap-btn"
+            title={`查看${period.display ?? period.name}全疆域图`}
+            onClick={openFullmap}
+          >
+            打开大图
+          </button>
           <span className="tch-detail-now">{dateText}</span>
         </div>
         <p className="tch-detail-years">
@@ -1087,6 +1105,20 @@ export function PeriodDetail({
           </ul>
         </details>
       </div>
+      {fullmapIndex != null ? (
+        <FullmapLightbox
+          index={fullmapIndex}
+          onPrev={() =>
+            setFullmapIndex((current) => (current != null && current > 0 ? current - 1 : current))
+          }
+          onNext={() =>
+            setFullmapIndex((current) =>
+              current != null && current < CHRONICLE_PERIODS.length - 1 ? current + 1 : current,
+            )
+          }
+          onClose={closeFullmap}
+        />
+      ) : null}
     </aside>
   );
 }

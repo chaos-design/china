@@ -627,4 +627,20 @@ describe("TerritoryChroniclePage", () => {
     expect(inlinePinyin.length).toBeGreaterThan(0);
     expect(figures).not.toHaveTextContent("(páng)");
   });
+
+  it("右栏朝代旁的「打开大图」预览全疆域图，可翻相邻朝代，Esc 关闭", async () => {
+    renderPage();
+    await waitFor(() => expect(mocks.setPeriod).toHaveBeenCalled());
+    // 默认月份落在首期（夏）起点：按钮预览夏朝全图
+    fireEvent.click(screen.getByRole("button", { name: "打开大图" }));
+    const dialog = screen.getByRole("dialog", { name: "夏全疆域图" });
+    expect(dialog.querySelector("img")?.getAttribute("src")).toBe("/territory-chronicle/xia.jpg");
+    expect(dialog).toHaveTextContent(`1 / ${CHRONICLE_PERIODS.length} · 全疆域图`);
+    // 「下一朝」翻到商（父组件 index +1，图片换源）
+    fireEvent.click(screen.getByRole("button", { name: /下一朝/ }));
+    expect(dialog.querySelector("img")?.getAttribute("src")).toBe("/territory-chronicle/shang.jpg");
+    // Esc 关闭灯箱
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "商全疆域图" })).not.toBeInTheDocument();
+  });
 });
