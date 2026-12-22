@@ -334,11 +334,16 @@ function smoothPolygons(
   rawRings: readonly (readonly LngLat[])[],
   seed: string,
   wobble = TERRITORY_WOBBLE,
+  options: { fillHoles?: boolean } = {},
 ): Polygon[] {
   if (rawRings.length === 0) return [];
   const rings: Ring[] = rawRings.map((ring) => ring.map(([lng, lat]) => [lng, lat]));
-  const polygons: Polygon[] =
+  let polygons: Polygon[] =
     rings.length === 1 ? ringsToPolygons([rings[0]]) : unionPolygons(ringsToPolygons(rings));
+  // 同一政权由多块区域拼成时，区域接缝处偶尔留下一圈被包围的空隙（如燕云与漠南之间），
+  // 布尔并集后就是填充面里的一个洞。政权自己的领土不该有洞：先填平再圆滑，避免
+  // 边界绕一圈「回」字形海岸似的缺口。
+  if (options.fillHoles) polygons = polygons.map((polygon) => [polygon[0]]);
   // 面积降序：主块永远排第 0 块，新冒出一块小飞地时主块边界的起伏种子不变，
   // 渐变过程中整条边界不会跟着「换一种抖法」。
   const ordered = polygons.slice().sort((a, b) => ringArea(b[0]) - ringArea(a[0]));
@@ -355,6 +360,163 @@ function smoothPolygons(
   );
 }
 
+/**
+ * 相邻政权缝补：把已圆滑的领土沿法线整体外扩 distance（度，纬向）。
+ *
+ * 各朝疆域是各自按历史地图手绘的示意环，两环相接处常有零点几度的细缝，
+ * 圆滑（切角 + 法向起伏）还会再收窄一点——肉眼就是底图露出的黑线。这里
+ * 让先画的政权先占住边界、后画的政权外扩后被先画的扣掉（claimed 差集），
+ * 接壤处因此严丝合缝，且不依赖逐对手工对齐坐标。位移只发生在陆地轮廓上，
+ * 外扩后仍由陆地掩模裁回真实岸线；自交 / 反向收缩时按比例回退，宁可有缝
+ * 也不打结。
+ */
+const TERRITORY_EXPAND = 0.24;
+
+/** 闭合环 Douglas–Peucker 抽稀（首尾锚点取相距最远的两点）：只用于外扩的骨架环。 */
+function simplifyClosedRing(ring: Ring, tolerance: number): Ring {
+  const pts = ring.slice(0, -1);
+  if (pts.length < 8) return ring;
+  let farIndex = 0;
+  let farDist = -1;
+  for (let i = 1; i < pts.length; i += 1) {
+    const d = Math.hypot(pts[i][0] - pts[0][0], pts[i][1] - pts[0][1]);
+    if (d > farDist) {
+      farDist = d;
+      farIndex = i;
+    }
+  }
+  const open = (path: Ring): Ring => {
+    if (path.length < 3) return path;
+    const keep = new Uint8Array(path.length);
+    keep[0] = 1;
+    keep[path.length - 1] = 1;
+    const stack: Array<[number, number]> = [[0, path.length - 1]];
+    while (stack.length > 0) {
+      const [a, b] = stack.pop() as [number, number];
+      const ax = path[a][0];
+      const ay = path[a][1];
+      const bx = path[b][0];
+      const by = path[b][1];
+      const dx = bx - ax;
+      const dy = by - ay;
+      const lenSq = dx * dx + dy * dy || 1e-12;
+      let best = -1;
+      let bestIndex = -1;
+      for (let i = a + 1; i < b; i += 1) {
+        const t = Math.max(
+          0,
+          Math.min(1, ((path[i][0] - ax) * dx + (path[i][1] - ay) * dy) / lenSq),
+        );
+        const d = Math.hypot(path[i][0] - (ax + t * dx), path[i][1] - (ay + t * dy));
+        if (d > best) {
+          best = d;
+          bestIndex = i;
+        }
+      }
+      if (best > tolerance && bestIndex > 0) {
+        keep[bestIndex] = 1;
+        stack.push([a, bestIndex], [bestIndex, b]);
+      }
+    }
+    return path.filter((_, i) => keep[i] === 1);
+  };
+  const first = open(pts.slice(0, farIndex + 1));
+  const second = open([...pts.slice(farIndex), pts[0]]);
+  const merged = [...first.slice(0, -1), ...second];
+  return merged.length >= 4 ? merged : ring;
+}
+
+/** 对一条开放点列（不含闭合点）沿外法线外推 distance 度；退化时返回 null。 */
+function offsetRing(ring: Ring, distance: number): Ring | null {
+  const open = ring.slice(0, -1);
+  const n = open.length;
+  if (n < 3) return null;
+  let meanLat = 0;
+  for (const point of open) meanLat += point[1];
+  meanLat /= n;
+  const cosLat = Math.max(0.2, Math.cos((meanLat * Math.PI) / 180));
+  // 用 [lng·cosLat, lat] 的等距平面求有向面积：> 0 为逆时针（内部在边左侧），
+  // 外法线取边右手垂线；顺时针环整体翻号。
+  let area = 0;
+  for (let i = 0; i < n; i += 1) {
+    const a = open[i];
+    const b = open[(i + 1) % n];
+    area += a[0] * cosLat * b[1] - b[0] * cosLat * a[1];
+  }
+  const orientation = area >= 0 ? 1 : -1;
+  const out: Ring = [];
+  for (let i = 0; i < n; i += 1) {
+    const prev = open[(i - 1 + n) % n];
+    const cur = open[i];
+    const next = open[(i + 1) % n];
+    const e1x = (cur[0] - prev[0]) * cosLat;
+    const e1y = cur[1] - prev[1];
+    const e2x = (next[0] - cur[0]) * cosLat;
+    const e2y = next[1] - cur[1];
+    const l1 = Math.hypot(e1x, e1y) || 1;
+    const l2 = Math.hypot(e2x, e2y) || 1;
+    const n1x = (e1y / l1) * orientation;
+    const n1y = (-e1x / l1) * orientation;
+    const n2x = (e2y / l2) * orientation;
+    const n2y = (-e2x / l2) * orientation;
+    let bx = n1x + n2x;
+    let by = n1y + n2y;
+    const bl = Math.hypot(bx, by);
+    if (bl < 1e-6) {
+      bx = n1x;
+      by = n1y;
+    } else {
+      bx /= bl;
+      by /= bl;
+    }
+    // 斜接（miter）：夹角越尖位移越长，限幅 2.86 倍，避免尖岬被拉出长刺。
+    const miter = 1 / Math.max(0.35, bx * n1x + by * n1y);
+    out.push([cur[0] + (bx * distance * miter) / cosLat, cur[1] + by * distance * miter]);
+  }
+  // ringSelfIntersects 按「首尾不重复」的开放点列检查（与 smoothRing 内同口径），
+  // 闭合点要在检查之后再补。
+  if (ringSelfIntersects(out)) return null;
+  out.push([out[0][0], out[0][1]]);
+  return out;
+}
+
+/**
+ * 环整体外扩 distance 度：优先直接外推圆滑后的密点环（保住曲线与顶点密度）；
+ * 窄颈 / 尖岬处外推自交时按比例收幅，仍不行再退回抽稀骨架环外推。
+ */
+function expandRing(ring: Ring, distance: number): Ring | null {
+  const skeleton = () => simplifyClosedRing(ring, Math.max(0.03, distance * 0.18));
+  let fallback: Ring | null = null;
+  for (const factor of [1, 0.6, 0.3]) {
+    const grown = offsetRing(ring, distance * factor);
+    if (grown) return grown;
+    if (!fallback) {
+      const coarse = skeleton();
+      if (coarse !== ring) fallback = offsetRing(coarse, distance * Math.max(0.6, factor));
+    }
+  }
+  return fallback;
+}
+
+/**
+ * 多边形外扩 distance 度：沿边界外法线整圈推出（内洞则向内收），外扩后由
+ * 调用方再与邻国求差、裁回陆地。外扩环已包含原多边形，不再单独做布尔并集，
+ * 边界点密度与圆滑度也原样保留。
+ */
+export function expandPolygons(polygons: readonly Polygon[], distance: number): Polygon[] {
+  if (distance <= 0) return polygons.map((polygon) => [...polygon]);
+  return polygons.map((polygon) => {
+    const outer = expandRing(polygon[0], distance);
+    if (!outer) return [...polygon];
+    const holes: Ring[] = [];
+    for (const hole of polygon.slice(1)) {
+      const shrunk = expandRing(hole, -distance);
+      if (shrunk) holes.push(shrunk);
+    }
+    return [outer, ...holes];
+  });
+}
+
 interface FinalizeOptions {
   /** 裁剪后丢掉的碎片面积（平方度）。 */
   minArea?: number;
@@ -363,6 +525,8 @@ interface FinalizeOptions {
    * 正式疆域不回落——整块落在海里是数据错误，应当暴露；示意小岛则保留手绘环。
    */
   fallback?: boolean;
+  /** 扣除邻国前先沿边界外扩的度数（补相邻政权间的细缝），见 `expandPolygons`。 */
+  expand?: number;
 }
 
 /** 扣除（割让 / 起义区 / 邻国）后做陆地裁剪，并丢掉布尔运算留下的细碎残片。 */
@@ -373,7 +537,8 @@ function finalizeShapes(
 ): Polygon[] {
   const minArea = options.minArea ?? 0.06;
   if (smoothed.length === 0) return [];
-  const result = dropSlivers(subtractPolygons(smoothed, cutters), minArea);
+  const grown = options.expand ? expandPolygons(smoothed, options.expand) : smoothed;
+  const result = dropSlivers(subtractPolygons(grown, cutters), minArea);
   if (result.length === 0) return [];
   const land = landPiecesFor(polygonsBBox(result));
   // null = 包围盒整片都是陆地，内陆政权不必裁剪。
@@ -479,7 +644,9 @@ function resolveMapShapes(period: ChroniclePeriod, month: number): MapShapes {
     const held = entry.rings
       .filter((ring) => ring.kind === "own" || ring.kind === "absorbed" || ring.kind === "gain")
       .map((ring) => ring.ring as Ring);
-    const smoothUnion = smoothPolygons(held, `${period.id}/${polity.id}`);
+    const smoothUnion = smoothPolygons(held, `${period.id}/${polity.id}`, TERRITORY_WOBBLE, {
+      fillHoles: true,
+    });
     // 战争所失：割让环在数据里允许伸到疆域边界之外（保证扣得干净、不留细条），
     // 描边时再与圆滑后的疆域求交，虚线旧疆因此恰好贴着原来的边界。
     const losses = entry.rings
@@ -517,7 +684,7 @@ function resolveMapShapes(period: ChroniclePeriod, month: number): MapShapes {
         .slice(index + 1)
         .flatMap((later) => ringsToPolygons(gainsByPolity.get(later.polity.id) ?? [])),
     ];
-    const mainland = finalizeShapes(smoothUnion, cutters);
+    const mainland = finalizeShapes(smoothUnion, cutters, { expand: TERRITORY_EXPAND });
     // 岛屿：示意环与陆地掩模求交得到真实岛形，再并入本政权疆域面；掩模里没有
     // 图示的小岛礁保留手绘环。与大陆块求并集，贴岸的岛不会在疆域内部多描一圈边。
     const islands = entry.rings

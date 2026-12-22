@@ -489,10 +489,10 @@ function uprisingIcon(name: string, dx = 0, dy = 0): L.DivIcon {
 }
 
 /** 战场用双刀交叉图标（矢量、16px）；小地图内额外加脉冲环表达战斗态势。 */
-function battleIcon(side: 1 | 2, pulse = false): L.DivIcon {
+function battleIcon(side: 1 | 2, pulse = false, past = false): L.DivIcon {
   return L.divIcon({
     className: "tch-label-anchor",
-    html: `<span class="tch-battle is-side${side}${pulse ? " is-pulsing" : ""}">${
+    html: `<span class="tch-battle is-side${side}${pulse ? " is-pulsing" : ""}${past ? " is-past" : ""}">${
       pulse ? '<b class="tch-battle-ring"></b>' : ""
     }<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3.5l3.2 3.2 9.1 9.1 2.1 2.1-1.6 1.6-2.1-2.1-9.1-9.1L4 16.6V3.5zm16 0v13.1l-2.6-2.6-9.1-9.1L5.8 6.3l9.1 9.1L17.7 18l1.6-1.6-2.1-2.1-9.1-9.1L20 3.5z" fill="currentColor"/></svg></span>`,
   });
@@ -694,12 +694,12 @@ export function createTerritoryScene(
   const warPane = map.getPane("tchWarPane");
   if (warPane) warPane.style.zIndex = "640";
   const warGroup = L.layerGroup().addTo(map);
-  // 战场 / 箭头尖 / 前锋等「战争 icon」放在默认 markerPane(600) 之上，
-  // 保证永远压住都城、城池、区划等普通标记，不被盖住。
+  // 战场 / 箭头尖 / 前锋等「战争 icon」放在默认 markerPane(600) 之上、tooltip 之下，
+  // 保证永远压住疆域面(400)、区划(430)、边防线与都城 / 地名标签(600)。
   map.createPane("tchWarTopPane");
   const warTopPane = map.getPane("tchWarTopPane");
-  if (warTopPane) warTopPane.style.zIndex = "650";
-  // hover tooltip 层级最高：提到 tooltipPane(700)，压过战争 icon(650)/区划/标记。
+  if (warTopPane) warTopPane.style.zIndex = "660";
+  // hover tooltip 层级最高：提到 tooltipPane(700)，压过战争 icon(660)/区划/标记。
   const tooltipPane = map.getPane("tooltipPane");
   if (tooltipPane) tooltipPane.style.zIndex = "700";
 
@@ -719,10 +719,26 @@ export function createTerritoryScene(
 
   /**
    * 疆域缓变：Leaflet 走 canvas 渲染，CSS className 动画对矢量层无效，
-   * 因此改为按帧真改进退透明度与顶点位置。旧疆淡出、新块从自身中心长出，
+   * 因此按帧真改进退透明度与顶点位置。旧疆淡出、新块从自身中心长出，
    * 比整块瞬间替换（或等 1.4s 再突然清掉残影）顺滑得多。
+   *
+   * 残影（旧疆淡出，ghostGroup）与新块进场（baseGroup 图层）分开管理：
+   * - 残影一旦开始淡出就独立走完，不因换月 / 缩放触发的重排（renderPeriod）
+   *   被打断——「旧朝逐块丢地」不会被下一帧重建一把掐断；
+   * - 新块以绝对时间（startedAt + delay）计时；换朝后若因缩放重排、
+   *   清晰度重绘而重建图层，新图层按同一时间轴接着当前进度继续长出，
+   *   不再从终态「啪」地出现。朝代切换因此是连续生长，而非瞬换。
    */
-  interface TerritoryTransition {
+  interface GhostTransition {
+    layer: L.Polygon;
+    fromOpacity: number;
+    toOpacity: number;
+    fromFill: number;
+    toFill: number;
+    startedAt: number;
+    duration: number;
+  }
+  interface EnterTransition {
     layer: L.Polygon | L.Polyline;
     fromOpacity: number;
     toOpacity: number;
@@ -731,66 +747,130 @@ export function createTerritoryScene(
     /** 新块最终顶点：给出时按 fromScale → 1 插值，表达「逐渐占下这块地」。 */
     ring?: Array<[number, number]>;
     fromScale?: number;
-    /** 动画启动后的延迟（ms）：换朝时旧疆先逐块丢地、新朝随后才长出。 */
-    delay?: number;
+    startedAt: number;
+    delay: number;
+    duration: number;
   }
-  let transitions: TerritoryTransition[] = [];
-  let transitionFrame = 0;
+  let ghostItems: GhostTransition[] = [];
+  let ghostFrame = 0;
+  let enterItems: EnterTransition[] = [];
+  let enterFrame = 0;
+  /** 最近一次换朝动画的起始时刻（ms）；0 = 当前没有换朝动画。 */
+  let periodSwitchAt = 0;
+  const ENTER_DURATION = 1600;
+  /** 换朝：旧疆逐块淡出（错峰）→ 新朝疆域从中心缩小态逐个长出（错峰）。 */
+  const SWITCH_LEAVE_DURATION = 1300;
+  const SWITCH_LEAVE_STAGGER = 70;
+  const SWITCH_ENTER_DELAY = 360;
+  const SWITCH_ENTER_STAGGER = 90;
+  const SWITCH_ENTER_DURATION = 1700;
+  const SWITCH_FROM_SCALE = 0.55;
+  const SWITCH_WINDOW = SWITCH_ENTER_DELAY + 5 * SWITCH_ENTER_STAGGER + SWITCH_ENTER_DURATION;
 
-  function stopTerritoryTransition(): void {
-    if (transitionFrame) window.cancelAnimationFrame(transitionFrame);
-    transitionFrame = 0;
-    for (const item of transitions) {
-      item.layer.setStyle({ opacity: item.toOpacity, fillOpacity: item.toFill });
-      if (item.ring) (item.layer as L.Polygon).setLatLngs(item.ring);
-    }
-    transitions = [];
+  // easeInOutCubic：起步慢、中段快、收住缓；easeOutCubic：入场快出、尾段收住。
+  const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+  const easeOut = (t: number) => 1 - (1 - t) ** 3;
+
+  function finishGhostFade(): void {
+    if (ghostFrame) window.cancelAnimationFrame(ghostFrame);
+    ghostFrame = 0;
+    ghostItems = [];
+    ghostGroup.clearLayers();
   }
 
-  function startTerritoryTransition(items: TerritoryTransition[], onDone?: () => void): void {
+  function startGhostFade(items: GhostTransition[]): void {
     if (items.length === 0) return;
-    stopTerritoryTransition();
-    // 减少动态：直接落到终态并立即收尾。早退而不落终态会把残影（ghost）永远留在
-    // 图上——残影初始就是不透明，没有动画就没有人把它淡到 0。
     if (prefersReducedMotion()) {
-      for (const item of items) {
-        item.layer.setStyle({ opacity: item.toOpacity, fillOpacity: item.toFill });
-        if (item.ring) (item.layer as L.Polygon).setLatLngs(item.ring);
-      }
-      onDone?.();
+      ghostGroup.clearLayers();
+      ghostItems = [];
       return;
     }
-    transitions = items;
-    const duration = 1600;
-    const startedAt = Date.now();
-    // easeInOutCubic：起步慢、中段快、收住缓，比纯 easeOut 更丝滑。
-    const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+    ghostItems = ghostItems.concat(items);
+    if (ghostFrame) return;
     const tick = () => {
-      const now = Date.now() - startedAt;
-      let allDone = true;
-      for (const item of transitions) {
-        const t = Math.min(1, Math.max(0, (now - (item.delay ?? 0)) / duration));
-        const k = ease(t);
+      const now = Date.now();
+      const alive: GhostTransition[] = [];
+      for (const item of ghostItems) {
+        const t = Math.min(1, Math.max(0, (now - item.startedAt) / Math.max(1, item.duration)));
+        if (t >= 1) {
+          item.layer.remove();
+          continue;
+        }
+        alive.push(item);
+        const k = easeInOut(t);
         item.layer.setStyle({
           opacity: item.fromOpacity + (item.toOpacity - item.fromOpacity) * k,
           fillOpacity: item.fromFill + (item.toFill - item.fromFill) * k,
         });
-        if (item.ring && item.fromScale != null) {
-          (item.layer as L.Polygon).setLatLngs(
-            scaleRingFromCenter(item.ring, item.fromScale + (1 - item.fromScale) * k),
-          );
-        }
-        if (t < 1) allDone = false;
       }
-      if (!allDone) {
-        transitionFrame = window.requestAnimationFrame(tick);
+      ghostItems = alive;
+      if (alive.length > 0) {
+        ghostFrame = window.requestAnimationFrame(tick);
       } else {
-        transitionFrame = 0;
-        transitions = [];
-        onDone?.();
+        ghostFrame = 0;
+        ghostGroup.clearLayers();
       }
     };
-    transitionFrame = window.requestAnimationFrame(tick);
+    ghostFrame = window.requestAnimationFrame(tick);
+  }
+
+  function finishEnterTransition(): void {
+    if (enterFrame) window.cancelAnimationFrame(enterFrame);
+    enterFrame = 0;
+    for (const item of enterItems) {
+      item.layer.setStyle({ opacity: item.toOpacity, fillOpacity: item.toFill });
+      if (item.ring) (item.layer as L.Polygon).setLatLngs(item.ring);
+    }
+    enterItems = [];
+  }
+
+  function startEnterTransition(items: EnterTransition[]): void {
+    if (items.length === 0) return;
+    if (prefersReducedMotion()) {
+      finishEnterTransition();
+      for (const item of items) {
+        item.layer.setStyle({ opacity: item.toOpacity, fillOpacity: item.toFill });
+        if (item.ring) (item.layer as L.Polygon).setLatLngs(item.ring);
+      }
+      return;
+    }
+    // 旧 items 指向已被 baseGroup.clearLayers() 撤下的图层，直接丢弃；
+    // 新 items 带着原来的绝对时间轴，从当前进度继续。
+    enterItems = items;
+    if (enterFrame) return;
+    const tick = () => {
+      const now = Date.now();
+      let active = 0;
+      for (const item of enterItems) {
+        const t = Math.min(
+          1,
+          Math.max(0, (now - item.startedAt - item.delay) / Math.max(1, item.duration)),
+        );
+        if (t <= 0) {
+          active += 1;
+          continue;
+        }
+        const k = easeOut(t);
+        if (item.ring && item.fromScale != null) {
+          const scale = item.fromScale + (1 - item.fromScale) * k;
+          (item.layer as L.Polygon).setLatLngs(
+            scale < 0.999 ? scaleRingFromCenter(item.ring, scale) : item.ring,
+          );
+        }
+        item.layer.setStyle({
+          opacity: item.fromOpacity + (item.toOpacity - item.fromOpacity) * k,
+          fillOpacity: item.fromFill + (item.toFill - item.fromFill) * k,
+        });
+        if (t < 1) active += 1;
+      }
+      if (active > 0) {
+        enterFrame = window.requestAnimationFrame(tick);
+      } else {
+        enterFrame = 0;
+        enterItems = [];
+      }
+    };
+    enterFrame = window.requestAnimationFrame(tick);
   }
 
   function applyGroupVisibility(): void {
@@ -824,9 +904,12 @@ export function createTerritoryScene(
       const spec = buildWarSpec(past, { pxPerDegree: pxPerDegree(map) });
       for (const battle of spec.battles) {
         if (!isFiniteLatLng(battle.latlng)) continue;
+        // 历史战场不再按 fade 直接压到近乎透明（0.42 以下在半透明红疆上会被
+        // 读成「被疆域 / 标签压在下面」）：保底 0.72 不透明度、实心圆章 + 暗色
+        // 外环，随年代仅做轻微褪色，且始终在 tchWarTopPane(660) 压住边墙与地名。
         const marker = L.marker(battle.latlng, {
-          icon: battleIcon(battle.side),
-          opacity: fade,
+          icon: battleIcon(battle.side, false, true),
+          opacity: 0.72 + 0.28 * Math.min(1, fade / 0.42),
           pane: "tchWarTopPane",
         });
         marker.bindTooltip(tooltipHtml(`${battle.name}（${past.year}）`, undefined, "历史战场"), {
@@ -852,7 +935,9 @@ export function createTerritoryScene(
       hasWarContent = pastWars.length > 0;
       applyGroupVisibility();
       // 战场图标变化后重排标签，让地名避开历史战场标记。
-      if (currentPeriod) renderPeriod(currentPeriod, currentMonth, false);
+      if (currentPeriod) {
+        renderPeriod(currentPeriod, currentMonth, false, { preserveTransition: true });
+      }
       return;
     }
     hasWarContent = true;
@@ -1014,23 +1099,47 @@ export function createTerritoryScene(
     }
     applyGroupVisibility();
     // 当前战役的战场/箭头尖已就位，重排标签使其绕开这些固定图标。
-    if (currentPeriod) renderPeriod(currentPeriod, currentMonth, false);
+    if (currentPeriod) {
+      renderPeriod(currentPeriod, currentMonth, false, { preserveTransition: true });
+    }
   }
 
-  function renderPeriod(period: ChroniclePeriod, month: number, animate: boolean): void {
+  function renderPeriod(
+    period: ChroniclePeriod,
+    month: number,
+    animate: boolean,
+    options: { periodSwitch?: boolean; preserveTransition?: boolean } = {},
+  ): void {
     // 王朝末期（最后 15%）疆域渐混向灰，与交错期的朱色刻度衔接。
     const span = monthRatio(month, periodStartMonth(period), periodEndMonth(period));
     // 只在本朝最后 6% 的时间里轻褪一层灰（提示旧朝将终），褪色幅度克制，
     // 免得王朝末年整幅地图被洗成灰褐色、连疆域色都分不清。
     const lateFade = span > 0.94 ? (span - 0.94) / 0.06 : 0;
-    // 先把上一帧疆域作为残影：逐帧淡出，帧末才撤层，不再突然消失。
-    stopTerritoryTransition();
-    ghostGroup.clearLayers();
-    const leaving: TerritoryTransition[] = [];
-    const entering: TerritoryTransition[] = [];
+    const now = Date.now();
     // 换朝（期 id 变化）与期内推演不同：先让旧政权逐块丢地，新政权随后才长出，
     // 读起来是「王朝更替」而不是「地图一下变成另一个朝代」。
-    const periodSwitch = currentPeriod !== null && currentPeriod.id !== period.id;
+    const periodSwitch = options.periodSwitch === true;
+    const preserve = options.preserveTransition === true;
+    if (!preserve) finishEnterTransition();
+    if (periodSwitch) finishGhostFade();
+    if (periodSwitch && animate && !prefersReducedMotion()) periodSwitchAt = now;
+    // 换朝动画进行中（含被缩放 / 重排触发的重建）：新朝疆域沿同一时间轴继续长出。
+    const liveSwitch =
+      periodSwitchAt > 0 && !prefersReducedMotion() && now - periodSwitchAt < SWITCH_WINDOW;
+    const switching = periodSwitch
+      ? animate && !prefersReducedMotion()
+      : liveSwitch && (animate || preserve);
+    if (!switching && !liveSwitch) periodSwitchAt = 0;
+    const switchTimingFor = (index: number) =>
+      switching
+        ? {
+            startedAt: periodSwitchAt,
+            delay: SWITCH_ENTER_DELAY + index * SWITCH_ENTER_STAGGER,
+            duration: SWITCH_ENTER_DURATION,
+          }
+        : undefined;
+    const leaving: GhostTransition[] = [];
+    const entering: EnterTransition[] = [];
     /** 新块从自身中心收缩起步，配合透明度渐显，扩张有「长出来」的质感。 */
     const reveal = (
       layer: L.Polygon | L.Polyline,
@@ -1038,10 +1147,18 @@ export function createTerritoryScene(
       fillOpacity: number,
       ring?: Array<[number, number]>,
       fromScale = 0.82,
+      timing?: { startedAt: number; delay: number; duration: number },
     ): void => {
-      if (!animate) return;
-      if (ring) layer.setLatLngs(scaleRingFromCenter(ring, fromScale));
-      layer.setStyle({ opacity: 0, fillOpacity: 0 });
+      if (!timing && !animate) return;
+      const startedAt = timing?.startedAt ?? now;
+      const delay = timing?.delay ?? 0;
+      const duration = timing?.duration ?? ENTER_DURATION;
+      const progress = Math.max(0, Math.min(1, (now - startedAt - delay) / duration));
+      const k = easeOut(progress);
+      const scale = (fromScale ?? 0.82) + (1 - (fromScale ?? 0.82)) * k;
+      if (ring) layer.setLatLngs(scale < 0.999 ? scaleRingFromCenter(ring, scale) : ring);
+      if (k <= 0) layer.setStyle({ opacity: 0, fillOpacity: 0 });
+      else layer.setStyle({ opacity: opacity * k, fillOpacity: fillOpacity * k });
       entering.push({
         layer,
         fromOpacity: 0,
@@ -1050,6 +1167,9 @@ export function createTerritoryScene(
         toFill: fillOpacity,
         ring,
         fromScale,
+        startedAt,
+        delay,
+        duration,
       });
     };
     baseGroup.clearLayers();
@@ -1186,6 +1306,7 @@ export function createTerritoryScene(
       shapes: readonly ShapeSpec[],
       fromOpacity: number,
       fromFill: number,
+      timing?: { startedAt: number; duration: number },
     ) => {
       for (const shape of shapes) {
         const polygon = L.polygon([shape.outer, ...shape.holes], {
@@ -1198,9 +1319,22 @@ export function createTerritoryScene(
           interactive: false,
           className: "tch-territory is-leaving",
         }).addTo(ghostGroup);
-        leaving.push({ layer: polygon, fromOpacity, toOpacity: 0, fromFill, toFill: 0 });
+        leaving.push({
+          layer: polygon,
+          fromOpacity,
+          toOpacity: 0,
+          fromFill,
+          toFill: 0,
+          startedAt: timing?.startedAt ?? now,
+          duration: timing?.duration ?? 1400,
+        });
       }
     };
+    // 换朝时旧疆逐块错峰淡出（每块晚 70ms 起步），读作「旧朝逐地丢失」。
+    const leaveTiming = () => ({
+      startedAt: now + leaving.length * SWITCH_LEAVE_STAGGER,
+      duration: SWITCH_LEAVE_DURATION,
+    });
     if (animate) {
       for (const next of nextPolities) {
         const previous = previousById.get(next.id);
@@ -1210,14 +1344,26 @@ export function createTerritoryScene(
           previous.shapes.map(shapeToPolygon),
           next.shapes.map(shapeToPolygon),
         );
-        fadeOut(previous.color, polygonsToShapes(removed), 0.55, 0.18);
+        fadeOut(
+          previous.color,
+          polygonsToShapes(removed),
+          0.55,
+          0.18,
+          periodSwitch ? leaveTiming() : undefined,
+        );
         const addedShapes = polygonsToShapes(added);
         if (addedShapes.length > 0) addedPatches.push({ color: next.color, shapes: addedShapes });
       }
       // 被吞并 / 退出本期视野的政权：整块作为残影淡出。
       for (const previous of previousPolities) {
         if (nextPolities.some((next) => next.id === previous.id)) continue;
-        fadeOut(previous.color, previous.shapes, 0.55, 0.18);
+        fadeOut(
+          previous.color,
+          previous.shapes,
+          0.55,
+          0.18,
+          periodSwitch ? leaveTiming() : undefined,
+        );
       }
     }
     // 羁縻 / 藩属范围先铺在最底层：只描边不填充，实控疆域压在上面，不再叠出深色。
@@ -1248,6 +1394,7 @@ export function createTerritoryScene(
       );
     }
     for (const polity of politySpecs) {
+      const polityIndex = politySpecs.indexOf(polity);
       const late = lateFade > 0;
       // 同一政权只保留「核心」注记：各附加环/故地不再逐块重画同名文字，
       // 读图时一个政权一个核心标签，旧疆悬停可查。去重键按归属名归一
@@ -1269,7 +1416,10 @@ export function createTerritoryScene(
       const dim = late ? 1 - lateFade * 0.22 : 1;
       // 只有首次登场的政权整块生长；已有政权的疆域变化只让差集块渐显，
       // 不再把整块疆域按比例缩放（那会让未变化的国土也跟着「跳动」）。
-      const revealWhole = !previousById.has(polity.id);
+      // 换朝动画进行中则所有新政权都沿同一时间轴继续生长（缩小态 → 终态）。
+      const revealWhole = switching || !previousById.has(polity.id);
+      const switchScale = switching ? SWITCH_FROM_SCALE : 0.82;
+      const switchTiming = () => switchTimingFor(polityIndex);
       const hoverInfo: PolityHoverInfo = {
         polityId: polity.id,
         name: polity.name,
@@ -1305,8 +1455,8 @@ export function createTerritoryScene(
         polygon.on("mouseout", () => callbacks.onPolityHover?.(null));
         baseGroup.addLayer(polygon);
         if (revealWhole) {
-          reveal(polygon, 0.95, 0.5 * dim, shape.outer);
-          if (animate) reveal(band, 0.5 * dim, 0);
+          reveal(polygon, 0.95, 0.5 * dim, shape.outer, switchScale, switchTiming());
+          if (animate || switching) reveal(band, 0.5 * dim, 0, undefined, 1, switchTiming());
         }
       }
       // 附加环：loss = 战争所失（虚线旧疆）；sea = 海域示意（只描边）。
@@ -1630,18 +1780,8 @@ export function createTerritoryScene(
     // 幂等收尾：所有类别标签统一分配屏幕位置与引线。
     finishLabels();
     applyGroupVisibility();
-    if (animate) {
-      if (periodSwitch) {
-        // 丢地级联：残影逐块错峰淡出；新朝领地统一压后 900ms 再长出。
-        leaving.forEach((item, i) => {
-          item.delay = i * 140;
-        });
-        entering.forEach((item, i) => {
-          item.delay = 900 + i * 120;
-        });
-      }
-      startTerritoryTransition([...leaving, ...entering], () => ghostGroup.clearLayers());
-    }
+    if (leaving.length > 0 && (animate || switching)) startGhostFade(leaving);
+    if (entering.length > 0 && (animate || switching)) startEnterTransition(entering);
   }
 
   /** 切期取景：把新朝代的整个疆域框进视口（按月推进不会调用）。 */
@@ -1693,9 +1833,10 @@ export function createTerritoryScene(
 
   return {
     setPeriod(period, month, animate) {
+      const periodSwitch = currentPeriod !== null && currentPeriod.id !== period.id;
       currentPeriod = period;
       currentMonth = month;
-      renderPeriod(period, month, animate);
+      renderPeriod(period, month, animate, { periodSwitch });
     },
     framePeriod,
     setWarState(activeWar, pastWars, month) {
@@ -1747,7 +1888,8 @@ export function createTerritoryScene(
     },
     destroy() {
       frontAnim?.stop();
-      stopTerritoryTransition();
+      finishGhostFade();
+      finishEnterTransition();
       refitObserver?.disconnect();
       map.off("zoomend");
       map.remove();
