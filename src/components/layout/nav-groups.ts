@@ -33,7 +33,7 @@ export interface NavLeaf {
 export interface NavGroup {
   /**
    * 只用于判定「当前分组」的路径，不在菜单里渲染链接。
-   * 兼容入口（如图谱预设图层、职官制度三个子视图）收敛成一个菜单条目后仍要高亮所属分组。
+   * 兼容入口（如图谱预设图层、制度专题与科举分节子路由）收敛成一个菜单条目后仍要高亮所属分组。
    */
   activePaths?: readonly string[];
   blurb: string;
@@ -47,8 +47,6 @@ export const NAV_GROUPS: readonly NavGroup[] = [
   {
     activePaths: [
       "/china/institutions/official-system",
-      "/china/officials/structure",
-      "/china/officials/grades",
       "/china/institutions/taxation",
       "/china/institutions/legal-code",
       "/china/institutions/examinations",
@@ -78,6 +76,18 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         highlights: ["沿革 / 职官树 / 品级三视图", "八朝官署与名录", "品秩礼制与章服"],
         label: "职官制度",
         to: "/china/officials",
+      },
+      {
+        dimensions: ["历史"],
+        highlights: ["立体从属树", "品秩阶梯", "清代章服实档"],
+        label: "职官图谱",
+        to: "/china/officials/structure",
+      },
+      {
+        dimensions: ["历史"],
+        highlights: ["立体品级树", "双朝同品并置", "名录与断面"],
+        label: "品级对照",
+        to: "/china/officials/grades",
       },
       {
         dimensions: ["历史"],
@@ -132,7 +142,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
   },
   {
     blurb:
-      "手艺与道路：二十项非遗是向内的传承，陆海丝路是向外的往来，两条线在唐宋交汇，也是这批内容最厚的一段。",
+      "手艺、道路与远洋：二十项非遗是向内的传承，陆海丝路是向外的往来，郑和下西洋把这两条线续到海上，从长江口一直铺到东非海岸；唐宋海贸到明代远航是这批内容最厚的一段。",
     id: "culture",
     items: [
       {
@@ -146,6 +156,18 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         highlights: ["陆上丝路", "海上丝路", "海疆经略"],
         label: "丝绸之路与海疆",
         to: "/silk-road",
+      },
+      {
+        dimensions: ["军事", "历史"],
+        highlights: ["1405—1433 七次远航", "航线地图自动轮播", "亚非港口串联"],
+        label: "郑和下西洋",
+        to: "/zhenghe",
+      },
+      {
+        dimensions: ["历史"],
+        highlights: ["纸 · 印 · 药 · 针四章", "古法工序拆解", "古今对照与演变时间线"],
+        label: "四大发明",
+        to: "/four-great-inventions",
       },
     ],
     label: "文化与交通",

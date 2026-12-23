@@ -107,7 +107,7 @@ Current public routes:
 | `/china/atlas/frontier` | 边疆治理预设图层（真实底图治所地图） |
 | `/china/territory-chronicle` | 历代疆域编年 · 卫星战争沙盘：夏至清 20 期编年推演（Leaflet 卫星底图 + 深色军事风，独立于 SVG 底图的图谱页） |
 | `/china/territory-sources` | 历代文献来源：按朝代铺开的正史 / 地理 / 博物馆档案链接总览，沙盘 header 有入口；与编年目录 ⓘ 内的文献共用 `chronicle-references.ts` |
-| `/china/officials` | 职官制度总目：把原先散在菜单里的近似入口收敛到一处，只收职官图谱与品级对照两个视图（各自保留完整页面）；两个视图页头都保留「返回职官制度」链接（`officials-back-link.tsx`）。官制的编年沿革**不在此另开页面**——它就是制度沿革里的官制专题 |
+| `/china/officials` | 职官制度总目：菜单里总目与职官图谱 / 品级对照两个视图各有入口，总目页做分发与读法说明（两个视图各自保留完整页面）；两个视图页头都保留「返回职官制度」链接（`officials-back-link.tsx`）。官制的编年沿革**不在此另开页面**——它就是制度沿革里的官制专题 |
 | `/china/officials/structure` | 职官图谱（原历代官制图谱）：单屏沉浸信息图页（页面不滚），朝代由 `?dynasty=<id>` 选择（官职制度=全高折叠立体树舞台；品级礼制=内部滚动的海报视图——阶梯金字塔、顶戴/朝服/俸禄全谱条带、补子、礼序、六项要义；清朝部分据《清朝官职制度》《九品十八级》两图重绘，岁俸实数与藩部设官据《清史稿·职官志》补正） |
 | `/china/officials/grades` | 品级对照（原品级纵横）：单屏沉浸立体品级树 + 五 tab 资料抽屉（立体树 · 族谱 · 阶梯 · 职系 · 断面） |
 | `/china/institutions` | 制度沿革索引（官制、赋役、律令、科举、礼制五专题，重定向到官制；官制的编年沿革即在此，不在职官制度下重复开页） |
@@ -186,7 +186,7 @@ The map is also directly navigable, beyond selection-driven focus. `map-view.ts`
 - Zoom is clamped to `[1, MAP_ZOOM_MAX=5]` relative to `ATLAS_VIEW.height`; symbol sizes compensate continuously with `1/sqrt(max(1, zoom))`.
 - Tests: `setViewTweenMs(0)` (exported from `map-view.ts`) makes target changes apply synchronously — the exact-viewBox assertions in `atlas-explorer.test.tsx` and the three page tests depend on it. `map-stage.test.tsx` mocks the frame's `getBoundingClientRect` and uses fake rAF wrapped in `act()`; `vi.advanceTimersByTime` outside `act()` silently loses the React updates. jsdom has no ResizeObserver and zero-size rects, so gestures there are pure-math tests.
 
-Current HTML resource slugs: `/ancient-china` (legacy, hidden from home), `/intangible-culture-heritage`, `/silk-road`, `/taiwan`, `/liberation-war`, `/siduchishui`.
+Current HTML resource slugs: `/ancient-china` (legacy, hidden from home), `/intangible-culture-heritage`, `/silk-road`, `/taiwan`, `/liberation-war`, `/siduchishui`, `/zhenghe`.
 
 The site's stated scope is 中国古代, but the HTML resources are not all 中国古代 material. 非遗 and 丝绸之路 are cultural-history topics that fit the frame. Four deliberate exceptions: `/taiwan` (geography plus modern history, 1895–1945 日治五十年), `/siduchishui` (四渡赤水 1935-01-19—05-09 Leaflet 十阶段战役沙盘：渡口、双方部队部署与行军路线、战况速报与兵力对比，可播放/拖动时间轴；原始 HTML 原样落在 `resources/html/siduchishui.html`，不做内容改写), `/liberation-war` (解放战争 1946–1951 3D sand-table: per-battle attack/defence lines, encirclement rings, breakthrough points and uprising/peaceful-liberation deployments on a height-mapped terrain, with a playable/scrubbable 1946–1951 timeline; built on the same real-borders / province-shape basemap as 丝绸之路 — note its base shapes and the `PROVINCES` outline are shared constants in `resources/html-data/liberation-war.json` extracted from `resources/html-data/silk-road.json`; keep them in sync if the basemap data changes. 海南岛战役 completes in 1950-05, 台湾 is marked as planned-but-not-executed; 新疆 1949-09 和平起义 / 1950-03 完成进驻、西藏 1951《十七条协议》后和平解放 are now in frame as 第五阶段 · 边疆归一 — before 1951-05-23 西藏 is a grey `fringe` province, then flips to CCP via a `CONTROL` entry), and the legacy 朝代浮岛 page (hidden from home). When adding a resource, decide explicitly whether it fits the 中国古代 frame. If it does not, either widen the framing in `README.md` / `index.html` metadata, or keep the resource but document the exception here — do not silently expand the site's meaning through a single page.
 

@@ -25,9 +25,24 @@ describe("<SiteMenu /> 维度化筛选", () => {
     expect(panel.querySelectorAll(".mega-col")).toHaveLength(5);
     expect(within(panel).getByRole("link", { name: /朝代时间长河/ })).toBeInTheDocument();
     expect(within(panel).getByRole("link", { name: /中华非遗技艺/ })).toBeInTheDocument();
-    // 三个近似名称的职官入口已收敛为一个总目
-    expect(within(panel).getByRole("link", { name: /职官制度/ })).toBeInTheDocument();
-    expect(within(panel).queryByRole("link", { name: /品级对照/ })).not.toBeInTheDocument();
+    // 职官总目与两个视图条目并列进菜单，与首页轮播口径一致
+    expect(within(panel).getByRole("link", { name: /职官制度/ })).toHaveAttribute(
+      "href",
+      "/china/officials",
+    );
+    expect(within(panel).getByRole("link", { name: /职官图谱/ })).toHaveAttribute(
+      "href",
+      "/china/officials/structure",
+    );
+    expect(within(panel).getByRole("link", { name: /品级对照/ })).toHaveAttribute(
+      "href",
+      "/china/officials/grades",
+    );
+    // 四大发明资源页补齐菜单叶子，与首页轮播口径一致
+    expect(within(panel).getByRole("link", { name: /四大发明/ })).toHaveAttribute(
+      "href",
+      "/four-great-inventions",
+    );
   });
 
   it("军事维度只留下归属军事的列与条目", () => {
@@ -35,10 +50,11 @@ describe("<SiteMenu /> 维度化筛选", () => {
 
     fireEvent.click(within(panel).getByRole("tab", { name: "军事" }));
 
-    expect(panel.querySelectorAll(".mega-col")).toHaveLength(4);
+    expect(panel.querySelectorAll(".mega-col")).toHaveLength(5);
     expect(within(panel).getByRole("link", { name: /解放战争沙盘/ })).toBeInTheDocument();
     expect(within(panel).getByRole("link", { name: /四渡赤水交互沙盘/ })).toBeInTheDocument();
     expect(within(panel).getByRole("link", { name: /朝代政策/ })).toBeInTheDocument();
+    expect(within(panel).getByRole("link", { name: /郑和下西洋/ })).toBeInTheDocument();
     expect(within(panel).queryByRole("link", { name: /中华非遗技艺/ })).not.toBeInTheDocument();
     expect(within(panel).queryByRole("link", { name: /科举与仕途/ })).not.toBeInTheDocument();
   });
