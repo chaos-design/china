@@ -1,0 +1,459 @@
+/* 班超 · 出使西域全流程 —— 页面 chrome 与地图停靠点。
+   深色变量与 Leaflet 暗色覆写随 .tch-root（territory-chronicle.css）带入，
+   本页只加 tchj- 前缀，不泄漏全局。字号沿用 tch 体系（14/12/11/10/9），
+   不另起 ad-hoc 字号。 */
+
+.tchj-root {
+  min-height: 0;
+}
+
+/* ---------- header ---------- */
+.tchj-header {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--tch-panel);
+  border-bottom: 1px solid var(--tch-border);
+}
+.tchj-header-left {
+  min-width: 0;
+}
+.tchj-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--tch-text);
+}
+.tchj-sub {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: var(--tch-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tchj-header-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* ---------- body：地图列 + 右详栏 ---------- */
+.tchj-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.tchj-map-col {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+.tchj-map {
+  position: absolute;
+  inset: 0;
+}
+
+/* 左上浮动读数卡：阶段 · 第 N/14 · 年·站名（同编年「读数章」口径） */
+.tchj-readout {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 800;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: color-mix(in srgb, var(--tch-panel) 88%, transparent);
+  border: 1px solid var(--tch-border);
+  border-radius: 8px;
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+}
+.tchj-readout-phase {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--tch-text);
+}
+.tchj-readout-idx {
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--tch-accent);
+  letter-spacing: 1px;
+}
+.tchj-readout-stop {
+  font-size: 12px;
+  color: var(--tch-text);
+}
+
+/* 左下播放 dock（同编年播放行：无「速度」文字，倍速裸排 chip） */
+.tchj-controls {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 800;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  background: color-mix(in srgb, var(--tch-panel) 88%, transparent);
+  border: 1px solid var(--tch-border);
+  border-radius: 8px;
+  backdrop-filter: blur(6px);
+}
+.tchj-btn {
+  width: 30px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--tch-text);
+  background: transparent;
+  border: 1px solid var(--tch-border);
+  border-radius: 6px;
+  cursor: pointer;
+  padding: 0;
+}
+.tchj-btn:hover {
+  border-color: var(--tch-blue);
+}
+.tchj-btn.is-primary {
+  width: auto;
+  min-width: 52px;
+  font-size: 12px;
+  background: var(--tch-accent);
+  border-color: var(--tch-accent);
+  color: #16090a;
+  font-weight: 700;
+}
+.tchj-progress {
+  width: 88px;
+  height: 4px;
+  margin: 0 4px;
+  background: var(--tch-border);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.tchj-progress i {
+  display: block;
+  height: 100%;
+  background: var(--tch-accent);
+  transition: width 0.3s ease;
+}
+.tchj-speed {
+  width: 34px;
+  height: 26px;
+  font-size: 11px;
+  color: var(--tch-muted);
+  background: transparent;
+  border: 1px solid var(--tch-border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.tchj-speed.is-active {
+  color: var(--tch-text);
+  border-color: var(--tch-blue);
+  background: color-mix(in srgb, var(--tch-blue) 14%, transparent);
+}
+
+/* 右下「看全程」 */
+.tchj-fit {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 800;
+  font-size: 11px;
+  padding: 5px 12px;
+  color: var(--tch-text);
+  background: color-mix(in srgb, var(--tch-panel) 88%, transparent);
+  border: 1px solid var(--tch-border);
+  border-radius: 6px;
+  backdrop-filter: blur(6px);
+  cursor: pointer;
+}
+.tchj-fit:hover {
+  border-color: var(--tch-blue);
+}
+.tchj-fit:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* ---------- 地图停靠点（tchj-stop / tchj-offmap，挂在 620 pane） ---------- */
+.tchj-stop {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.tchj-stop-disc {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-size: 9px;
+  font-weight: 700;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+.tchj-stop.is-past .tchj-stop-disc {
+  transform: scale(0.8);
+  background: color-mix(in srgb, var(--tch-bg) 80%, transparent);
+  border: 1.5px solid var(--tch-muted);
+  color: var(--tch-muted);
+}
+.tchj-stop.is-future .tchj-stop-disc {
+  width: 12px;
+  height: 12px;
+  background: transparent;
+  border: 1.5px dashed color-mix(in srgb, var(--tch-muted) 75%, transparent);
+  color: var(--tch-muted);
+}
+.tchj-stop.is-current .tchj-stop-disc {
+  width: 26px;
+  height: 26px;
+  font-size: 11px;
+  background: var(--tch-accent);
+  border: 2px solid #fff;
+  color: #1a0e0c;
+  box-shadow: 0 0 0 0 rgba(255, 92, 71, 0.55);
+  animation: tchj-pulse 1.6s ease-out infinite;
+}
+@keyframes tchj-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(255, 92, 71, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 12px rgba(255, 92, 71, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 92, 71, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tchj-stop.is-current .tchj-stop-disc {
+    animation: none;
+  }
+}
+
+/* 当前停靠点标签：点右侧的小 chip（地名 · 年） */
+.tchj-stop-label {
+  padding: 2px 7px;
+  background: color-mix(in srgb, var(--tch-bg) 84%, transparent);
+  border: 1px solid var(--tch-border);
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--tch-text);
+  backdrop-filter: blur(4px);
+}
+.tchj-py {
+  font-size: 9px;
+  font-style: italic;
+  color: var(--tch-accent-2);
+  margin-left: 1px;
+}
+.tchj-offmap {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 2px 7px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--tch-accent-2);
+  background: color-mix(in srgb, var(--tch-bg) 84%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tch-accent-2) 55%, transparent);
+  border-radius: 5px;
+  white-space: nowrap;
+}
+.tchj-offmap.is-dim {
+  color: var(--tch-muted);
+  border-color: var(--tch-border);
+}
+
+/* ---------- 右详栏 ---------- */
+.tchj-detail {
+  flex: 0 0 380px;
+  max-width: 42%;
+  min-width: 0;
+  overflow-y: auto;
+  background: var(--tch-panel);
+  border-left: 1px solid var(--tch-border);
+  scrollbar-color: transparent transparent;
+}
+.tchj-detail section {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--tch-border);
+}
+.tchj-detail section:last-child {
+  border-bottom: none;
+}
+
+.tchj-stop-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.tchj-stop-num {
+  font-size: 28px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--tch-accent);
+  line-height: 1;
+}
+.tchj-stop-year {
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--tch-text);
+  background: var(--tch-panel-2);
+  border: 1px solid var(--tch-border);
+  border-radius: 4px;
+  padding: 2px 6px;
+}
+.tchj-stop-phase {
+  font-size: 11px;
+  color: var(--tch-muted);
+}
+.tchj-stop-title {
+  margin: 8px 0 6px;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--tch-text);
+}
+.tchj-stop-summary {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--tch-accent-2);
+}
+.tchj-stop-narrative {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--tch-text);
+}
+.tchj-stop-quote {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--tch-muted);
+  background: var(--tch-panel-2);
+  border-left: 2px solid var(--tch-blue);
+  border-radius: 0 4px 4px 0;
+}
+.tchj-stop-source {
+  margin: 8px 0 0;
+  font-size: 11px;
+  color: var(--tch-muted);
+  font-variant-numeric: tabular-nums;
+}
+.tchj-stop-mappnote {
+  margin: 6px 0 0;
+  font-size: 11px;
+  color: var(--tch-accent-2);
+}
+
+.tchj-stop-list {
+  display: block;
+}
+.tchj-stop-row {
+  display: grid;
+  grid-template-columns: 20px 44px 1fr;
+  align-items: baseline;
+  width: 100%;
+  padding: 7px 10px;
+  font-size: 12px;
+  color: var(--tch-text);
+  background: transparent;
+  border: none;
+  border-left: 2px solid transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.tchj-stop-row:hover {
+  background: var(--tch-panel-2);
+}
+.tchj-stop-row.is-current {
+  border-left-color: var(--tch-accent);
+  background: color-mix(in srgb, var(--tch-accent) 9%, transparent);
+  font-weight: 700;
+}
+.tchj-stop-row.is-past {
+  color: var(--tch-muted);
+}
+.tchj-stop-row-idx {
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--tch-muted);
+}
+.tchj-stop-row.is-current .tchj-stop-row-idx {
+  color: var(--tch-accent);
+}
+.tchj-stop-row-year {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--tch-muted);
+}
+.tchj-stop-row-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tchj-epilogue h3,
+.tchj-reading h3 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: var(--tch-muted);
+}
+.tchj-epilogue p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--tch-text);
+}
+.tchj-reading ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.tchj-reading li {
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--tch-muted);
+}
+
+/* 窄屏：详栏下移成底抽屉，地图保持主导 */
+@media (max-width: 960px) {
+  .tchj-body {
+    flex-direction: column;
+  }
+  .tchj-map-col {
+    flex: 1 1 auto;
+  }
+  .tchj-detail {
+    flex: 0 0 auto;
+    max-height: 40vh;
+    border-left: none;
+    border-top: 1px solid var(--tch-border);
+  }
+}
