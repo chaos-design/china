@@ -332,6 +332,30 @@ describe("chronicle data invariants", () => {
     }
   }, 60_000); // buildPolitySpecs 走陆地掩模求交 + 圆滑，重载 / 开 coverage 时易超默认 20s，给足余量
 
+  it("金 appears in the beisong period from 1115 and takes over Liao and Song", () => {
+    const period = getChroniclePeriod("beisong");
+    // 建国前无金；联金灭辽（1123—1125）与靖康之变（1126—1127）期间金在图上。
+    expect(buildPolitySpecs(period, toMonthIndex(1105, 1)).map((s) => s.name)).not.toContain("金");
+    const forYear = (year: number) => buildPolitySpecs(period, toMonthIndex(year, 6));
+    expect(forYear(1123).map((s) => s.name)).toContain("金");
+    expect(forYear(1123).map((s) => s.name)).toContain("辽");
+    // 1125 灭辽、1127 灭北宋后，二者疆域归于金
+    expect(forYear(1126).map((s) => s.name)).not.toContain("辽");
+    expect(forYear(1128).map((s) => s.name)).toEqual(["金", "西夏", "大理"]);
+  }, 180_000); // 单用例内连跑 5 次 buildPolitySpecs，coverage 插桩后易超默认 60s
+
+  it("yuan ring includes the Xuanzheng Yuan Tibetan plateau west of Chengdu", () => {
+    const ring = ringOf("yuan", "yuan-empire");
+    for (const ll of [
+      [91.1, 29.65], // 拉萨
+      [88.0, 28.9], // 宣政院辖地治所
+      [94.0, 30.0],
+      [82.0, 31.5],
+    ] as const) {
+      expect(insideRing(ll, ring), `宣政院辖地 ${ll} 应在元朝疆域内`).toBe(true);
+    }
+  });
+
   it("menggu 1206 ring spans the Mongolian plateau without taking Yanjing yet", () => {
     const ring = ringOf("nansong-jin", "menggu-1206");
     for (const ll of [
@@ -523,7 +547,7 @@ describe("chronicle data invariants", () => {
       "dongjin-shiliuguo": 2,
       nanbeichao: 3,
       "wudai-shiguo": 9,
-      beisong: 4,
+      beisong: 5,
       "nansong-jin": 5,
       ming: 5,
     };

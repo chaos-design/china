@@ -191,7 +191,7 @@ export const TERRITORY_PATCHES: Record<string, readonly TerritoryPatch[]> = {
       year: 1141,
       month: 3,
       fromPolityId: "nansong",
-      toPolityId: null,
+      toPolityId: "jin-1206",
       fromName: "金",
       ring: [
         [114.0, 34.0],
@@ -200,7 +200,7 @@ export const TERRITORY_PATCHES: Record<string, readonly TerritoryPatch[]> = {
         [115.0, 32.5],
         [114.0, 34.0],
       ],
-      note: "绍兴和议，宋淮北之地入金（虚线旧疆）。",
+      note: "绍兴和议，宋淮北之地入金，与金南界相接，不在淮河沿线留出无主空洞。",
     },
     {
       id: "xihe-ceded-jin",

@@ -14,7 +14,7 @@ import {
   type LabelObstacle,
   placeMapLabels,
 } from "./map-label-layout";
-import { diffPolygons, type Polygon, pointInPolygon } from "./territory-geometry";
+import { type Polygon, pointInPolygon, subtractPolygons } from "./territory-geometry";
 import type { DefenseSpec, ShapeSpec } from "./territory-overlays";
 import {
   buildCapitalSpecs,
@@ -546,27 +546,6 @@ function polygonsToShapes(polygons: readonly Polygon[]): ShapeSpec[] {
     }));
 }
 
-/** 以包围盒中心为锚点缩放环，给新并入的疆域一个「向外长出」的过渡起点。 */
-function scaleRingFromCenter(
-  ring: Array<[number, number]>,
-  factor: number,
-): Array<[number, number]> {
-  if (ring.length === 0 || factor === 1) return ring;
-  let minLat = 90;
-  let maxLat = -90;
-  let minLng = 180;
-  let maxLng = -180;
-  for (const [lat, lng] of ring) {
-    minLat = Math.min(minLat, lat);
-    maxLat = Math.max(maxLat, lat);
-    minLng = Math.min(minLng, lng);
-    maxLng = Math.max(maxLng, lng);
-  }
-  const lat = (minLat + maxLat) / 2;
-  const lng = (minLng + maxLng) / 2;
-  return ring.map(([a, b]) => [lat + (a - lat) * factor, lng + (b - lng) * factor]);
-}
-
 /**
  * 缓慢沿进攻路线移动的前锋军旗（与箭头尖端异色，避免混淆）。
  * 旗面 = 燕尾战旗，颜色取自 --front-color；旗杆独立浅色，保证暗底可读。
@@ -744,9 +723,6 @@ export function createTerritoryScene(
     toOpacity: number;
     fromFill: number;
     toFill: number;
-    /** 新块最终顶点：给出时按 fromScale → 1 插值，表达「逐渐占下这块地」。 */
-    ring?: Array<[number, number]>;
-    fromScale?: number;
     startedAt: number;
     delay: number;
     duration: number;
@@ -757,19 +733,27 @@ export function createTerritoryScene(
   let enterFrame = 0;
   /** 最近一次换朝动画的起始时刻（ms）；0 = 当前没有换朝动画。 */
   let periodSwitchAt = 0;
-  const ENTER_DURATION = 1600;
-  /** 换朝：旧疆逐块淡出（错峰）→ 新朝疆域从中心缩小态逐个长出（错峰）。 */
-  const SWITCH_LEAVE_DURATION = 1300;
-  const SWITCH_LEAVE_STAGGER = 70;
-  const SWITCH_ENTER_DELAY = 360;
-  const SWITCH_ENTER_STAGGER = 90;
-  const SWITCH_ENTER_DURATION = 1700;
-  const SWITCH_FROM_SCALE = 0.55;
-  const SWITCH_WINDOW = SWITCH_ENTER_DELAY + 5 * SWITCH_ENTER_STAGGER + SWITCH_ENTER_DURATION;
+  /** 最近一次期内疆域变化的起始时刻（ms）；缩放重排时据此续播，不重头开始。 */
+  let enterAnchorAt = 0;
+  /** 期内疆域变化（区域取得 / 丢失）的淡入淡出时长。 */
+  const ENTER_DURATION = 1200;
+  /** 换朝：按同色区域差集做本体交叉淡入淡出，不做任何几何缩放。 */
+  const SWITCH_DURATION = 1800;
+  /** 自西向东的错峰总跨度：读起来像区域逐块易手，而非整块同时闪换。 */
+  const SWITCH_STAGGER_SPAN = 360;
+  const SWITCH_WINDOW = SWITCH_STAGGER_SPAN + SWITCH_DURATION;
 
   // easeInOutCubic：起步慢、中段快、收住缓；easeOutCubic：入场快出、尾段收住。
   const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
   const easeOut = (t: number) => 1 - (1 - t) ** 3;
+
+  /** 按区域所处的经度给一个自西向东的错峰延迟（ms），同一块地的旧疆与新疆同步交接。 */
+  function regionDelay(shape: ShapeSpec, span: number): number {
+    let sumLng = 0;
+    for (const [, lng] of shape.outer) sumLng += lng;
+    const lng = sumLng / Math.max(1, shape.outer.length);
+    return Math.max(0, Math.min(1, (lng - 75) / 70)) * span;
+  }
 
   function finishGhostFade(): void {
     if (ghostFrame) window.cancelAnimationFrame(ghostFrame);
@@ -819,7 +803,6 @@ export function createTerritoryScene(
     enterFrame = 0;
     for (const item of enterItems) {
       item.layer.setStyle({ opacity: item.toOpacity, fillOpacity: item.toFill });
-      if (item.ring) (item.layer as L.Polygon).setLatLngs(item.ring);
     }
     enterItems = [];
   }
@@ -830,7 +813,6 @@ export function createTerritoryScene(
       finishEnterTransition();
       for (const item of items) {
         item.layer.setStyle({ opacity: item.toOpacity, fillOpacity: item.toFill });
-        if (item.ring) (item.layer as L.Polygon).setLatLngs(item.ring);
       }
       return;
     }
@@ -851,12 +833,6 @@ export function createTerritoryScene(
           continue;
         }
         const k = easeOut(t);
-        if (item.ring && item.fromScale != null) {
-          const scale = item.fromScale + (1 - item.fromScale) * k;
-          (item.layer as L.Polygon).setLatLngs(
-            scale < 0.999 ? scaleRingFromCenter(item.ring, scale) : item.ring,
-          );
-        }
         item.layer.setStyle({
           opacity: item.fromOpacity + (item.toOpacity - item.fromOpacity) * k,
           fillOpacity: item.fromFill + (item.toFill - item.fromFill) * k,
@@ -1120,8 +1096,10 @@ export function createTerritoryScene(
     // 读起来是「王朝更替」而不是「地图一下变成另一个朝代」。
     const periodSwitch = options.periodSwitch === true;
     const preserve = options.preserveTransition === true;
-    if (!preserve) finishEnterTransition();
-    if (periodSwitch) finishGhostFade();
+    if (!preserve) {
+      finishEnterTransition();
+      enterAnchorAt = now;
+    }
     if (periodSwitch && animate && !prefersReducedMotion()) periodSwitchAt = now;
     // 换朝动画进行中（含被缩放 / 重排触发的重建）：新朝疆域沿同一时间轴继续长出。
     const liveSwitch =
@@ -1130,23 +1108,45 @@ export function createTerritoryScene(
       ? animate && !prefersReducedMotion()
       : liveSwitch && (animate || preserve);
     if (!switching && !liveSwitch) periodSwitchAt = 0;
-    const switchTimingFor = (index: number) =>
-      switching
-        ? {
-            startedAt: periodSwitchAt,
-            delay: SWITCH_ENTER_DELAY + index * SWITCH_ENTER_STAGGER,
-            duration: SWITCH_ENTER_DURATION,
-          }
-        : undefined;
+    /** 换朝时按区块经度错峰；期内变化按区块经度小幅错峰，保证同一块地旧淡出、新淡入同步。 */
+    const timingFor = (shape: ShapeSpec) => {
+      const span = switching ? SWITCH_STAGGER_SPAN : 120;
+      const delay = regionDelay(shape, span);
+      return switching
+        ? { startedAt: periodSwitchAt, delay, duration: SWITCH_DURATION }
+        : { startedAt: enterAnchorAt || now, delay, duration: ENTER_DURATION };
+    };
     const leaving: GhostTransition[] = [];
     const entering: EnterTransition[] = [];
-    /** 新块从自身中心收缩起步，配合透明度渐显，扩张有「长出来」的质感。 */
+    const fadeOut = (
+      color: string,
+      shape: ShapeSpec,
+      timing: { startedAt: number; delay: number; duration: number },
+    ): void => {
+      const polygon = L.polygon([shape.outer, ...shape.holes], {
+        color,
+        weight: 1.2,
+        opacity: 0.95,
+        fillColor: color,
+        fillOpacity: 0.5,
+        interactive: false,
+        className: "tch-territory is-leaving",
+      }).addTo(ghostGroup);
+      leaving.push({
+        layer: polygon,
+        fromOpacity: 0.95,
+        toOpacity: 0,
+        fromFill: 0.5,
+        toFill: 0,
+        startedAt: timing.startedAt + timing.delay,
+        duration: timing.duration,
+      });
+    };
+    /** 只改进退透明度，不改顶点：疆域在终态几何上淡入，杜绝缩放跳动与接缝抖动。 */
     const reveal = (
       layer: L.Polygon | L.Polyline,
       opacity: number,
       fillOpacity: number,
-      ring?: Array<[number, number]>,
-      fromScale = 0.82,
       timing?: { startedAt: number; delay: number; duration: number },
     ): void => {
       if (!timing && !animate) return;
@@ -1155,8 +1155,6 @@ export function createTerritoryScene(
       const duration = timing?.duration ?? ENTER_DURATION;
       const progress = Math.max(0, Math.min(1, (now - startedAt - delay) / duration));
       const k = easeOut(progress);
-      const scale = (fromScale ?? 0.82) + (1 - (fromScale ?? 0.82)) * k;
-      if (ring) layer.setLatLngs(scale < 0.999 ? scaleRingFromCenter(ring, scale) : ring);
       if (k <= 0) layer.setStyle({ opacity: 0, fillOpacity: 0 });
       else layer.setStyle({ opacity: opacity * k, fillOpacity: fillOpacity * k });
       entering.push({
@@ -1165,8 +1163,6 @@ export function createTerritoryScene(
         toOpacity: opacity,
         fromFill: 0,
         toFill: fillOpacity,
-        ring,
-        fromScale,
         startedAt,
         delay,
         duration,
@@ -1298,72 +1294,51 @@ export function createTerritoryScene(
       color: polity.color,
       shapes: polity.polygons,
     }));
-    const previousById = new Map(previousPolities.map((entry) => [entry.id, entry]));
-    /** 战争 / 外交推进时真正新增的面：单独叠一层渐显，代替整块疆域缩放。 */
-    const addedPatches: Array<{ color: string; shapes: ShapeSpec[] }> = [];
-    const fadeOut = (
-      color: string,
-      shapes: readonly ShapeSpec[],
-      fromOpacity: number,
-      fromFill: number,
-      timing?: { startedAt: number; duration: number },
-    ) => {
-      for (const shape of shapes) {
-        const polygon = L.polygon([shape.outer, ...shape.holes], {
-          color,
-          weight: 1.2,
-          opacity: fromOpacity,
-          fillColor: color,
-          fillOpacity: fromFill,
-          dashArray: "3 5",
-          interactive: false,
-          className: "tch-territory is-leaving",
-        }).addTo(ghostGroup);
-        leaving.push({
-          layer: polygon,
-          fromOpacity,
-          toOpacity: 0,
-          fromFill,
-          toFill: 0,
-          startedAt: timing?.startedAt ?? now,
-          duration: timing?.duration ?? 1400,
-        });
+    /**
+     * 同色区域差集：与「按政权 id 配对」不同，跨朝时政权 id 全变（北宋→南宋、
+     * 辽→金），但疆域颜色常沿用，同色区域完全静止；只有真正易色 / 增减的地块
+     * 才做旧色淡出 + 新色淡入的本体交叉渐变，不缩放、不闪跳。
+     */
+    const groupByColor = (entries: typeof nextPolities) => {
+      const map = new Map<string, Polygon[]>();
+      for (const entry of entries) {
+        const list = map.get(entry.color) ?? [];
+        for (const shape of entry.shapes) list.push(shapeToPolygon(shape));
+        map.set(entry.color, list);
       }
+      return map;
     };
-    // 换朝时旧疆逐块错峰淡出（每块晚 70ms 起步），读作「旧朝逐地丢失」。
-    const leaveTiming = () => ({
-      startedAt: now + leaving.length * SWITCH_LEAVE_STAGGER,
-      duration: SWITCH_LEAVE_DURATION,
-    });
-    if (animate) {
+    const prevByColor = groupByColor(previousPolities);
+    const nextByColor = groupByColor(nextPolities);
+    /** 每个政权当期「新增 / 易色」的地块，按经度错峰淡入；同色未变区域完全静止。 */
+    const enteringByPolity = new Map<string, Array<{ shape: ShapeSpec; whole: boolean }>>();
+    if (animate || switching) {
       for (const next of nextPolities) {
-        const previous = previousById.get(next.id);
-        // 新登场的政权没有「上一帧」：整块入口仍用缩放 reveal，避免凭空出现。
-        if (!previous) continue;
-        const { added, removed } = diffPolygons(
-          previous.shapes.map(shapeToPolygon),
-          next.shapes.map(shapeToPolygon),
-        );
-        fadeOut(
-          previous.color,
-          polygonsToShapes(removed),
-          0.55,
-          0.18,
-          periodSwitch ? leaveTiming() : undefined,
-        );
-        const addedShapes = polygonsToShapes(added);
-        if (addedShapes.length > 0) addedPatches.push({ color: next.color, shapes: addedShapes });
+        const prevSame = prevByColor.get(next.color) ?? [];
+        const pieces: Array<{ shape: ShapeSpec; whole: boolean }> = [];
+        for (const shape of next.shapes) {
+          const poly = shapeToPolygon(shape);
+          const gained = subtractPolygons([poly], prevSame);
+          const ratio = gained.length
+            ? gained.reduce((sum, p) => sum + shapeArea(p[0]), 0) /
+              Math.max(1e-6, shapeArea(poly[0]))
+            : 0;
+          if (ratio > 0.98) pieces.push({ shape, whole: true });
+          else if (ratio > 0.002) {
+            pieces.push(
+              ...polygonsToShapes(gained).map((patch) => ({ shape: patch, whole: false })),
+            );
+          }
+        }
+        enteringByPolity.set(next.id, pieces);
       }
-      // 被吞并 / 退出本期视野的政权：整块作为残影淡出。
+      // 上一帧中不再由同色政权覆盖的地块：按经度错峰淡出，与对应新色地块同步交接。
       for (const previous of previousPolities) {
-        if (nextPolities.some((next) => next.id === previous.id)) continue;
-        fadeOut(
-          previous.color,
-          previous.shapes,
-          0.55,
-          0.18,
-          periodSwitch ? leaveTiming() : undefined,
-        );
+        const nextSame = nextByColor.get(previous.color) ?? [];
+        const lost = subtractPolygons(previous.shapes.map(shapeToPolygon), nextSame);
+        for (const shape of polygonsToShapes(lost)) {
+          fadeOut(previous.color, shape, timingFor(shape));
+        }
       }
     }
     // 羁縻 / 藩属范围先铺在最底层：只描边不填充，实控疆域压在上面，不再叠出深色。
@@ -1394,7 +1369,6 @@ export function createTerritoryScene(
       );
     }
     for (const polity of politySpecs) {
-      const polityIndex = politySpecs.indexOf(polity);
       const late = lateFade > 0;
       // 同一政权只保留「核心」注记：各附加环/故地不再逐块重画同名文字，
       // 读图时一个政权一个核心标签，旧疆悬停可查。去重键按归属名归一
@@ -1414,12 +1388,11 @@ export function createTerritoryScene(
         : lightenHex(polity.color, 0.2);
       const lineColor = darkenHex(fillColor, 0.42);
       const dim = late ? 1 - lateFade * 0.22 : 1;
-      // 只有首次登场的政权整块生长；已有政权的疆域变化只让差集块渐显，
-      // 不再把整块疆域按比例缩放（那会让未变化的国土也跟着「跳动」）。
-      // 换朝动画进行中则所有新政权都沿同一时间轴继续生长（缩小态 → 终态）。
-      const revealWhole = switching || !previousById.has(polity.id);
-      const switchScale = switching ? SWITCH_FROM_SCALE : 0.82;
-      const switchTiming = () => switchTimingFor(polityIndex);
+      // 每块疆域按「同色差集」决定是否淡入：同色未变区域完全静止，
+      // 新增 / 易色区域在终态几何上淡入，与旧色残影同步交接，不做任何缩放。
+      const enteringPieces = enteringByPolity.get(polity.id) ?? [];
+      const wholePieces = new Set(enteringPieces.filter((p) => p.whole).map((p) => p.shape));
+      const patchPieces = enteringPieces.filter((p) => !p.whole).map((p) => p.shape);
       const hoverInfo: PolityHoverInfo = {
         polityId: polity.id,
         name: polity.name,
@@ -1454,10 +1427,26 @@ export function createTerritoryScene(
         polygon.on("mouseover", () => callbacks.onPolityHover?.(hoverInfo));
         polygon.on("mouseout", () => callbacks.onPolityHover?.(null));
         baseGroup.addLayer(polygon);
-        if (revealWhole) {
-          reveal(polygon, 0.95, 0.5 * dim, shape.outer, switchScale, switchTiming());
-          if (animate || switching) reveal(band, 0.5 * dim, 0, undefined, 1, switchTiming());
+        if (wholePieces.has(shape) && (animate || switching)) {
+          const timing = timingFor(shape);
+          reveal(polygon, 0.95, 0.5 * dim, timing);
+          reveal(band, 0.5 * dim, 0, timing);
         }
+      }
+      // 局部扩张（同色政权新得一小块）：在既有疆域上叠一层提亮面淡入，
+      // 不整块重绘，未变化国土保持静止。
+      for (const shape of animate || switching ? patchPieces : []) {
+        const color = lightenHex(polity.color, 0.18);
+        const layer = L.polygon([shape.outer, ...shape.holes], {
+          color: darkenHex(color, 0.2),
+          weight: 1.6,
+          opacity: 0,
+          fillColor: color,
+          fillOpacity: 0,
+          interactive: false,
+          className: "tch-territory is-gain",
+        }).addTo(baseGroup);
+        reveal(layer, 0.9, 0.42, timingFor(shape));
       }
       // 附加环：loss = 战争所失（虚线旧疆）；sea = 海域示意（只描边）。
       // 岛屿 / 战争所得已并入 polygons（gains 另叠高亮）；「故地」文字见 marks。
@@ -1541,22 +1530,6 @@ export function createTerritoryScene(
         );
       }
     }
-    // 新增疆域：在既有色面上叠一层提亮面并渐显，读作「这一块是新占的」。
-    for (const patch of addedPatches) {
-      const color = lightenHex(patch.color, 0.18);
-      for (const shape of patch.shapes) {
-        const layer = L.polygon([shape.outer, ...shape.holes], {
-          color: darkenHex(color, 0.2),
-          weight: 1.6,
-          opacity: 0,
-          fillColor: color,
-          fillOpacity: 0,
-          interactive: false,
-          className: "tch-territory is-gain",
-        }).addTo(baseGroup);
-        reveal(layer, 0.9, 0.42);
-      }
-    }
     previousPolities = nextPolities;
 
     // 起义军 / 割据势力地盘：默认朱色（起义）/紫色（割据）虚线环；势力自带
@@ -1576,7 +1549,7 @@ export function createTerritoryScene(
           interactive: false,
           className: "tch-territory is-uprising-zone",
         }).addTo(baseGroup);
-        reveal(polygon, 0.9, 0.18, shape.outer, 0.9);
+        reveal(polygon, 0.9, 0.18, timingFor(shape));
       }
       // 只标注归属，不叠「割据 / ▲」等定性前缀；字号缩放至次级注记，避免压过政权的标签。
       const zoneText = zone.name;
