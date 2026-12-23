@@ -13,6 +13,7 @@
   - `/imperial-exam/*.jpg` —— 科举真实馆藏影像（贡院、金榜、状元卷、夹带实物等，来自 Wikimedia Commons）
   - `/heritage/*.jpg` —— 非遗手艺实拍图
   - `/taiwan/*.jpg` —— 台湾专题影像（Wikimedia Commons / Wellcome Collection）
+  - `/territory-chronicle/*.jpg` —— 历代疆域编年各朝代全疆域图（历史地图全图压缩版，谭其骧口径的示意范围，非实测边界；编年页右栏「打开大图」预览）
   - `/chaos.png`、`/favicon.ico` —— 站点图标
 - 每个内容页内部都带「资料出处」区块；存在争议的数字均以区间并附争议说明，不做单点值表述。
 
@@ -33,6 +34,8 @@
   - `/china/imperial-exam/dynasties` —— 历代官途：先秦至清八朝的入仕途径、晋升机制、科场名人与正史本传履历样本；
   - `/china/imperial-exam/compare` —— 对照一览：八朝官途横向对照表与逐朝出处。
 - <https://china.chaosmic.cn/china/sunzi-bingfa> —— 孙子兵法沙盘：三十六计每计四幕机理推演（布势/示形/决胜/收局），史籍三役（桂陵、柏举、马陵）用可考战史复原；明确标注只有桂陵之战是「围魏救赵」出处，机理图不冒充史实战斗、不给兵力实数。
+- <https://china.chaosmic.cn/china/territory-chronicle> —— 历代疆域编年·卫星战争沙盘：夏至清（至 1912）二十期编年推演，Leaflet 卫星底图上按月推进疆域、战争、君主与暴乱；全部边界为谭其骧《中国历史地图集》口径的**示意**范围，非实测；右栏朝代旁「打开大图」可预览各朝全疆域历史地图。
+- <https://china.chaosmic.cn/china/territory-sources> —— 历代文献来源：按朝代铺开的正史 / 地理 / 博物馆档案链接总览。
 
 ### HTML 专题资源（`iframe` 隔离渲染的独立文档）
 
