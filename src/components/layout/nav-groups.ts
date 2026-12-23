@@ -136,6 +136,12 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         label: "历代疆域编年",
         to: "/china/territory-chronicle",
       },
+      {
+        dimensions: ["历史"],
+        highlights: ["14 站全流程", "累计路线推演", "东汉疆域断面"],
+        label: "班超·西域之旅",
+        to: "/china/ban-chao-journey",
+      },
     ],
     label: "疆域与民族",
     mapZone: "north",
