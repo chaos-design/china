@@ -59,6 +59,10 @@ export const RARE_PINYIN: Record<string, string> = {
   鬻: "yù",
   匐: "fú",
   匍: "pú",
+  鄯: "shàn",
+  阗: "tián",
+  龟: "qiū",
+  兹: "cí",
 };
 
 /** 名字中的生僻字读音（按出现顺序去重，不再重复原字）。 */
