@@ -127,6 +127,9 @@ export interface TerritorySceneCallbacks {
 }
 
 export interface TerritoryScene {
+  /** 底层 Leaflet map：同页自建的常驻图层（如旅程停靠点 / 路线）经此挂载，
+   *  不进入场景的 per-period 重建，场景 destroy 时随 map 一起销毁。 */
+  readonly map: L.Map;
   /** 按月份重建控制图；只有控制状态变化时才需要调用（由 React 侧去重）。 */
   setPeriod(period: ChroniclePeriod, month: number, animate: boolean): void;
   /** 切期时把整个朝代疆域框进取景；animate=true 走平滑飞行，首帧瞬时定位。 */
@@ -1805,6 +1808,7 @@ export function createTerritoryScene(
   callbacks.onReady?.();
 
   return {
+    map,
     setPeriod(period, month, animate) {
       const periodSwitch = currentPeriod !== null && currentPeriod.id !== period.id;
       currentPeriod = period;

@@ -1,0 +1,264 @@
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { BAN_CHAO_EPILOGUE, BAN_CHAO_PHASES, BAN_CHAO_STOPS } from "./ban-chao-journey-data";
+import { createJourneyLayers, type JourneyLayers } from "./ban-chao-journey-scene";
+import { periodStartMonth } from "./chronicle-time";
+import { createTerritoryScene, type TerritoryScene } from "./leaflet-scene";
+import { RareName } from "./rare-pinyin";
+import { getChroniclePeriod } from "./registry";
+import "./territory-chronicle.css";
+import "./ban-chao-journey.css";
+
+/**
+ * 班超 · 出使西域全流程（73 — 101 AD）。
+ *
+ * 一张常驻地图 + 14 个停靠点的「故事播放页」：底图是疆域编年同一套
+ * Leaflet 卫星场景（东汉断面，`getChroniclePeriod("dong-han")`），旅程停靠点
+ * 与累计路线挂在独立 pane（ban-chao-journey-scene），切停靠点只换月与图层、
+ * 不重挂载地图。jsdom 验不了瓦片与布局——真实浏览器探针为准。
+ */
+
+const DONG_HAN = getChroniclePeriod("dong-han");
+const TOTAL = BAN_CHAO_STOPS.length;
+/** 停靠点 AD 年 → 场景全局月序（periodStartMonth + 年内月） */
+function monthFor(year: number): number {
+  return periodStartMonth(DONG_HAN) + (year - DONG_HAN.startYear) * 12;
+}
+
+export function BanChaoJourneyPage() {
+  // ?stop=<id> 深链（同编年页 ?menu=1 / ?legend=1 口径）：直接落在指定停靠点。
+  const [activeIndex, setActiveIndex] = useState(() => {
+    if (typeof window === "undefined") return 0;
+    const id = new URLSearchParams(window.location.search).get("stop");
+    const i = BAN_CHAO_STOPS.findIndex((s) => s.id === id);
+    return i === -1 ? 0 : i;
+  });
+  const initialIndexRef = useRef(activeIndex);
+  const [playing, setPlaying] = useState(false);
+  const [speed, setSpeed] = useState(1);
+  const [ready, setReady] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const sceneRef = useRef<TerritoryScene | null>(null);
+  const journeyRef = useRef<JourneyLayers | null>(null);
+  const firstFocusRef = useRef(true);
+
+  // 场景 + 旅程图层：随页面挂载一次，destroy 随卸载。深链首帧即落在目标停靠点。
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const stop = BAN_CHAO_STOPS[initialIndexRef.current];
+    const scene = createTerritoryScene(el, { onReady: () => setReady(true) });
+    sceneRef.current = scene;
+    scene.setPeriod(DONG_HAN, monthFor(stop.year), false);
+    scene.framePeriod(DONG_HAN, monthFor(stop.year), false);
+    const journey = createJourneyLayers(scene, BAN_CHAO_STOPS);
+    journeyRef.current = journey;
+    journey.renderUpTo(initialIndexRef.current);
+    return () => {
+      journey.clear();
+      journeyRef.current = null;
+      scene.destroy();
+      sceneRef.current = null;
+    };
+  }, []);
+
+  // 停靠点切换：换月（疆域阶段随之重解，如 107 年后西域羁縻区消失）+ 重绘旅程层 + 聚焦。
+  useEffect(() => {
+    const scene = sceneRef.current;
+    const journey = journeyRef.current;
+    if (!scene || !journey || !ready) return;
+    const stop = BAN_CHAO_STOPS[activeIndex];
+    scene.setPeriod(DONG_HAN, monthFor(stop.year), true);
+    journey.renderUpTo(activeIndex);
+    if (firstFocusRef.current) {
+      // 首帧：停在第 1 站时保持 framePeriod 的全景（不飞走），深链到后续站则直接聚焦。
+      firstFocusRef.current = false;
+      if (initialIndexRef.current > 0) journey.focus(activeIndex);
+      return;
+    }
+    journey.focus(activeIndex);
+  }, [activeIndex, ready]);
+
+  // 播放：每个停靠点停留 5s（0.5× / 1× / 2× 变速），末站自停。
+  useEffect(() => {
+    if (!playing) return;
+    if (activeIndex >= TOTAL - 1) {
+      setPlaying(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setActiveIndex(activeIndex + 1), 5000 / speed);
+    return () => window.clearTimeout(timer);
+  }, [playing, speed, activeIndex]);
+
+  // 键盘：← / → 切站，空格起停。target 为 window（jsdom）或受控元素时跳过。
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      const target = event.target as HTMLElement | null;
+      if (typeof target?.closest !== "function") return;
+      if (target.closest("button, a, input, textarea, select")) return;
+      if (event.key === "ArrowRight") {
+        setPlaying(false);
+        setActiveIndex((i) => Math.min(i + 1, TOTAL - 1));
+      } else if (event.key === "ArrowLeft") {
+        setPlaying(false);
+        setActiveIndex((i) => Math.max(i - 1, 0));
+      } else if (event.key === " ") {
+        event.preventDefault();
+        setPlaying((p) => !p);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const stop = BAN_CHAO_STOPS[activeIndex];
+  const phase = BAN_CHAO_PHASES.find((p) => p.id === stop.phase) ?? BAN_CHAO_PHASES[0];
+  const journey = journeyRef.current;
+
+  return (
+    <div className="tch-root tchj-root">
+      <header className="tchj-header">
+        <div className="tchj-header-left">
+          <h1 className="tchj-title">
+            <RareName name="班超" /> · 出使西域
+          </h1>
+          <p className="tchj-sub">
+            73 — 101 · 东汉 · {TOTAL} 站 · 底图为疆域编年东汉断面（边界为示意口径）
+          </p>
+        </div>
+        <div className="tchj-header-actions">
+          <Link className="tch-sources-link" to="/china/territory-chronicle">
+            ← 编年沙盘
+          </Link>
+          <Link className="tch-sources-link" to="/china/territory-sources">
+            文献来源
+          </Link>
+        </div>
+      </header>
+
+      <div className="tchj-body">
+        <div className="tchj-map-col">
+          <div ref={containerRef} className="tchj-map" role="img" aria-label="班超西域之旅地图" />
+          <div className="tchj-readout" aria-live="polite">
+            <span className="tchj-readout-phase">{phase.name}</span>
+            <span className="tchj-readout-idx">
+              {activeIndex + 1}/{TOTAL}
+            </span>
+            <span className="tchj-readout-stop">
+              {stop.year} · <RareName name={stop.title} />
+            </span>
+          </div>
+          <div className="tchj-controls">
+            <button
+              type="button"
+              className="tchj-btn"
+              aria-label="上一站"
+              onClick={() => {
+                setPlaying(false);
+                setActiveIndex((i) => Math.max(i - 1, 0));
+              }}
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              className="tchj-btn is-primary"
+              aria-label={playing ? "暂停" : "播放"}
+              onClick={() => setPlaying((p) => !p)}
+            >
+              {playing ? "暂停" : "播放"}
+            </button>
+            <button
+              type="button"
+              className="tchj-btn"
+              aria-label="下一站"
+              onClick={() => {
+                setPlaying(false);
+                setActiveIndex((i) => Math.min(i + 1, TOTAL - 1));
+              }}
+            >
+              ›
+            </button>
+            <div className="tchj-progress" aria-hidden="true">
+              <i style={{ width: `${((activeIndex + 1) / TOTAL) * 100}%` }} />
+            </div>
+            {[0.5, 1, 2].map((s) => (
+              <button
+                key={s}
+                type="button"
+                className={`tchj-speed${speed === s ? " is-active" : ""}`}
+                onClick={() => setSpeed(s)}
+              >
+                {s}×
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="tchj-fit"
+            onClick={() => journey?.fitAll()}
+            disabled={!ready}
+          >
+            看全程
+          </button>
+        </div>
+
+        <aside className="tchj-detail">
+          <section className="tchj-stop-card">
+            <div className="tchj-stop-meta">
+              <span className="tchj-stop-num">{activeIndex + 1}</span>
+              <span className="tchj-stop-year">AD {stop.year}</span>
+              <span className="tchj-stop-phase">{phase.name}</span>
+            </div>
+            <h2 className="tchj-stop-title">
+              <RareName name={stop.title} />
+            </h2>
+            <p className="tchj-stop-summary">{stop.summary}</p>
+            <p className="tchj-stop-narrative">{stop.narrative}</p>
+            {stop.quote ? <blockquote className="tchj-stop-quote">{stop.quote}</blockquote> : null}
+            <p className="tchj-stop-source">{stop.source}</p>
+            {stop.mapNote ? <p className="tchj-stop-mappnote">{stop.mapNote}</p> : null}
+          </section>
+
+          <nav className="tchj-stop-list" aria-label="停靠点列表">
+            {BAN_CHAO_STOPS.map((s, i) => (
+              <button
+                key={s.id}
+                type="button"
+                className={`tchj-stop-row${i === activeIndex ? " is-current" : i < activeIndex ? " is-past" : ""}`}
+                aria-current={i === activeIndex ? "step" : undefined}
+                onClick={() => {
+                  setPlaying(false);
+                  setActiveIndex(i);
+                }}
+              >
+                <span className="tchj-stop-row-idx">{i + 1}</span>
+                <span className="tchj-stop-row-year">{s.year}</span>
+                <span className="tchj-stop-row-title">
+                  <RareName name={s.title} />
+                </span>
+              </button>
+            ))}
+          </nav>
+
+          <section className="tchj-epilogue">
+            <h3>尾声 · 三绝三通</h3>
+            <p>{BAN_CHAO_EPILOGUE.text}</p>
+            <p className="tchj-stop-source">{BAN_CHAO_EPILOGUE.source}</p>
+          </section>
+
+          <section className="tchj-reading">
+            <h3>读法</h3>
+            <ul>
+              <li>停靠点坐标为示意口径（谭其骧《中国历史地图集》），非实测定位；</li>
+              <li>路线段为方向性示意：前序暗细留痕、当前段加粗，「看全程」可框入全部停靠点；</li>
+              <li>卫星瓦片需联网；断网时地图为空底，故事卡片仍可通读。</li>
+            </ul>
+          </section>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+export default BanChaoJourneyPage;
