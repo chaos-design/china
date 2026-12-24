@@ -8,8 +8,8 @@ const banChaoJourneyResource = {
   homeEntries: [
     {
       path: "/china/ban-chao-journey",
-      dimensions: ["历史"],
-      icon: "scroll-text",
+      dimensions: ["军事", "历史"],
+      icon: "swords",
       status: "available",
       title: "班超·西域之旅",
       description:
