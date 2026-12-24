@@ -270,6 +270,19 @@
   color: var(--tch-muted);
   border-color: var(--tch-border);
 }
+/* 行军点：前进一站时沿当前路段滑过去（场景 rAF 驱动，reduced-motion 跳过） */
+.tchj-traveler {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--tch-accent);
+  border: 2px solid #fff;
+  box-shadow: 0 0 6px rgba(255, 92, 71, 0.8);
+}
 /* 停靠点 hover 气泡（tch-tip 卡片内）：站名 + 今对应位置 + 一句话摘要 */
 .tch-root .tch-tip b {
   display: block;
@@ -295,7 +308,7 @@
 
 /* ---------- 右详栏 ---------- */
 .tchj-detail {
-  flex: 0 0 380px;
+  flex: 0 0 300px;
   max-width: 42%;
   min-width: 0;
   overflow-y: auto;
@@ -470,4 +483,24 @@
     border-left: none;
     border-top: 1px solid var(--tch-border);
   }
+}
+
+/* 详栏收起切换：贴地图右缘竖中，收起后整幅让给地图（场景 ResizeObserver 自动重取景） */
+.tchj-detail-toggle {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 800;
+  font-size: 11px;
+  padding: 6px 10px;
+  color: var(--tch-text);
+  background: color-mix(in srgb, var(--tch-panel) 88%, transparent);
+  border: 1px solid var(--tch-border);
+  border-radius: 6px;
+  backdrop-filter: blur(6px);
+  cursor: pointer;
+}
+.tchj-detail-toggle:hover {
+  border-color: var(--tch-blue);
 }

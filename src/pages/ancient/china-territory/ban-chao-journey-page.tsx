@@ -40,6 +40,8 @@ export function BanChaoJourneyPage() {
   const containerRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<TerritoryScene | null>(null);
   const journeyRef = useRef<JourneyLayers | null>(null);
+  const prevIndexRef = useRef<number | null>(null);
+  const [detailOpen, setDetailOpen] = useState(true);
 
   // 场景 + 旅程图层：随页面挂载一次，destroy 随卸载。深链首帧即落在目标停靠点。
   useEffect(() => {
@@ -71,6 +73,11 @@ export function BanChaoJourneyPage() {
     const stop = BAN_CHAO_STOPS[activeIndex];
     scene.setPeriod(DONG_HAN, monthFor(stop.year), true);
     journey.renderUpTo(activeIndex);
+    // 前进一站（播放 / → / 下一站）：行军点沿当前路段滑过去；后退 / 跳站不滑。
+    if (prevIndexRef.current === activeIndex - 1) {
+      journey.travel(prevIndexRef.current, activeIndex);
+    }
+    prevIndexRef.current = activeIndex;
   }, [activeIndex, ready]);
 
   // 播放：每个停靠点停留 5s（0.5× / 1× / 2× 变速），末站自停。
@@ -142,6 +149,15 @@ export function BanChaoJourneyPage() {
               {stop.year} · <RareName name={stop.title} />
             </span>
           </div>
+          <button
+            type="button"
+            className="tchj-detail-toggle"
+            aria-expanded={detailOpen}
+            aria-label={detailOpen ? "收起详情" : "展开详情"}
+            onClick={() => setDetailOpen((v) => !v)}
+          >
+            {detailOpen ? "详情 »" : "« 详情"}
+          </button>
           <div className="tchj-controls">
             <button
               type="button"
@@ -198,67 +214,71 @@ export function BanChaoJourneyPage() {
           </div>
         </div>
 
-        <aside className="tchj-detail">
-          <section className="tchj-stop-card">
-            <div className="tchj-stop-meta">
-              <span className="tchj-stop-num">{activeIndex + 1}</span>
-              <span className="tchj-stop-year">AD {stop.year}</span>
-              <span className="tchj-stop-phase">{phase.name}</span>
-            </div>
-            <h2 className="tchj-stop-title">
-              <RareName name={stop.title} />
-            </h2>
-            <p className="tchj-stop-summary">{stop.summary}</p>
-            {stop.modern ? (
-              <p className="tchj-stop-modern">
-                今 <RareName name={stop.modern} />
-              </p>
-            ) : null}
-            <p className="tchj-stop-narrative">{stop.narrative}</p>
-            {stop.quote ? <blockquote className="tchj-stop-quote">{stop.quote}</blockquote> : null}
-            <p className="tchj-stop-source">{stop.source}</p>
-            {stop.mapNote ? <p className="tchj-stop-mappnote">{stop.mapNote}</p> : null}
-          </section>
+        {detailOpen ? (
+          <aside className="tchj-detail">
+            <section className="tchj-stop-card">
+              <div className="tchj-stop-meta">
+                <span className="tchj-stop-num">{activeIndex + 1}</span>
+                <span className="tchj-stop-year">AD {stop.year}</span>
+                <span className="tchj-stop-phase">{phase.name}</span>
+              </div>
+              <h2 className="tchj-stop-title">
+                <RareName name={stop.title} />
+              </h2>
+              <p className="tchj-stop-summary">{stop.summary}</p>
+              {stop.modern ? (
+                <p className="tchj-stop-modern">
+                  今 <RareName name={stop.modern} />
+                </p>
+              ) : null}
+              <p className="tchj-stop-narrative">{stop.narrative}</p>
+              {stop.quote ? (
+                <blockquote className="tchj-stop-quote">{stop.quote}</blockquote>
+              ) : null}
+              <p className="tchj-stop-source">{stop.source}</p>
+              {stop.mapNote ? <p className="tchj-stop-mappnote">{stop.mapNote}</p> : null}
+            </section>
 
-          <nav className="tchj-stop-list" aria-label="停靠点列表">
-            {BAN_CHAO_STOPS.map((s, i) => (
-              <button
-                key={s.id}
-                type="button"
-                className={`tchj-stop-row${i === activeIndex ? " is-current" : i < activeIndex ? " is-past" : ""}`}
-                aria-current={i === activeIndex ? "step" : undefined}
-                onClick={() => {
-                  setPlaying(false);
-                  setActiveIndex(i);
-                }}
-              >
-                <span className="tchj-stop-row-idx">{i + 1}</span>
-                <span className="tchj-stop-row-year">{s.year}</span>
-                <span className="tchj-stop-row-title">
-                  <RareName name={s.title} />
-                </span>
-              </button>
-            ))}
-          </nav>
+            <nav className="tchj-stop-list" aria-label="停靠点列表">
+              {BAN_CHAO_STOPS.map((s, i) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  className={`tchj-stop-row${i === activeIndex ? " is-current" : i < activeIndex ? " is-past" : ""}`}
+                  aria-current={i === activeIndex ? "step" : undefined}
+                  onClick={() => {
+                    setPlaying(false);
+                    setActiveIndex(i);
+                  }}
+                >
+                  <span className="tchj-stop-row-idx">{i + 1}</span>
+                  <span className="tchj-stop-row-year">{s.year}</span>
+                  <span className="tchj-stop-row-title">
+                    <RareName name={s.title} />
+                  </span>
+                </button>
+              ))}
+            </nav>
 
-          <section className="tchj-epilogue">
-            <h3>尾声 · 三绝三通</h3>
-            <p>{BAN_CHAO_EPILOGUE.text}</p>
-            <p className="tchj-stop-source">{BAN_CHAO_EPILOGUE.source}</p>
-          </section>
+            <section className="tchj-epilogue">
+              <h3>尾声 · 三绝三通</h3>
+              <p>{BAN_CHAO_EPILOGUE.text}</p>
+              <p className="tchj-stop-source">{BAN_CHAO_EPILOGUE.source}</p>
+            </section>
 
-          <section className="tchj-reading">
-            <h3>读法</h3>
-            <ul>
-              <li>停靠点坐标为示意口径（谭其骧《中国历史地图集》），非实测定位；</li>
-              <li>
-                路线段为方向性示意：前序暗细留痕、当前段加粗，整条路线框入取景，「复位」可回全览；停靠点
-                hover 展示现今对应位置；
-              </li>
-              <li>卫星瓦片需联网；断网时地图为空底，故事卡片仍可通读。</li>
-            </ul>
-          </section>
-        </aside>
+            <section className="tchj-reading">
+              <h3>读法</h3>
+              <ul>
+                <li>停靠点坐标为示意口径（谭其骧《中国历史地图集》），非实测定位；</li>
+                <li>
+                  路线段为方向性示意：前序暗细留痕、当前段加粗，整条路线框入取景，「复位」可回全览；停靠点
+                  hover 展示现今对应位置；
+                </li>
+                <li>卫星瓦片需联网；断网时地图为空底，故事卡片仍可通读。</li>
+              </ul>
+            </section>
+          </aside>
+        ) : null}
       </div>
     </div>
   );

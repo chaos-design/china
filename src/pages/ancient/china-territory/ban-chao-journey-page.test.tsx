@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   framePeriod: vi.fn(),
   destroy: vi.fn(),
   renderUpTo: vi.fn(),
+  travel: vi.fn(),
   fitAll: vi.fn(),
   clear: vi.fn(),
 }));
@@ -39,6 +40,7 @@ function makeSceneStub() {
 function makeJourneyStub() {
   return {
     renderUpTo: mocks.renderUpTo,
+    travel: mocks.travel,
     fitAll: mocks.fitAll,
     clear: mocks.clear,
   };
@@ -91,6 +93,14 @@ describe("BanChaoJourneyPage", () => {
     expect(mocks.renderUpTo).toHaveBeenLastCalledWith(index);
   });
 
+  it("前进一站：行军点沿路段滑过去；后退 / 跳站不滑", () => {
+    renderPage();
+    fireEvent.keyDown(document.body, { key: "ArrowRight" });
+    expect(mocks.travel).toHaveBeenLastCalledWith(0, 1);
+    fireEvent.keyDown(document.body, { key: "ArrowLeft" });
+    expect(mocks.travel).toHaveBeenLastCalledWith(0, 1); // 后退不滑
+  });
+
   it("键盘 → 前进一站（空格起停），按钮聚焦时键盘不切站", () => {
     renderPage();
     fireEvent.keyDown(document.body, { key: "ArrowRight" });
@@ -130,6 +140,14 @@ describe("BanChaoJourneyPage", () => {
     unmount();
     expect(mocks.clear).toHaveBeenCalledTimes(1);
     expect(mocks.destroy).toHaveBeenCalledTimes(1);
+  });
+
+  it("详栏可整栏收起（地图全幅），再点展开", () => {
+    const { container } = renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "收起详情" }));
+    expect(container.querySelector(".tchj-detail")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "展开详情" }));
+    expect(container.querySelector(".tchj-detail")).not.toBeNull();
   });
 
   it("详情卡展示停靠点的现今对应位置", () => {

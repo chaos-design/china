@@ -12,7 +12,9 @@ import { RARE_PINYIN } from "./rare-pinyin";
  *   全部停靠点可 hover，tch-tip 气泡展示「站名 + 现今对应位置 + 一句话摘要」；
  * - 路线段：前序灰细虚线留痕、当前段朱红加粗、「出图」尾段（大秦）橙虚线出西缘；
  * - 取景策略：不做逐站缩放（路线放大丢语境）——首帧与「复位取景」都是
- *   fitAll（全部停靠点 + 出图尾端框进取景），保证整条路线尽量在可视区内。
+ *   fitAll（全部停靠点 + 出图尾端框进取景），保证整条路线尽量在可视区内；
+ * - 前进一站时一个行军点沿当前路段滑过去（tchj-traveler，reduced-motion 跳过）；
+ * - 停靠点 hover 气泡为 sticky（锚光标）：贴容器边缘时也不会被裁出可视区。
  *
  * 本文件为命令式 Leaflet 代码（jsdom 无瓦片环境），列入 coverage 排除，
  * 页面侧测试按 territory-chronicle-page 的 vi.mock 模式 mock 本模块。
@@ -24,6 +26,9 @@ export const JOURNEY_PANE_Z = "620";
 export interface JourneyLayers {
   /** 渲染「前序停靠点 + 累计路线至 index」：前序暗细、当前亮粗、后序空心。 */
   renderUpTo(index: number): void;
+  /** 行军点沿 fromIndex → toIndex 的路段滑过去（rAF 线性插值，easeOutCubic 收尾）。
+   *  prefers-reduced-motion 时直接跳过。重复调用先撤旧点再起。 */
+  travel(fromIndex: number, toIndex: number, durationMs?: number): void;
   /** 全旅程（全部停靠点 + 出图尾端）框进取景——首帧与「复位取景」共用。 */
   fitAll(): void;
   /** 撤下全部旅程图层（页面卸载 / 复位时调用；pane 保留）。 */
@@ -93,7 +98,55 @@ export function createJourneyLayers(
   const latLng = (ll: [number, number]): L.LatLngExpression => [ll[1], ll[0]];
 
   function clear(): void {
+    stopTravel();
     group.clearLayers();
+  }
+
+  /** 行军点：当前停靠点前进时，一个小圆点沿路段滑过去（「跟着动画走」的移动效果）。 */
+  let traveler: L.Marker | null = null;
+  let travelRaf = 0;
+
+  function stopTravel(): void {
+    if (travelRaf) cancelAnimationFrame(travelRaf);
+    travelRaf = 0;
+    if (traveler) {
+      group.removeLayer(traveler);
+      traveler = null;
+    }
+  }
+
+  function travel(fromIndex: number, toIndex: number, durationMs = 1200): void {
+    const from = stops[fromIndex];
+    const to = stops[toIndex];
+    stopTravel();
+    if (!from || !to || fromIndex === toIndex) return;
+    if (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
+    traveler = L.marker(latLng(from.ll), {
+      pane: JOURNEY_PANE,
+      interactive: false,
+      icon: L.divIcon({
+        className: "tch-label-anchor",
+        html: '<div class="tchj-traveler"></div>',
+      }),
+    });
+    group.addLayer(traveler);
+    const t0 = performance.now();
+    const easeOutCubic = (t: number): number => 1 - Math.pow(1 - t, 3);
+    function step(now: number): void {
+      const t = Math.min(1, (now - t0) / durationMs);
+      const k = easeOutCubic(t);
+      const marker = traveler;
+      if (!marker) return;
+      marker.setLatLng([from.ll[1] + (to.ll[1] - from.ll[1]) * k, from.ll[0] + (to.ll[0] - from.ll[0]) * k]);
+      if (t < 1) {
+        travelRaf = requestAnimationFrame(step);
+      } else {
+        stopTravel();
+      }
+    }
+    travelRaf = requestAnimationFrame(step);
   }
 
   function drawSegment(from: [number, number], to: [number, number], current: boolean): void {
@@ -145,8 +198,12 @@ export function createJourneyLayers(
       // 停靠点 hover：tch-tip 气泡（tooltipPane 700，压过旅程层 620）
       marker.bindTooltip(stopTooltipHtml(i, stop), {
         className: "tch-tip",
-        direction: "top",
-        offset: [0, -14],
+        // sticky：气泡锚在光标上（光标必在可视区内），贴容器边缘的停靠点
+        // （如最东的长安/洛阳）也不会被裁；direction auto 自动左右翻转。
+        // （Leaflet 1.9 的 Tooltip 不支持 autoPan——那是 Popup 专属，故用 sticky。）
+        sticky: true,
+        direction: "auto",
+        offset: [0, -12],
         opacity: 1,
       });
       group.addLayer(marker);
@@ -171,5 +228,5 @@ export function createJourneyLayers(
     map.flyToBounds(L.latLngBounds(points), { maxZoom: 8, duration: 0.8 });
   }
 
-  return { renderUpTo, fitAll, clear };
+  return { renderUpTo, travel, fitAll, clear };
 }
