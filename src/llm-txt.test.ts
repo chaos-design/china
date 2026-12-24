@@ -9,7 +9,7 @@ const SITE_URL = "https://china.chaosmic.cn/";
 
 /** llm.txt 里引用图片资源时用的目录 glob，例如 `/imperial-exam/*.jpg`。 */
 const ASSET_DIR_GLOB =
-  /(\/(?:home-screenshots|imperial-exam|heritage|taiwan|territory-chronicle|four-great-inventions))\/\*\.jpg/g;
+  /(\/(?:home-screenshots|imperial-exam|heritage|taiwan|four-great-inventions))\/\*\.jpg/g;
 
 describe("llm.txt（大模型站点信息文件）", () => {
   const content = () => readFileSync(llmTxtPath, "utf8");

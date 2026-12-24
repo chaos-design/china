@@ -9,7 +9,6 @@
     "ignoreUnknown": true,
     "includes": [
       "**",
-      "!.scratch",
       "!**/dist",
       "!**/coverage",
       "!**/node_modules",
