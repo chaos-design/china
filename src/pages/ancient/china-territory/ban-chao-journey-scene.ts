@@ -8,9 +8,11 @@ import { RARE_PINYIN } from "./rare-pinyin";
  * 之上，用独立 pane（zIndex 620：压过都城/地名标签 600，让位于战争层 640）。
  *
  * 呈现口径（同孙子兵法沙盘「累计呈现」）：
- * - 停靠点：前序小暗点、当前朱色大点带脉冲（唯一带标签的停靠点）、后序空心小点；
+ * - 停靠点：前序小暗点、当前朱色大点带脉冲（唯一带常显标签的停靠点）、后序空心小点；
+ *   全部停靠点可 hover，tch-tip 气泡展示「站名 + 现今对应位置 + 一句话摘要」；
  * - 路线段：前序灰细虚线留痕、当前段朱红加粗、「出图」尾段（大秦）橙虚线出西缘；
- * - 停靠点标签挂在 divIcon 上，生僻字按 rare-pinyin 口径字后补拼音。
+ * - 取景策略：不做逐站缩放（路线放大丢语境）——首帧与「复位取景」都是
+ *   fitAll（全部停靠点 + 出图尾端框进取景），保证整条路线尽量在可视区内。
  *
  * 本文件为命令式 Leaflet 代码（jsdom 无瓦片环境），列入 coverage 排除，
  * 页面侧测试按 territory-chronicle-page 的 vi.mock 模式 mock 本模块。
@@ -22,9 +24,7 @@ export const JOURNEY_PANE_Z = "620";
 export interface JourneyLayers {
   /** 渲染「前序停靠点 + 累计路线至 index」：前序暗细、当前亮粗、后序空心。 */
   renderUpTo(index: number): void;
-  /** 飞行聚焦第 N 个停靠点（出图停靠点聚焦到出图尾端）；zoom 缺省 7.5。 */
-  focus(index: number, zoom?: number): void;
-  /** 全旅程（全部停靠点 + 出图尾端）框进取景。 */
+  /** 全旅程（全部停靠点 + 出图尾端）框进取景——首帧与「复位取景」共用。 */
   fitAll(): void;
   /** 撤下全部旅程图层（页面卸载 / 复位时调用；pane 保留）。 */
   clear(): void;
@@ -59,7 +59,7 @@ type StopRole = "past" | "current" | "future";
 
 /** 停靠点 divIcon：沿用场景 tch-label-anchor 锚点（12×12 居中盒），
  *  内层 .tchj-stop 以 CSS 定位到点（left/top 50% + translate 居中）。
- *  只有当前停靠点带标签——后序停靠点不给名字，停靠点列表才是全名单。 */
+ *  只有当前停靠点带常显标签——其余停靠点的名字交给 hover 气泡与右侧列表。 */
 function stopIcon(index: number, stop: BanChaoStop, role: StopRole): L.DivIcon {
   const label =
     role === "current"
@@ -69,6 +69,14 @@ function stopIcon(index: number, stop: BanChaoStop, role: StopRole): L.DivIcon {
     className: "tch-label-anchor",
     html: `<div class="tchj-stop is-${role}"><span class="tchj-stop-disc">${index + 1}</span>${label}</div>`,
   });
+}
+
+/** hover 气泡内容：站名（含拼音）+ 现今对应位置 + 一句话摘要。 */
+function stopTooltipHtml(index: number, stop: BanChaoStop): string {
+  const modern = stop.modern ? `<i>今 ${escapeHtml(stop.modern)}</i>` : "";
+  return `<b>${withPinyinHtml(stop.title)}${escapeHtml(` · ${index + 1}`)}</b>${modern}<span>${escapeHtml(
+    stop.summary,
+  )}</span>`;
 }
 
 export function createJourneyLayers(
@@ -129,13 +137,19 @@ export function createJourneyLayers(
   function drawStops(activeIndex: number): void {
     stops.forEach((stop, i) => {
       const role: StopRole = i === activeIndex ? "current" : i < activeIndex ? "past" : "future";
-      group.addLayer(
-        L.marker(latLng(stop.ll), {
-          pane: JOURNEY_PANE,
-          icon: stopIcon(i, stop, role),
-          interactive: false,
-        }),
-      );
+      const marker = L.marker(latLng(stop.ll), {
+        pane: JOURNEY_PANE,
+        icon: stopIcon(i, stop, role),
+        interactive: true,
+      });
+      // 停靠点 hover：tch-tip 气泡（tooltipPane 700，压过旅程层 620）
+      marker.bindTooltip(stopTooltipHtml(i, stop), {
+        className: "tch-tip",
+        direction: "top",
+        offset: [0, -14],
+        opacity: 1,
+      });
+      group.addLayer(marker);
     });
   }
 
@@ -149,18 +163,6 @@ export function createJourneyLayers(
     drawStops(index);
   }
 
-  function focus(index: number, zoom = 7.5): void {
-    const stop = stops[index];
-    if (stop.offMap) {
-      map.flyToBounds(L.latLngBounds([latLng(stop.ll), latLng(stop.offMap.to)]), {
-        maxZoom: 8,
-        duration: 0.8,
-      });
-      return;
-    }
-    map.flyTo(latLng(stop.ll), zoom, { duration: 0.8 });
-  }
-
   function fitAll(): void {
     const points: L.LatLngExpression[] = stops.map((s) => latLng(s.ll));
     for (const s of stops) {
@@ -169,5 +171,5 @@ export function createJourneyLayers(
     map.flyToBounds(L.latLngBounds(points), { maxZoom: 8, duration: 0.8 });
   }
 
-  return { renderUpTo, focus, fitAll, clear };
+  return { renderUpTo, fitAll, clear };
 }

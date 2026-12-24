@@ -164,27 +164,11 @@
   background: color-mix(in srgb, var(--tch-blue) 14%, transparent);
 }
 
-/* 右下「看全程」 */
-.tchj-fit {
-  position: absolute;
-  right: 12px;
-  bottom: 12px;
-  z-index: 800;
+/* dock 内的「复位取景」（整块播放区含复位，不再有独立右下按钮） */
+.tchj-recenter {
+  width: auto;
+  min-width: 40px;
   font-size: 11px;
-  padding: 5px 12px;
-  color: var(--tch-text);
-  background: color-mix(in srgb, var(--tch-panel) 88%, transparent);
-  border: 1px solid var(--tch-border);
-  border-radius: 6px;
-  backdrop-filter: blur(6px);
-  cursor: pointer;
-}
-.tchj-fit:hover {
-  border-color: var(--tch-blue);
-}
-.tchj-fit:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 
 /* ---------- 地图停靠点（tchj-stop / tchj-offmap，挂在 620 pane） ---------- */
@@ -286,6 +270,28 @@
   color: var(--tch-muted);
   border-color: var(--tch-border);
 }
+/* 停靠点 hover 气泡（tch-tip 卡片内）：站名 + 今对应位置 + 一句话摘要 */
+.tch-root .tch-tip b {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--tch-text);
+}
+.tch-root .tch-tip i {
+  display: block;
+  font-size: 11px;
+  font-style: normal;
+  color: var(--tch-accent-2);
+}
+.tch-root .tch-tip span {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--tch-muted);
+}
+.tch-root .tch-tip .tchj-py {
+  color: var(--tch-accent-2);
+}
 
 /* ---------- 右详栏 ---------- */
 .tchj-detail {
@@ -367,6 +373,14 @@
 .tchj-stop-mappnote {
   margin: 6px 0 0;
   font-size: 11px;
+  color: var(--tch-accent-2);
+}
+.tchj-stop-modern {
+  margin: 0 0 8px;
+  font-size: 11px;
+  color: var(--tch-accent-2);
+}
+.tchj-stop-modern .tchj-py {
   color: var(--tch-accent-2);
 }
 
