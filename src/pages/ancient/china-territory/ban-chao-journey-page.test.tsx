@@ -18,7 +18,6 @@ const mocks = vi.hoisted(() => ({
   framePeriod: vi.fn(),
   destroy: vi.fn(),
   renderUpTo: vi.fn(),
-  focus: vi.fn(),
   fitAll: vi.fn(),
   clear: vi.fn(),
 }));
@@ -40,7 +39,6 @@ function makeSceneStub() {
 function makeJourneyStub() {
   return {
     renderUpTo: mocks.renderUpTo,
-    focus: mocks.focus,
     fitAll: mocks.fitAll,
     clear: mocks.clear,
   };
@@ -83,7 +81,7 @@ describe("BanChaoJourneyPage", () => {
     expect(mocks.renderUpTo).toHaveBeenLastCalledWith(0);
   });
 
-  it("点选停靠点行：卡片切到该站并转发 renderUpTo / focus", () => {
+  it("点选停靠点行：卡片切到该站并转发 renderUpTo（不缩放取景）", () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: /疏勒 · 劫缚兜题/ }));
     const shule = BAN_CHAO_STOPS.find((s) => s.id === "shule-74");
@@ -91,18 +89,17 @@ describe("BanChaoJourneyPage", () => {
     expect(screen.getByText(shule!.summary)).toBeTruthy();
     const index = BAN_CHAO_STOPS.indexOf(shule!);
     expect(mocks.renderUpTo).toHaveBeenLastCalledWith(index);
-    expect(mocks.focus).toHaveBeenLastCalledWith(index);
   });
 
   it("键盘 → 前进一站（空格起停），按钮聚焦时键盘不切站", () => {
     renderPage();
     fireEvent.keyDown(document.body, { key: "ArrowRight" });
-    expect(mocks.focus).toHaveBeenLastCalledWith(1);
+    expect(mocks.renderUpTo).toHaveBeenLastCalledWith(1);
     fireEvent.keyDown(document.body, { key: "ArrowLeft" });
-    expect(mocks.focus).toHaveBeenLastCalledWith(0);
+    expect(mocks.renderUpTo).toHaveBeenLastCalledWith(0);
     // 聚焦在按钮上：键盘让给受控元素
     fireEvent.keyDown(screen.getByRole("button", { name: "播放" }), { key: "ArrowRight" });
-    expect(mocks.focus).toHaveBeenLastCalledWith(0);
+    expect(mocks.renderUpTo).toHaveBeenLastCalledWith(0);
   });
 
   it("播放：5s 一站推进，末站自停", () => {
@@ -118,7 +115,7 @@ describe("BanChaoJourneyPage", () => {
           vi.advanceTimersByTime(5000);
         });
       }
-      expect(mocks.focus).toHaveBeenLastCalledWith(BAN_CHAO_STOPS.length - 1);
+      expect(mocks.renderUpTo).toHaveBeenLastCalledWith(BAN_CHAO_STOPS.length - 1);
       // 末站：播放状态已自停
       expect(screen.getByRole("button", { name: "播放" })).toBeTruthy();
     } finally {
@@ -126,13 +123,19 @@ describe("BanChaoJourneyPage", () => {
     }
   });
 
-  it("「看全程」转发 fitAll；卸载时清旅程层并销毁场景", () => {
+  it("「复位」转发 fitAll；卸载时清旅程层并销毁场景", () => {
     const { unmount } = renderPage();
-    fireEvent.click(screen.getByRole("button", { name: "看全程" }));
-    expect(mocks.fitAll).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "复位取景" }));
+    expect(mocks.fitAll).toHaveBeenCalledTimes(2); // 首帧 1 次 + 点击 1 次
     unmount();
     expect(mocks.clear).toHaveBeenCalledTimes(1);
     expect(mocks.destroy).toHaveBeenCalledTimes(1);
+  });
+
+  it("详情卡展示停靠点的现今对应位置", () => {
+    renderPage();
+    const stop = BAN_CHAO_STOPS[0];
+    expect(screen.getByText(new RegExp(stop.modern!.slice(0, 4)))).toBeTruthy();
   });
 
   it("header 提供返回编年沙盘与文献来源入口", () => {
