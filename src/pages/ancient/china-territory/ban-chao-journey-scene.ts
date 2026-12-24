@@ -120,7 +120,10 @@ export function createJourneyLayers(
     const to = stops[toIndex];
     stopTravel();
     if (!from || !to || fromIndex === toIndex) return;
-    if (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (
+      typeof matchMedia === "function" &&
+      matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
       return;
     }
     traveler = L.marker(latLng(from.ll), {
@@ -133,13 +136,16 @@ export function createJourneyLayers(
     });
     group.addLayer(traveler);
     const t0 = performance.now();
-    const easeOutCubic = (t: number): number => 1 - Math.pow(1 - t, 3);
+    const easeOutCubic = (t: number): number => 1 - (1 - t) ** 3;
     function step(now: number): void {
       const t = Math.min(1, (now - t0) / durationMs);
       const k = easeOutCubic(t);
       const marker = traveler;
       if (!marker) return;
-      marker.setLatLng([from.ll[1] + (to.ll[1] - from.ll[1]) * k, from.ll[0] + (to.ll[0] - from.ll[0]) * k]);
+      marker.setLatLng([
+        from.ll[1] + (to.ll[1] - from.ll[1]) * k,
+        from.ll[0] + (to.ll[0] - from.ll[0]) * k,
+      ]);
       if (t < 1) {
         travelRaf = requestAnimationFrame(step);
       } else {
