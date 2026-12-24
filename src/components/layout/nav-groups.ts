@@ -115,13 +115,19 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         label: "孙子兵法沙盘",
         to: "/china/sunzi-bingfa",
       },
+      {
+        dimensions: ["军事", "历史"],
+        highlights: ["14 站全流程", "累计路线推演", "停靠点现今对应位置"],
+        label: "班超·西域之旅",
+        to: "/china/ban-chao-journey",
+      },
     ],
     label: "军事",
     mapZone: "north",
   },
   {
     activePaths: ["/china/atlas/territory", "/china/atlas/migration", "/china/atlas/frontier"],
-    blurb: "疆域、民族与边疆三条线索合为一张图谱，页内按专题与朝代逐项展开。",
+    blurb: "疆域、民族与边疆三条线索合为一张图谱；编年沙盘则按朝代在卫星影像上推演疆域与战争。",
     id: "atlas",
     items: [
       {
@@ -129,6 +135,12 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         highlights: ["三类图谱同图", "按朝代切换疆域", "选中局部放大"],
         label: "疆域与民族图谱",
         to: "/china/atlas",
+      },
+      {
+        dimensions: ["历史", "军事"],
+        highlights: ["夏至清二十期编年", "卫星影像沙盘", "战争逐场标注出处"],
+        label: "历代疆域编年",
+        to: "/china/territory-chronicle",
       },
     ],
     label: "疆域与民族",
