@@ -142,6 +142,32 @@ describe("BanChaoJourneyPage", () => {
     expect(mocks.destroy).toHaveBeenCalledTimes(1);
   });
 
+  it("停靠点 hover：固定卡展示站名/现今位置/摘要，移出收起", () => {
+    let hoverCb: ((i: number | null) => void) | undefined;
+    const { container } = renderPage();
+    // 捕获 createJourneyLayers 的 onHover 回调（第 3 参；lib 无 Array.at，用下标取末项）
+    const calls = mocks.createJourney.mock.calls;
+    expect(calls.length, "旅程图层 stub 应已创建").toBeGreaterThan(0);
+    hoverCb = calls[calls.length - 1][2] as ((i: number | null) => void) | undefined;
+    expect(hoverCb, "createJourneyLayers 应接 onHover 回调").toBeTruthy();
+    act(() => hoverCb?.(3));
+    const stop = BAN_CHAO_STOPS[3];
+    expect(container.querySelector(".tchj-hover-card")).not.toBeNull();
+    // 摘要是无注音纯文本（站名被 RareName 拆字注拼音，不用它做包含断言）
+    expect(container.querySelector(".tchj-hover-card")!.textContent).toContain(stop.summary);
+    act(() => hoverCb?.(null));
+    expect(container.querySelector(".tchj-hover-card")).toBeNull();
+  });
+
+  it("重放：回第 1 站并起播", () => {
+    renderPage();
+    fireEvent.keyDown(document.body, { key: "ArrowRight" });
+    expect(mocks.renderUpTo).toHaveBeenLastCalledWith(1);
+    fireEvent.click(screen.getByRole("button", { name: "重放" }));
+    expect(mocks.renderUpTo).toHaveBeenLastCalledWith(0);
+    expect(screen.getByRole("button", { name: "暂停" })).toBeTruthy();
+  });
+
   it("详栏可整栏收起（地图全幅），再点展开", () => {
     const { container } = renderPage();
     fireEvent.click(screen.getByRole("button", { name: "收起详情" }));

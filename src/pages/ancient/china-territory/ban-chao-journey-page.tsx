@@ -42,6 +42,7 @@ export function BanChaoJourneyPage() {
   const journeyRef = useRef<JourneyLayers | null>(null);
   const prevIndexRef = useRef<number | null>(null);
   const [detailOpen, setDetailOpen] = useState(true);
+  const [hoverIndex, setHoverIndex] = useState<number | null>(null);
 
   // 场景 + 旅程图层：随页面挂载一次，destroy 随卸载。深链首帧即落在目标停靠点。
   useEffect(() => {
@@ -51,7 +52,7 @@ export function BanChaoJourneyPage() {
     const scene = createTerritoryScene(el, { onReady: () => setReady(true) });
     sceneRef.current = scene;
     scene.setPeriod(DONG_HAN, monthFor(stop.year), false);
-    const journey = createJourneyLayers(scene, BAN_CHAO_STOPS);
+    const journey = createJourneyLayers(scene, BAN_CHAO_STOPS, setHoverIndex);
     journeyRef.current = journey;
     journey.renderUpTo(initialIndexRef.current);
     // 首取景 = 全旅程框入（不逐站放大，保证整条路线尽量在可视区内）
@@ -149,6 +150,19 @@ export function BanChaoJourneyPage() {
               {stop.year} · <RareName name={stop.title} />
             </span>
           </div>
+          {hoverIndex !== null ? (
+            <div className="tchj-hover-card" aria-live="polite">
+              <b>
+                {hoverIndex + 1} · <RareName name={BAN_CHAO_STOPS[hoverIndex].title} />
+              </b>
+              {BAN_CHAO_STOPS[hoverIndex].modern ? (
+                <i>
+                  今 <RareName name={BAN_CHAO_STOPS[hoverIndex].modern!} />
+                </i>
+              ) : null}
+              <span>{BAN_CHAO_STOPS[hoverIndex].summary}</span>
+            </div>
+          ) : null}
           <button
             type="button"
             className="tchj-detail-toggle"
@@ -204,6 +218,17 @@ export function BanChaoJourneyPage() {
             ))}
             <button
               type="button"
+              className="tchj-btn"
+              aria-label="重放"
+              onClick={() => {
+                setActiveIndex(0);
+                setPlaying(true);
+              }}
+            >
+              ⟲
+            </button>
+            <button
+              type="button"
               className="tchj-btn tchj-recenter"
               aria-label="复位取景"
               onClick={() => journey?.fitAll()}
@@ -211,6 +236,14 @@ export function BanChaoJourneyPage() {
             >
               复位
             </button>
+            <span className="tchj-legend" aria-hidden="true">
+              <i className="tchj-legend-dot is-future" />
+              未完成
+              <i className="tchj-legend-dot is-past" />
+              已完成
+              <i className="tchj-legend-dot is-current" />
+              当前
+            </span>
           </div>
         </div>
 
