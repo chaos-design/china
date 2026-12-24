@@ -198,15 +198,15 @@
 .tchj-stop.is-past .tchj-stop-disc {
   transform: scale(0.8);
   background: color-mix(in srgb, var(--tch-bg) 80%, transparent);
-  border: 1.5px solid var(--tch-muted);
-  color: var(--tch-muted);
+  border: 1.5px solid #f39c12;
+  color: #f39c12;
 }
 .tchj-stop.is-future .tchj-stop-disc {
   width: 12px;
   height: 12px;
   background: transparent;
-  border: 1.5px dashed color-mix(in srgb, var(--tch-muted) 75%, transparent);
-  color: var(--tch-muted);
+  border: 1.5px dashed color-mix(in srgb, #58a6ff 75%, transparent);
+  color: #58a6ff;
 }
 .tchj-stop.is-current .tchj-stop-disc {
   width: 26px;
@@ -503,4 +503,71 @@
 }
 .tchj-detail-toggle:hover {
   border-color: var(--tch-blue);
+}
+
+/* 停靠点 hover 固定卡：地图右上角，不遮任何停靠点、永远完整可视（pointer-events none） */
+.tchj-hover-card {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 800;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 300px;
+  padding: 8px 10px;
+  background: color-mix(in srgb, var(--tch-panel) 92%, transparent);
+  border: 1px solid var(--tch-border);
+  border-radius: 8px;
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+}
+.tchj-hover-card b {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--tch-text);
+}
+.tchj-hover-card i {
+  font-size: 11px;
+  font-style: normal;
+  color: var(--tch-accent-2);
+}
+.tchj-hover-card span {
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--tch-muted);
+}
+.tchj-hover-card .tchj-py {
+  color: var(--tch-accent-2);
+}
+
+/* dock 内三色图例：未完成（蓝虚线）/ 已完成（赭实线）/ 当前（朱红加粗） */
+.tchj-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  padding-left: 10px;
+  border-left: 1px solid var(--tch-border);
+  font-size: 10px;
+  color: var(--tch-muted);
+  white-space: nowrap;
+}
+.tchj-legend-dot {
+  display: inline-block;
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+  margin-right: 2px;
+  vertical-align: middle;
+}
+.tchj-legend-dot.is-future {
+  background: repeating-linear-gradient(90deg, #58a6ff 0 4px, transparent 4px 7px);
+}
+.tchj-legend-dot.is-past {
+  background: #f39c12;
+}
+.tchj-legend-dot.is-current {
+  height: 5px;
+  background: #ff5c47;
 }

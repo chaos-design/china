@@ -76,17 +76,13 @@ function stopIcon(index: number, stop: BanChaoStop, role: StopRole): L.DivIcon {
   });
 }
 
-/** hover 气泡内容：站名（含拼音）+ 现今对应位置 + 一句话摘要。 */
-function stopTooltipHtml(index: number, stop: BanChaoStop): string {
-  const modern = stop.modern ? `<i>今 ${escapeHtml(stop.modern)}</i>` : "";
-  return `<b>${withPinyinHtml(stop.title)}${escapeHtml(` · ${index + 1}`)}</b>${modern}<span>${escapeHtml(
-    stop.summary,
-  )}</span>`;
-}
+/** 停靠点 hover 回调：index 为停靠点下标，移出传 null（页面渲染固定 hover 卡）。 */
+export type JourneyHoverCallback = (index: number | null) => void;
 
 export function createJourneyLayers(
   scene: TerritoryScene,
   stops: readonly BanChaoStop[],
+  onHover?: JourneyHoverCallback,
 ): JourneyLayers {
   const map = scene.map;
   const pane = map.createPane(JOURNEY_PANE);
@@ -155,28 +151,40 @@ export function createJourneyLayers(
     travelRaf = requestAnimationFrame(step);
   }
 
-  function drawSegment(from: [number, number], to: [number, number], current: boolean): void {
+  /** 三色路段：已完成=赭实线 / 当前段=朱红加粗 / 未完成=蓝细虚线。 */
+  type SegRole = "past" | "current" | "future";
+  const SEG_STYLE: Record<
+    SegRole,
+    { color: string; weight: number; opacity: number; dash?: string }
+  > = {
+    past: { color: "#f39c12", weight: 3, opacity: 0.85 },
+    current: { color: "#ff5c47", weight: 4.5, opacity: 0.95 },
+    future: { color: "#58a6ff", weight: 2, opacity: 0.5, dash: "5 8" },
+  };
+
+  function drawSegment(from: [number, number], to: [number, number], role: SegRole): void {
+    const st = SEG_STYLE[role];
     const line = L.polyline([latLng(from), latLng(to)], {
       pane: JOURNEY_PANE,
-      // 当前段：朱红实线加粗（读作「正在走」）；前序段：灰色细虚线留痕（读作「走过」）。
-      color: current ? "#ff5c47" : "#8b949e",
-      weight: current ? 4 : 2,
-      opacity: current ? 0.95 : 0.55,
-      dashArray: current ? undefined : "6 8",
+      color: st.color,
+      weight: st.weight,
+      opacity: st.opacity,
+      dashArray: st.dash,
       interactive: false,
     });
     group.addLayer(line);
   }
 
-  /** 出图尾端（如「大秦」在地图西缘之外）：自停靠点向图外画虚线 + 尾标。 */
-  function drawOffMapTail(stop: BanChaoStop, current: boolean): void {
+  /** 出图尾端（如「大秦」在地图西缘之外）：自停靠点向图外画线 + 尾标，随所在路段同色。 */
+  function drawOffMapTail(stop: BanChaoStop, role: SegRole): void {
     if (!stop.offMap) return;
+    const st = SEG_STYLE[role];
     const tail = L.polyline([latLng(stop.ll), latLng(stop.offMap.to)], {
       pane: JOURNEY_PANE,
-      color: current ? "#f39c12" : "#8b949e",
-      weight: current ? 3 : 1.5,
-      opacity: current ? 0.9 : 0.45,
-      dashArray: "4 6",
+      color: st.color,
+      weight: role === "current" ? 3 : 2,
+      opacity: role === "future" ? st.opacity : 0.9,
+      dashArray: role === "current" ? undefined : "4 6",
       interactive: false,
     });
     group.addLayer(tail);
@@ -185,7 +193,7 @@ export function createJourneyLayers(
       interactive: false,
       icon: L.divIcon({
         className: "tch-label-anchor",
-        html: `<span class="tchj-offmap${current ? "" : " is-dim"}">${withPinyinHtml(
+        html: `<span class="tchj-offmap${role === "current" ? "" : " is-dim"}">${withPinyinHtml(
           stop.offMap.label,
         )}</span>`,
       }),
@@ -201,27 +209,20 @@ export function createJourneyLayers(
         icon: stopIcon(i, stop, role),
         interactive: true,
       });
-      // 停靠点 hover：tch-tip 气泡（tooltipPane 700，压过旅程层 620）
-      marker.bindTooltip(stopTooltipHtml(i, stop), {
-        className: "tch-tip",
-        // sticky：气泡锚在光标上（光标必在可视区内），贴容器边缘的停靠点
-        // （如最东的长安/洛阳）也不会被裁；direction auto 自动左右翻转。
-        // （Leaflet 1.9 的 Tooltip 不支持 autoPan——那是 Popup 专属，故用 sticky。）
-        sticky: true,
-        direction: "auto",
-        offset: [0, -12],
-        opacity: 1,
-      });
+      // hover 交固定卡（onHover）：浮层气泡层级/遮挡不可控，不再用 bindTooltip。
+      marker.on("mouseover", () => onHover?.(i));
+      marker.on("mouseout", () => onHover?.(null));
       group.addLayer(marker);
     });
   }
 
+  /** 全路线常显（三色按 index 分段），停靠点按角色着色；仅随 index 重着色，不增删几何。 */
   function renderUpTo(index: number): void {
     clear();
-    for (let i = 0; i < index; i += 1) {
-      const isCurrent = i === index - 1;
-      drawSegment(stops[i].ll, stops[i + 1].ll, isCurrent);
-      if (stops[i + 1].offMap) drawOffMapTail(stops[i + 1], isCurrent);
+    for (let i = 0; i < stops.length - 1; i += 1) {
+      const role: SegRole = i === index - 1 ? "current" : i < index ? "past" : "future";
+      drawSegment(stops[i].ll, stops[i + 1].ll, role);
+      if (stops[i + 1].offMap) drawOffMapTail(stops[i + 1], role);
     }
     drawStops(index);
   }
