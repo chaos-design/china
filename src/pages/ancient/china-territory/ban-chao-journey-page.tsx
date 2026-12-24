@@ -40,7 +40,6 @@ export function BanChaoJourneyPage() {
   const containerRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<TerritoryScene | null>(null);
   const journeyRef = useRef<JourneyLayers | null>(null);
-  const firstFocusRef = useRef(true);
 
   // 场景 + 旅程图层：随页面挂载一次，destroy 随卸载。深链首帧即落在目标停靠点。
   useEffect(() => {
@@ -50,10 +49,11 @@ export function BanChaoJourneyPage() {
     const scene = createTerritoryScene(el, { onReady: () => setReady(true) });
     sceneRef.current = scene;
     scene.setPeriod(DONG_HAN, monthFor(stop.year), false);
-    scene.framePeriod(DONG_HAN, monthFor(stop.year), false);
     const journey = createJourneyLayers(scene, BAN_CHAO_STOPS);
     journeyRef.current = journey;
     journey.renderUpTo(initialIndexRef.current);
+    // 首取景 = 全旅程框入（不逐站放大，保证整条路线尽量在可视区内）
+    journey.fitAll();
     return () => {
       journey.clear();
       journeyRef.current = null;
@@ -62,7 +62,8 @@ export function BanChaoJourneyPage() {
     };
   }, []);
 
-  // 停靠点切换：换月（疆域阶段随之重解，如 107 年后西域羁縻区消失）+ 重绘旅程层 + 聚焦。
+  // 停靠点切换：换月（疆域阶段随之重解）+ 重绘旅程层。不逐站缩放：
+  // 路线放大丢语境，取景保持全旅程框入（用户可手动拖拽 / 滚轮）。
   useEffect(() => {
     const scene = sceneRef.current;
     const journey = journeyRef.current;
@@ -70,13 +71,6 @@ export function BanChaoJourneyPage() {
     const stop = BAN_CHAO_STOPS[activeIndex];
     scene.setPeriod(DONG_HAN, monthFor(stop.year), true);
     journey.renderUpTo(activeIndex);
-    if (firstFocusRef.current) {
-      // 首帧：停在第 1 站时保持 framePeriod 的全景（不飞走），深链到后续站则直接聚焦。
-      firstFocusRef.current = false;
-      if (initialIndexRef.current > 0) journey.focus(activeIndex);
-      return;
-    }
-    journey.focus(activeIndex);
   }, [activeIndex, ready]);
 
   // 播放：每个停靠点停留 5s（0.5× / 1× / 2× 变速），末站自停。
@@ -192,15 +186,16 @@ export function BanChaoJourneyPage() {
                 {s}×
               </button>
             ))}
+            <button
+              type="button"
+              className="tchj-btn tchj-recenter"
+              aria-label="复位取景"
+              onClick={() => journey?.fitAll()}
+              disabled={!ready}
+            >
+              复位
+            </button>
           </div>
-          <button
-            type="button"
-            className="tchj-fit"
-            onClick={() => journey?.fitAll()}
-            disabled={!ready}
-          >
-            看全程
-          </button>
         </div>
 
         <aside className="tchj-detail">
@@ -214,6 +209,11 @@ export function BanChaoJourneyPage() {
               <RareName name={stop.title} />
             </h2>
             <p className="tchj-stop-summary">{stop.summary}</p>
+            {stop.modern ? (
+              <p className="tchj-stop-modern">
+                今 <RareName name={stop.modern} />
+              </p>
+            ) : null}
             <p className="tchj-stop-narrative">{stop.narrative}</p>
             {stop.quote ? <blockquote className="tchj-stop-quote">{stop.quote}</blockquote> : null}
             <p className="tchj-stop-source">{stop.source}</p>
@@ -251,7 +251,10 @@ export function BanChaoJourneyPage() {
             <h3>读法</h3>
             <ul>
               <li>停靠点坐标为示意口径（谭其骧《中国历史地图集》），非实测定位；</li>
-              <li>路线段为方向性示意：前序暗细留痕、当前段加粗，「看全程」可框入全部停靠点；</li>
+              <li>
+                路线段为方向性示意：前序暗细留痕、当前段加粗，整条路线框入取景，「复位」可回全览；停靠点
+                hover 展示现今对应位置；
+              </li>
               <li>卫星瓦片需联网；断网时地图为空底，故事卡片仍可通读。</li>
             </ul>
           </section>
