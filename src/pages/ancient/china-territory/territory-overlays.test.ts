@@ -396,15 +396,15 @@ describe("territory-overlays", () => {
     ]);
   });
 
-  it("period bounds wrap all polities with padding; 小邦按数据环取景", () => {
+  it("period bounds wrap all polities with padding; 大邦按数据联合包围盒取景", () => {
     const qing = getPeriodBounds(getChroniclePeriod("qing"));
     // 清极盛北界外兴安岭以南（54.6 + 0.5 pad），西界帕米尔（74.5 - 0.5）
     expect(qing[0][0]).toBeLessThan(28);
     expect(qing[1][1]).toBeGreaterThan(140);
     const xia = getPeriodBounds(getChroniclePeriod("xia"));
-    // 夏为小邦，按数据联合包围盒 + 0.5° 余量取景（疆域环重绘后边界为 33.3 / 37.1，已含余量）
-    expect(xia[0][0]).toBeCloseTo(33.3, 5);
-    expect(xia[1][0]).toBeCloseTo(37.1, 5);
+    // 夏疆域环（纬度 27–47°，跨度超 3° 走数据联合包围盒 + 0.5° 余量）
+    expect(xia[0][0]).toBeCloseTo(26.5, 5);
+    expect(xia[1][0]).toBeCloseTo(47.5, 5);
   });
 
   it("progressive zoom thresholds keep divisions after defenses", () => {
