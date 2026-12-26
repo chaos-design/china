@@ -44,4 +44,26 @@ describe("territory interpolation", () => {
     expect(start).toEqual(resampleClosedRing(square));
     expect(end).toEqual(resampleClosedRing(square));
   });
+
+  it("aligns start points: a rotated copy of the target interpolates identically", () => {
+    // 目标环换了起点（首顶点移到第 2 点）：对齐后插值应与原起点结果一致，
+    // 不会因为起点错位拧成螺旋。用非对称环避免对称形状下的多解。
+    const rotated: LngLat[] = [
+      [103, 29],
+      [103, 33],
+      [99, 33],
+      [99, 31],
+      [99, 29],
+      [103, 29],
+    ];
+    const straight: LngLat[] = [
+      [99, 29],
+      [103, 29],
+      [103, 33],
+      [99, 33],
+      [99, 31],
+      [99, 29],
+    ];
+    expect(interpolateRing(square, rotated, 0.5)).toEqual(interpolateRing(square, straight, 0.5));
+  });
 });

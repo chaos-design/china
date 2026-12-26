@@ -149,14 +149,20 @@ describe("territory shapes are clean, disjoint and land-bound", () => {
   }, 90000);
 
   it("a ceded patch really shrinks the territory", () => {
-    // 靖康之变前后：金取河北、河东、山东，北宋疆域面随之缩小；1127 二月后并入金。
+    // 靖康之变前后：金取河北、河东、山东，北宋疆域面随之缩小；1127 二月被并后
+    // 留 12 个月退场底图。
     const song = getChroniclePeriod("beisong");
     const specAt = (year: number, month: number) =>
       buildPolitySpecs(song, toMonthIndex(year, month)).find((entry) => entry.name === "北宋");
     const before = specAt(1125, 1)!;
     const ceded = specAt(1126, 12)!;
     expect(area(ceded.polygons)).toBeLessThan(area(before.polygons));
-    expect(specAt(1127, 6)).toBeUndefined();
+    // 被并后 12 个月退场窗口内仍留场；本期待满 1127-12，退出发生在换朝时。
+    // 窗口内宋仍走区域时间线：河北 / 山东诸区按靖康割地的 until 在 1127 年失效，
+    // 疆域面在 1126-12 的基础上再收缩。
+    const receding = specAt(1127, 6);
+    expect(receding).toBeDefined();
+    expect(area(receding!.polygons)).toBeLessThan(area(ceded.polygons));
   }, 90000);
 
   it("uprising zones overlay as closed shapes without carving the polity fill", () => {

@@ -1,5 +1,6 @@
 import { toMonthIndex } from "./chronicle-time";
 import { clipRingToRect, clipRingToRegion } from "./territory-clip";
+import { ringArea } from "./territory-geometry";
 import { interpolateRing } from "./territory-interpolation";
 import type {
   ChroniclePeriod,
@@ -281,7 +282,13 @@ export function resolvePeriodAt(period: ChroniclePeriod, month: number): Resolve
 
   const polities: ResolvedPolity[] = period.polities.map((polity) => {
     const absorbed = absorbedAt.get(polity.id);
-    const active = !absorbed;
+    // 被有主吞并的政权在变更后 12 个月内仍留在图面，作「退场底图」：
+    // 全疆域继续绘制，接管方逐月生长的环（absorbed）由场景的 claimed 机制从其
+    // 填充里扣掉，色界逐月推移；无人接管（by: null，「退出图面」）不留场，
+    // 变更当月即消失。
+    const receding =
+      absorbed?.by != null && month - changeMonth(absorbed) < STAGE_TRANSITION_MONTHS;
+    const active = absorbed == null || receding;
     const absorbedBy = absorbed
       ? absorbed.by
         ? (byId.get(absorbed.by) ?? null)
@@ -344,7 +351,13 @@ export function resolvePeriodAt(period: ChroniclePeriod, month: number): Resolve
   });
   const resolvedById = new Map(polities.map((entry) => [entry.polity.id, entry]));
 
-  // 把被吞并政权的环挂到最终控制方名下（链式）
+  // 把被吞并政权的环挂到最终控制方名下（链式）。
+  // 换朝是双向的：变更后的 12 个月内（与阶段切换同窗口口径），
+  // ① 接管方名下多出一组「生长中的被并环」——自接管方最大自有环几何插值
+  //    逐月长满被并全环（如 1125 金灭辽：金块渐次长成辽全境，当月不整块跳变）；
+  // ② 被并方按上文保留为退场底图，其全疆域填充被 ① 的环逐月扣掉（场景
+  //    claimed 机制），色界随生长推移，图面不留空档。
+  // 只有 own 环参与插值——岛屿 / 海域示意环按原样直接并入，不随生长变形。
   for (const polity of period.polities) {
     if (!absorbedAt.has(polity.id)) continue;
     const ownerId = ownerOf.get(polity.id) ?? null;
@@ -353,11 +366,31 @@ export function resolvePeriodAt(period: ChroniclePeriod, month: number): Resolve
     if (!owner) continue;
     const absorbed = absorbedAt.get(polity.id)!;
     const entry = resolvedById.get(polity.id)!;
+    const delta = month - changeMonth(absorbed);
+    // 变更当月 p=0（被并环与接管方现状重合，形态不跳变），之后逐月长满全环；
+    // 与阶段切换同 12 个月窗口，但起点不同——阶段切换当月已生效 1/12。
+    const progress = delta / STAGE_TRANSITION_MONTHS;
+    // 生长种子取接管方「最大自有环」：插值 t=0 时即接管方现状（被并环与其重合，
+    // 不新增可见面积），t→1 长成被并全环。
+    const seed =
+      delta < STAGE_TRANSITION_MONTHS
+        ? owner.rings
+            .filter((ring) => ring.kind === "own")
+            .reduce<readonly LngLat[] | null>(
+              (largest, ring) =>
+                largest == null || ringArea(ring.ring) > ringArea(largest) ? ring.ring : largest,
+              null,
+            )
+        : null;
     for (const ring of entry.rings) {
+      const interpolating = seed != null && ring.kind === "own";
       owner.rings.push({
         polity: owner.polity,
-        ring: ring.ring,
+        ring: interpolating ? interpolateRing(seed, ring.ring, progress) : ring.ring,
         kind: ring.kind === "own" ? "absorbed" : ring.kind,
+        ringKey: interpolating
+          ? `absorbed:${polity.id}:${ring.ringKey ?? ring.stageId ?? "base"}:p${progress.toFixed(2)}`
+          : ring.ringKey,
         fromPolity: polity,
         fromName: ring.fromName,
         note: ring.note,

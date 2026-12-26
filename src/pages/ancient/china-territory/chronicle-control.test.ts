@@ -61,7 +61,11 @@ describe("chronicle control resolution", () => {
   it("transfers absorbed territory to the taker and never double-counts it", () => {
     const period = makePeriod();
     const afterA = resolvePeriodAt(period, toMonthIndex(120, 6));
-    expect(afterA.activePolities.map((entry) => entry.polity.id)).toEqual(["b", "c"]);
+    // 变更当月（delta 0 < 12 窗口）：a 留场作退场底图；窗口结束（121-06）后退出
+    expect(afterA.activePolities.map((entry) => entry.polity.id)).toEqual(["a", "b", "c"]);
+    expect(
+      resolvePeriodAt(period, toMonthIndex(121, 6)).activePolities.map((entry) => entry.polity.id),
+    ).toEqual(["b", "c"]);
     const b = afterA.polities.find((entry) => entry.polity.id === "b")!;
     expect(b.absorbedNames).toEqual(["a"]);
     expect(b.rings).toHaveLength(2);
@@ -73,9 +77,51 @@ describe("chronicle control resolution", () => {
     expect(capitalsOf(afterA, "a")).toHaveLength(0);
   });
 
+  it("grows absorbed rings over the 12 months after a change instead of jumping", () => {
+    const period = makePeriod();
+    // 变更当月（120-06，p=0）：被并环与接管方现状重合，环为种子环的重采样，带进度键
+    const atChange = resolvePeriodAt(period, toMonthIndex(120, 6));
+    const bAtChange = atChange.polities.find((entry) => entry.polity.id === "b")!;
+    expect(bAtChange.rings[1].ringKey).toBe("absorbed:a:base:p0.00");
+    expect(bAtChange.rings[1].ring).toHaveLength(49);
+    // 窗口中部（120-12，p=0.50）：进度键逐月推进
+    const midWindow = resolvePeriodAt(period, toMonthIndex(120, 12));
+    const bMid = midWindow.polities.find((entry) => entry.polity.id === "b")!;
+    expect(bMid.rings[1].ringKey).toBe("absorbed:a:base:p0.50");
+    // 窗口结束（121-06 起，p=1）：恢复被并方原始全环，不再带进度键
+    const afterWindow = resolvePeriodAt(period, toMonthIndex(121, 6));
+    const bAfter = afterWindow.polities.find((entry) => entry.polity.id === "b")!;
+    expect(bAfter.rings[1].ringKey).toBeUndefined();
+    expect(bAfter.rings[1].ring).toEqual(period.polities.find((p) => p.id === "a")!.territory);
+    // 窗口内签名逐月变化（驱动逐月重绘），窗口后稳定
+    const sigAt = (month: number) => controlSignature(resolvePeriodAt(period, month));
+    expect(sigAt(toMonthIndex(120, 7))).not.toBe(sigAt(toMonthIndex(120, 8)));
+    expect(sigAt(toMonthIndex(121, 7))).toBe(sigAt(toMonthIndex(121, 8)));
+  });
+
+  it("keeps the absorbed target on the map as a receding underlay during the handover window", () => {
+    const song = CHRONICLE_PERIODS.find((period) => period.id === "beisong")!;
+    const activeIds = (year: number, month: number) =>
+      resolvePeriodAt(song, toMonthIndex(year, month)).activePolities.map(
+        (entry) => entry.polity.id,
+      );
+    // 变更前：辽在场。
+    expect(activeIds(1124, 12)).toContain("liao-1105");
+    // 12 个月窗口内：辽留场作退场底图——其全疆域仍绘制，金逐月生长的被并环
+    // 由场景 claimed 机制从辽的填充里扣掉，色界逐月推移，图面不留空档。
+    expect(activeIds(1125, 8)).toContain("liao-1105");
+    // 窗口结束：辽退出图面，金的被并环已长满辽全境。
+    expect(activeIds(1126, 3)).not.toContain("liao-1105");
+  });
+
   it("chains successive annexations to the final owner", () => {
-    const resolved = resolvePeriodAt(makePeriod(), toMonthIndex(150, 3));
-    expect(resolved.activePolities.map((entry) => entry.polity.id)).toEqual(["c"]);
+    const period = makePeriod();
+    const resolved = resolvePeriodAt(period, toMonthIndex(150, 3));
+    // b 在 150-03 变更当月留场作退场底图；a 的窗口早已结束，只剩最终控制方 c
+    expect(resolved.activePolities.map((entry) => entry.polity.id)).toEqual(["b", "c"]);
+    expect(
+      resolvePeriodAt(period, toMonthIndex(151, 3)).activePolities.map((entry) => entry.polity.id),
+    ).toEqual(["c"]);
     const c = resolved.polities.find((entry) => entry.polity.id === "c")!;
     expect(c.rings).toHaveLength(3);
     expect(c.absorbedNames).toEqual(["a", "b"]);
@@ -121,6 +167,10 @@ describe("chronicle control resolution", () => {
     const before = resolvePeriodAt(period, toMonthIndex(119, 12));
     expect(before.activePolities).toHaveLength(3);
     expect(before.zones[0].polity?.id).toBe("a");
+    // 无人接管（by: null）不享受退场底图留场：变更当月 a 即退出图面
+    expect(
+      resolvePeriodAt(period, toMonthIndex(120, 6)).activePolities.map((entry) => entry.polity.id),
+    ).toEqual(["b", "c"]);
     const after = resolvePeriodAt(period, toMonthIndex(130, 1));
     expect(after.activePolities.map((entry) => entry.polity.id)).toEqual(["b", "c"]);
     expect(after.zones[0].polity?.id).toBe("b");
