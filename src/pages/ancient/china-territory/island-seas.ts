@@ -122,6 +122,7 @@ export const ISLAND_SEAS: Record<string, Record<string, readonly IslandSeaRegion
   "dong-han": { "dong-han-empire": [hainan, nanhai] },
   sui: { "sui-empire": [hainan, nanhai] },
   tang: { "tang-empire": [hainan, nanhai] },
+  "wudai-shiguo": { "nanhan-943": [{ ...hainan, sinceYear: 917 }] },
   beisong: { "beisong-empire": [hainan, nanhai] },
   "nansong-jin": { nansong: [hainan, penghu, nanhai] },
   // 元/明仅有澎湖巡检司，未实际管辖台湾本岛——台湾岛（清 1684–1895）不列入。
