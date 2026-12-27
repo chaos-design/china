@@ -4,6 +4,7 @@ import { EXTRA_PERIOD_FIGURES } from "./chronicle-figures-extra";
 import { MORE_PERIOD_FIGURES } from "./chronicle-figures-more";
 import { PERIOD_MONARCHS } from "./chronicle-monarchs";
 import { PERIOD_ANNALS, PERIOD_FIGURES } from "./chronicle-people";
+import { toMonthIndex } from "./chronicle-time";
 import { EXTRA_DEFENSES } from "./defense-extra";
 import { DEFENSE_SCHEDULE } from "./defense-schedule";
 import { EXTRA_DIVISIONS } from "./division-extra";
@@ -17,6 +18,7 @@ import { WEI_JIN_PERIODS } from "./era-wei-jin";
 import { ISLAND_SEAS } from "./island-seas";
 import { EXTRA_MONARCHS } from "./monarch-supplement";
 import { SUCCESSION_PATCHES, SUCCESSION_ZONES } from "./succession-transitions";
+import { SUPPLEMENT_CONTROL, SUPPLEMENT_POLITIES, SUPPLEMENT_REGIONS } from "./supplement-regimes";
 import { TERRITORY_EVOLUTION } from "./territory-evolution";
 import { TERRITORY_PATCHES } from "./territory-patches";
 import { TERRITORY_REGIONS } from "./territory-regions";
@@ -58,22 +60,29 @@ export const CHRONICLE_PERIODS: readonly ChroniclePeriod[] = BASE_PERIODS.map((p
   return {
     ...period,
     annals: period.annals ?? PERIOD_ANNALS[period.id] ?? [],
-    polities: period.polities.map((polity) => {
-      const names = new Set((polity.islands ?? []).map((region) => region.name));
-      return {
-        ...polity,
-        territoryStages: polity.territoryStages ?? evolution.stages?.[polity.id],
-        territoryRegions: [
-          ...(polity.territoryRegions ?? TERRITORY_REGIONS[period.id]?.[polity.id] ?? []),
-        ].sort((a, b) => a.sinceYear - b.sinceYear || (a.sinceMonth ?? 1) - (b.sinceMonth ?? 1)),
-        islands: [
-          ...(polity.islands ?? []),
-          ...(ISLAND_SEAS[period.id]?.[polity.id] ?? []).filter(
-            (region) => !names.has(region.name),
-          ),
-        ],
-      };
-    }),
+    polities: [
+      ...period.polities.map((polity) => {
+        const names = new Set((polity.islands ?? []).map((region) => region.name));
+        return {
+          ...polity,
+          territoryStages: polity.territoryStages ?? evolution.stages?.[polity.id],
+          territoryRegions: [
+            ...(polity.territoryRegions ?? TERRITORY_REGIONS[period.id]?.[polity.id] ?? []),
+            ...(SUPPLEMENT_REGIONS[period.id]?.[polity.id] ?? []),
+          ].sort((a, b) => a.sinceYear - b.sinceYear || (a.sinceMonth ?? 1) - (b.sinceMonth ?? 1)),
+          islands: [
+            ...(polity.islands ?? []),
+            ...(ISLAND_SEAS[period.id]?.[polity.id] ?? []).filter(
+              (region) => !names.has(region.name),
+            ),
+          ],
+        };
+      }),
+      ...(SUPPLEMENT_POLITIES[period.id] ?? []),
+    ],
+    control: [...(period.control ?? []), ...(SUPPLEMENT_CONTROL[period.id] ?? [])].sort(
+      (a, b) => toMonthIndex(a.year, a.month ?? 1) - toMonthIndex(b.year, b.month ?? 1),
+    ),
     controlZones: [
       ...(period.controlZones ?? []),
       ...(evolution.zones ?? []),

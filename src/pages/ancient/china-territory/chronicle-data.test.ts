@@ -341,7 +341,17 @@ describe("chronicle data invariants", () => {
     expect(forYear(1123).map((s) => s.name)).toContain("辽");
     // 1125 灭辽、1127 灭北宋后，二者疆域归于金
     expect(forYear(1126).map((s) => s.name)).not.toContain("辽");
-    expect(forYear(1128).map((s) => s.name)).toEqual(["金", "西夏", "大理"]);
+    expect(forYear(1128).map((s) => s.name)).toEqual([
+      "金",
+      "西夏",
+      "大理",
+      "西州回鹘（高昌）",
+      "喀喇汗国",
+      "吐蕃诸部",
+      "交趾（大瞿越）",
+      "高丽",
+      "流求",
+    ]);
   }, 180_000); // 单用例内连跑 5 次 buildPolitySpecs，coverage 插桩后易超默认 60s
 
   it("yuan ring includes the Xuanzheng Yuan Tibetan plateau west of Chengdu", () => {
@@ -541,15 +551,15 @@ describe("chronicle data invariants", () => {
 
   it("split-era periods present multiple polities", () => {
     const expectations: Record<string, number> = {
-      chunqiu: 8,
-      zhanguo: 17,
-      sanguo: 5,
-      "dongjin-shiliuguo": 22,
-      nanbeichao: 18,
-      "wudai-shiguo": 9,
-      beisong: 5,
-      "nansong-jin": 5,
-      ming: 5,
+      chunqiu: 19,
+      zhanguo: 20,
+      sanguo: 10,
+      "dongjin-shiliuguo": 28,
+      nanbeichao: 23,
+      "wudai-shiguo": 30,
+      beisong: 20,
+      "nansong-jin": 11,
+      ming: 17,
     };
     for (const [id, count] of Object.entries(expectations)) {
       const period = CHRONICLE_PERIODS.find((entry) => entry.id === id);

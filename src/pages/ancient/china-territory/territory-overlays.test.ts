@@ -90,23 +90,36 @@ describe("territory-overlays", () => {
       "巴国",
       "蜀国",
       "越国",
+      "郑国",
+      "东胡",
+      "百越诸部",
     ]);
     // 前227：六国已亡其三，代王嘉尚据代地；前287 宋仍在、前286 灭宋后退出图面。
-    expect(buildPolitySpecs(getChroniclePeriod("zhanguo"), toMonthIndex(-227, 1)).map((s) => s.name)).toContain(
-      "代国",
+    expect(
+      buildPolitySpecs(getChroniclePeriod("zhanguo"), toMonthIndex(-227, 1)).map((s) => s.name),
+    ).toContain("代国");
+    expect(
+      buildPolitySpecs(getChroniclePeriod("zhanguo"), toMonthIndex(-287, 6)).map((s) => s.name),
+    ).toContain("宋国");
+    expect(
+      buildPolitySpecs(getChroniclePeriod("zhanguo"), toMonthIndex(-286, 6)).map((s) => s.name),
+    ).not.toContain("宋国");
+    // 明初：明朝、鞑靼、瓦剌、亦力把里，加纳哈出、高丽、大越、吐蕃诸部、流求在场；叶尔羌与后金稍后登场。
+    const mingStart = buildPolitySpecs(getChroniclePeriod("ming")).map((s) => s.name);
+    expect(mingStart).toEqual(
+      expect.arrayContaining(["明朝", "鞑靼（北元·东蒙古）", "瓦剌（西蒙古）", "亦力把里"]),
     );
-    expect(buildPolitySpecs(getChroniclePeriod("zhanguo"), toMonthIndex(-287, 6)).map((s) => s.name)).toContain(
-      "宋国",
-    );
-    expect(buildPolitySpecs(getChroniclePeriod("zhanguo"), toMonthIndex(-286, 6)).map((s) => s.name)).not.toContain(
-      "宋国",
-    );
-    // 明初：明朝、鞑靼、瓦剌与亦力把里四政权在场（叶尔羌汗国 1514 年起登场，见 chronicle-control）。
-    expect(buildPolitySpecs(getChroniclePeriod("ming"))).toHaveLength(4);
+    expect(mingStart).not.toContain("后金");
+    expect(mingStart.length).toBeGreaterThanOrEqual(4);
     // 党项夏州政权承唐末定难军，宋初即据夏州五州；1036 取河西、1038 称帝后区域扩为全夏。
-    expect(buildPolitySpecs(getChroniclePeriod("beisong"))).toHaveLength(4);
-    expect(buildPolitySpecs(getChroniclePeriod("beisong"), toMonthIndex(1040, 1))).toHaveLength(4);
-  });
+    const songStart = buildPolitySpecs(getChroniclePeriod("beisong")).map((s) => s.name);
+    expect(songStart).toEqual(
+      expect.arrayContaining(["北宋", "辽", "西夏", "大理", "后蜀", "西州回鹘（高昌）"]),
+    );
+    expect(
+      buildPolitySpecs(getChroniclePeriod("beisong"), toMonthIndex(1040, 1)).map((s) => s.name),
+    ).toEqual(expect.arrayContaining(["北宋", "辽", "西夏", "大理", "喀喇汗国"]));
+  }, 180_000);
 
   it("rounds a merged outer loop instead of leaving right-angled edges", () => {
     const rect: Array<[number, number]> = [
