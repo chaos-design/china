@@ -543,9 +543,9 @@ describe("chronicle data invariants", () => {
     const expectations: Record<string, number> = {
       chunqiu: 8,
       zhanguo: 17,
-      sanguo: 3,
-      "dongjin-shiliuguo": 2,
-      nanbeichao: 3,
+      sanguo: 5,
+      "dongjin-shiliuguo": 22,
+      nanbeichao: 18,
       "wudai-shiguo": 9,
       beisong: 5,
       "nansong-jin": 5,
