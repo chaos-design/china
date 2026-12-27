@@ -447,11 +447,11 @@ export const SONG_YUAN_PERIODS: ChroniclePeriod[] = [
         color: "#8c7a6a",
         note: "924 高季兴据江陵称王；963 宋以兵威取之，高继冲入朝，荆南亡。",
         territory: [
-        [110.4, 29.6],
-        [112.4, 29.6],
-        [112.4, 30.9],
-        [110.4, 30.9],
-        [110.4, 29.6],
+          [110.4, 29.6],
+          [112.4, 29.6],
+          [112.4, 30.9],
+          [110.4, 30.9],
+          [110.4, 29.6],
         ],
         territoryRegions: [
           {
@@ -464,15 +464,13 @@ export const SONG_YUAN_PERIODS: ChroniclePeriod[] = [
               [112.4, 30.9],
               [110.4, 30.9],
               [110.4, 29.6],
-              ],
+            ],
             sinceYear: 960,
             sinceMonth: 1,
             note: "960 在图。",
-          }
+          },
         ],
-        capitals: [
-
-        ],
+        capitals: [],
         sources: ["《宋史·高继冲传》"],
       },
       {
@@ -481,11 +479,11 @@ export const SONG_YUAN_PERIODS: ChroniclePeriod[] = [
         color: "#6a8c8c",
         note: "917 刘龑据岭南称帝；971 宋将潘美取广州，刘鋹被俘，南汉亡。",
         territory: [
-        [106.0, 21.4],
-        [114.4, 21.4],
-        [114.4, 25.4],
-        [106.0, 25.4],
-        [106.0, 21.4],
+          [106.0, 21.4],
+          [114.4, 21.4],
+          [114.4, 25.4],
+          [106.0, 25.4],
+          [106.0, 21.4],
         ],
         territoryRegions: [
           {
@@ -498,15 +496,13 @@ export const SONG_YUAN_PERIODS: ChroniclePeriod[] = [
               [114.4, 25.4],
               [106.0, 25.4],
               [106.0, 21.4],
-              ],
+            ],
             sinceYear: 960,
             sinceMonth: 1,
             note: "960 在图。",
-          }
+          },
         ],
-        capitals: [
-
-        ],
+        capitals: [],
         sources: ["《宋史·南汉列传》"],
       },
       {
@@ -515,15 +511,15 @@ export const SONG_YUAN_PERIODS: ChroniclePeriod[] = [
         color: "#7a9c6a",
         note: "937 李昪建南唐；976 宋军取金陵，李煜肉袒出降，南唐亡。",
         territory: [
-        [112.0, 29.0],
-        [116.0, 26.0],
-        [119.0, 26.0],
-        [119.6, 29.0],
-        [119.6, 32.6],
-        [116.0, 32.6],
-        [114.0, 33.0],
-        [112.0, 32.5],
-        [112.0, 29.0],
+          [112.0, 29.0],
+          [116.0, 26.0],
+          [119.0, 26.0],
+          [119.6, 29.0],
+          [119.6, 32.6],
+          [116.0, 32.6],
+          [114.0, 33.0],
+          [112.0, 32.5],
+          [112.0, 29.0],
         ],
         territoryRegions: [
           {
@@ -540,15 +536,13 @@ export const SONG_YUAN_PERIODS: ChroniclePeriod[] = [
               [114.0, 33.0],
               [112.0, 32.5],
               [112.0, 29.0],
-              ],
+            ],
             sinceYear: 960,
             sinceMonth: 1,
             note: "960 在图。",
-          }
+          },
         ],
-        capitals: [
-
-        ],
+        capitals: [],
         sources: ["《宋史·李煜世家》"],
       },
       {
@@ -557,13 +551,13 @@ export const SONG_YUAN_PERIODS: ChroniclePeriod[] = [
         color: "#5a8a9c",
         note: "907 钱镠据两浙；978 钱俶奉两浙之地入朝，吴越亡，为宋十国中独保社稷至终。",
         territory: [
-        [118.8, 29.6],
-        [120.0, 29.4],
-        [121.6, 29.5],
-        [121.9, 30.3],
-        [121.4, 31.4],
-        [118.8, 31.4],
-        [118.8, 29.6],
+          [118.8, 29.6],
+          [120.0, 29.4],
+          [121.6, 29.5],
+          [121.9, 30.3],
+          [121.4, 31.4],
+          [118.8, 31.4],
+          [118.8, 29.6],
         ],
         territoryRegions: [
           {
@@ -578,15 +572,13 @@ export const SONG_YUAN_PERIODS: ChroniclePeriod[] = [
               [121.4, 31.4],
               [118.8, 31.4],
               [118.8, 29.6],
-              ],
+            ],
             sinceYear: 960,
             sinceMonth: 1,
             note: "960 在图。",
-          }
+          },
         ],
-        capitals: [
-
-        ],
+        capitals: [],
         sources: ["《宋史·钱俶传》"],
       },
       {
@@ -595,15 +587,15 @@ export const SONG_YUAN_PERIODS: ChroniclePeriod[] = [
         color: "#8d7b6a",
         note: "951 刘崇据河东；979 宋太宗亲征克太原，刘继元降，北汉亡，五代十国尽归一。",
         territory: [
-        [113.5, 37.7],
-        [114.5, 37.9],
-        [115.0, 38.5],
-        [115.0, 39.8],
-        [114.0, 40.0],
-        [113.0, 39.9],
-        [112.5, 39.5],
-        [112.5, 37.8],
-        [113.5, 37.7],
+          [113.5, 37.7],
+          [114.5, 37.9],
+          [115.0, 38.5],
+          [115.0, 39.8],
+          [114.0, 40.0],
+          [113.0, 39.9],
+          [112.5, 39.5],
+          [112.5, 37.8],
+          [113.5, 37.7],
         ],
         territoryRegions: [
           {
@@ -620,15 +612,13 @@ export const SONG_YUAN_PERIODS: ChroniclePeriod[] = [
               [112.5, 39.5],
               [112.5, 37.8],
               [113.5, 37.7],
-              ],
+            ],
             sinceYear: 960,
             sinceMonth: 1,
             note: "960 在图。",
-          }
+          },
         ],
-        capitals: [
-
-        ],
+        capitals: [],
         sources: ["《宋史·刘继元传》"],
       },
       {
@@ -1261,55 +1251,55 @@ export const SONG_YUAN_PERIODS: ChroniclePeriod[] = [
       },
     ],
     control: [
-{
+      {
         year: 963,
         month: 8,
         by: "beisong-empire",
         absorbed: "jingnan-960",
         note: "963 宋取江陵，高继冲入朝，荆南亡。",
       },
-{
+      {
         year: 971,
         month: 3,
         by: "beisong-empire",
         absorbed: "nanhan-960",
         note: "971 潘美取广州，刘鋹被俘，南汉亡。",
       },
-{
+      {
         year: 976,
         month: 12,
         by: "beisong-empire",
         absorbed: "nantang-960",
         note: "976 宋取金陵，李煜降，南唐亡。",
       },
-{
+      {
         year: 978,
         month: 10,
         by: "beisong-empire",
         absorbed: "wuyue-960",
         note: "978 钱俶献两浙，吴越亡。",
       },
-{
+      {
         year: 979,
         month: 4,
         by: "beisong-empire",
         absorbed: "beihan-960",
         note: "979 宋太宗克太原，刘继元降，北汉亡。",
       },
-{
+      {
         year: 1125,
         month: 2,
         by: "jin-1115",
         absorbed: "liao-1105",
         note: "1125 金俘辽天祚帝，辽亡；辽上京、中京、西京、南京诸地尽归金。",
       },
-{
+      {
         year: 1127,
         month: 2,
         by: "jin-1115",
         absorbed: "beisong-empire",
         note: "靖康之变，开封城陷，徽钦二帝北狩，北宋亡，中原归金。",
-      }
+      },
     ],
     territoryPatches: [
       {
@@ -1694,11 +1684,11 @@ export const SONG_YUAN_PERIODS: ChroniclePeriod[] = [
               [96.91, 51.36],
               [96.54, 51.26],
               [96.25, 51.0],
-              ],
+            ],
             sinceYear: 1206,
             sinceMonth: 1,
             note: "1206 铁木真统一蒙古诸部称汗。",
-          }
+          },
         ],
         capitals: [
           {
@@ -1778,24 +1768,22 @@ export const SONG_YUAN_PERIODS: ChroniclePeriod[] = [
         color: "#9c8a6a",
         note: "1124 耶律大石率部西迁，1132 建「中朝」（西辽），都黑城；极盛疆西抵中亚，1218 为蒙古所灭，故地渐归察合汗部。",
         territory: [
-        [76.0, 37.6],
-        [80.0, 37.0],
-        [84.0, 37.2],
-        [88.0, 37.8],
-        [92.0, 39.0],
-        [94.5, 41.0],
-        [92.5, 43.4],
-        [88.0, 44.8],
-        [84.0, 45.2],
-        [80.0, 44.8],
-        [76.0, 44.0],
-        [73.5, 42.0],
-        [72.8, 38.4],
-        [76.0, 37.6],
+          [76.0, 37.6],
+          [80.0, 37.0],
+          [84.0, 37.2],
+          [88.0, 37.8],
+          [92.0, 39.0],
+          [94.5, 41.0],
+          [92.5, 43.4],
+          [88.0, 44.8],
+          [84.0, 45.2],
+          [80.0, 44.8],
+          [76.0, 44.0],
+          [73.5, 42.0],
+          [72.8, 38.4],
+          [76.0, 37.6],
         ],
-        capitals: [
-          { name: "黑城", ll: [89.5, 42.9], kind: "main" }
-        ],
+        capitals: [{ name: "黑城", ll: [89.5, 42.9], kind: "main" }],
         sources: ["《辽史·天祚帝纪》", "《史集》卷一"],
       },
     ],
@@ -2062,41 +2050,41 @@ export const SONG_YUAN_PERIODS: ChroniclePeriod[] = [
       },
     ],
     control: [
-{
+      {
         year: 1218,
         month: 6,
         by: "menggu-1206",
         absorbed: "xiliao",
         note: "1218 蒙古灭西辽，故地渐归察合汗部。",
       },
-{
+      {
         year: 1227,
         month: 7,
         by: "menggu-1206",
         absorbed: "xixia-1206",
         note: "蒙古灭西夏，末帝李睍出降，西夏亡。",
       },
-{
+      {
         year: 1234,
         month: 1,
         by: "menggu-1206",
         absorbed: "jin-1206",
         note: "蒙宋联军破蔡州，金哀宗自缢，金亡。",
       },
-{
+      {
         year: 1253,
         month: 12,
         by: "menggu-1206",
         absorbed: "dali-1206",
         note: "忽必烈革囊渡金沙江，大理国降。",
       },
-{
+      {
         year: 1279,
         month: 3,
         by: "menggu-1206",
         absorbed: "nansong",
         note: "崖山海战，陆秀夫负帝昺蹈海，南宋亡。",
-      }
+      },
     ],
     cityChanges: [
       {
