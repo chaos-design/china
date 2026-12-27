@@ -9,12 +9,15 @@ const ROUTE_TITLES: Readonly<Record<string, string>> = {
   "/territory/atlas/territory": `疆域变迁 · ${SITE_TITLE}`,
   "/territory/atlas/migration": `民族迁徙 · ${SITE_TITLE}`,
   "/territory/atlas/frontier": `边疆治理 · ${SITE_TITLE}`,
+  "/territory/chronicle": `历代疆域编年 · ${SITE_TITLE}`,
+  "/territory/sources": `历代文献来源 · ${SITE_TITLE}`,
   "/history/officials": `职官制度 · ${SITE_TITLE}`,
   "/history/officials/structure": `职官图谱 · ${SITE_TITLE}`,
   "/history/officials/grades": `品级对照 · ${SITE_TITLE}`,
   "/history/institutions": `制度沿革 · ${SITE_TITLE}`,
   "/history/imperial-exam": `科举与仕途 · ${SITE_TITLE}`,
   "/military/sunzi-bingfa": `孙子兵法沙盘 · ${SITE_TITLE}`,
+  "/military/huo-qubing-journey": `霍去病·封狼居胥 · ${SITE_TITLE}`,
 };
 
 const PREFIX_TITLES: ReadonlyArray<readonly [string, string]> = [
