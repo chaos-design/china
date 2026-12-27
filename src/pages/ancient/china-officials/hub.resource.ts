@@ -3,7 +3,7 @@ import type { PageResourceConfig } from "../../page-resources";
 const officialsHubResource = {
   homeEntries: [
     {
-      path: "/china/officials",
+      path: "/history/officials",
       dimensions: ["历史"],
       icon: "landmark",
       status: "available",

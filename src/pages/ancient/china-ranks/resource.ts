@@ -3,7 +3,7 @@ import type { PageResourceConfig } from "../../page-resources";
 const chinaRanksResource = {
   homeEntries: [
     {
-      path: "/china/officials/grades",
+      path: "/history/officials/grades",
       dimensions: ["历史"],
       icon: "scale",
       status: "available",

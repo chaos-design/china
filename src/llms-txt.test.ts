@@ -29,13 +29,13 @@ describe("llms.txt（大模型站点信息文件）", () => {
     const base = SITE_URL.replace("https://", "").replace(/\/$/, "");
     const text = content();
     for (const route of [
-      "/china/timeline",
-      "/china/policies",
-      "/china/atlas",
-      "/china/officials/grades",
-      "/china/institutions",
-      "/china/imperial-exam",
-      "/china/sunzi-bingfa",
+      "/history/timeline",
+      "/history/policies",
+      "/territory/atlas",
+      "/history/officials/grades",
+      "/history/institutions",
+      "/history/imperial-exam",
+      "/military/sunzi-bingfa",
       "/culture/intangible-culture-heritage",
       "/culture/silk-road",
       "/region/taiwan",

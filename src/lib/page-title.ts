@@ -4,23 +4,23 @@ export const SITE_TITLE = "中国古代全览";
 const ROUTE_TITLES: Readonly<Record<string, string>> = {
   "/": `${SITE_TITLE} · 水墨编年`,
   "/china": `时间长河 · ${SITE_TITLE}`,
-  "/china/timeline": `时间长河 · ${SITE_TITLE}`,
-  "/china/policies": `政策全览 · ${SITE_TITLE}`,
-  "/china/atlas": `疆域与民族图谱 · ${SITE_TITLE}`,
-  "/china/atlas/territory": `疆域变迁 · ${SITE_TITLE}`,
-  "/china/atlas/migration": `民族迁徙 · ${SITE_TITLE}`,
-  "/china/atlas/frontier": `边疆治理 · ${SITE_TITLE}`,
-  "/china/officials": `职官制度 · ${SITE_TITLE}`,
-  "/china/officials/structure": `职官图谱 · ${SITE_TITLE}`,
-  "/china/officials/grades": `品级对照 · ${SITE_TITLE}`,
-  "/china/institutions": `制度沿革 · ${SITE_TITLE}`,
-  "/china/imperial-exam": `科举与仕途 · ${SITE_TITLE}`,
-  "/china/sunzi-bingfa": `孙子兵法沙盘 · ${SITE_TITLE}`,
+  "/history/timeline": `时间长河 · ${SITE_TITLE}`,
+  "/history/policies": `政策全览 · ${SITE_TITLE}`,
+  "/territory/atlas": `疆域与民族图谱 · ${SITE_TITLE}`,
+  "/territory/atlas/territory": `疆域变迁 · ${SITE_TITLE}`,
+  "/territory/atlas/migration": `民族迁徙 · ${SITE_TITLE}`,
+  "/territory/atlas/frontier": `边疆治理 · ${SITE_TITLE}`,
+  "/history/officials": `职官制度 · ${SITE_TITLE}`,
+  "/history/officials/structure": `职官图谱 · ${SITE_TITLE}`,
+  "/history/officials/grades": `品级对照 · ${SITE_TITLE}`,
+  "/history/institutions": `制度沿革 · ${SITE_TITLE}`,
+  "/history/imperial-exam": `科举与仕途 · ${SITE_TITLE}`,
+  "/military/sunzi-bingfa": `孙子兵法沙盘 · ${SITE_TITLE}`,
 };
 
 const PREFIX_TITLES: ReadonlyArray<readonly [string, string]> = [
-  ["/china/institutions/", `制度沿革 · ${SITE_TITLE}`],
-  ["/china/imperial-exam/", `科举与仕途 · ${SITE_TITLE}`],
+  ["/history/institutions/", `制度沿革 · ${SITE_TITLE}`],
+  ["/history/imperial-exam/", `科举与仕途 · ${SITE_TITLE}`],
 ];
 
 /**

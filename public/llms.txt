@@ -22,18 +22,18 @@
 ### 站内核心路由
 
 - <https://china.chaosmic.cn/> —— 首页：水墨风入口，各专题以大图轮播呈现（真实页面截图 + 读图注释）。
-- <https://china.chaosmic.cn/china/timeline> —— 时间长河：Three.js 3D 朝代漫游，主时间轴、战争连线、民族副线、吞并箭头、朝代与时间范围筛选（`/china` 重定向至此）。
-- <https://china.chaosmic.cn/china/policies> —— 朝代政策全览：按朝代整理的核心政策、制度机构、历史人物、疆域治理与文化科技（385 张政策卡片、419 条术语，均带背景/内容/影响三层）。
-- <https://china.chaosmic.cn/china/atlas> —— 疆域与民族图谱总览：疆域变迁、民族迁徙、边疆治理三类材料叠加在真实省界底图上；预设入口 `/china/atlas/territory`（六幅疆域断面时间轴）、`/china/atlas/migration`（八条汉唐宋元迁徙路线）、`/china/atlas/frontier`（西域都护府、羁縻州县、榷场、行省、宣政院等边疆制度治所）。疆域轮廓与防御范围均为**示意**（标注明确区分实测与估算），不等同于测绘边界。
-- <https://china.chaosmic.cn/china/officials> —— 职官制度总目，分发两个视图：
-  - <https://china.chaosmic.cn/china/officials/structure> —— 职官图谱：按朝代切换的立体从属树与品秩礼制（顶戴、朝服、俸禄、补子）；
-  - <https://china.chaosmic.cn/china/officials/grades> —— 品级对照：秦汉至清八朝品级树与族谱 / 阶梯 / 职系追踪 / 同品断面；秦汉行秩石制，「约当 N 品」为示意映射而非等价。
-- <https://china.chaosmic.cn/china/institutions> —— 制度沿革（重定向到官制专题）：官制、赋役、律令、科举、礼制五个专题页，每个专题为编年体沿革 + 关键条目表，子页 `/china/institutions/{official-system,taxation,legal-code,examinations,rites}`。
-- <https://china.chaosmic.cn/china/imperial-exam> —— 科举与仕途（重定向到登科之阶）：
-  - `/china/imperial-exam/stages` —— 登科之阶：明清七站链（童试→乡试→放榜→进京赶考→会试→殿试→铨选授官），配真实馆藏影像、晋身漏斗与「三年一科」节奏轴，含历代差异对照；
-  - `/china/imperial-exam/dynasties` —— 历代官途：先秦至清八朝的入仕途径、晋升机制、科场名人与正史本传履历样本；
-  - `/china/imperial-exam/compare` —— 对照一览：八朝官途横向对照表与逐朝出处。
-- <https://china.chaosmic.cn/china/sunzi-bingfa> —— 孙子兵法沙盘：三十六计每计四幕机理推演（布势/示形/决胜/收局），史籍三役（桂陵、柏举、马陵）用可考战史复原；明确标注只有桂陵之战是「围魏救赵」出处，机理图不冒充史实战斗、不给兵力实数。
+- <https://china.chaosmic.cn/history/timeline> —— 时间长河：Three.js 3D 朝代漫游，主时间轴、战争连线、民族副线、吞并箭头、朝代与时间范围筛选（`/china` 重定向至此）。
+- <https://china.chaosmic.cn/history/policies> —— 朝代政策全览：按朝代整理的核心政策、制度机构、历史人物、疆域治理与文化科技（385 张政策卡片、419 条术语，均带背景/内容/影响三层）。
+- <https://china.chaosmic.cn/territory/atlas> —— 疆域与民族图谱总览：疆域变迁、民族迁徙、边疆治理三类材料叠加在真实省界底图上；预设入口 `/territory/atlas/territory`（六幅疆域断面时间轴）、`/territory/atlas/migration`（八条汉唐宋元迁徙路线）、`/territory/atlas/frontier`（西域都护府、羁縻州县、榷场、行省、宣政院等边疆制度治所）。疆域轮廓与防御范围均为**示意**（标注明确区分实测与估算），不等同于测绘边界。
+- <https://china.chaosmic.cn/history/officials> —— 职官制度总目，分发两个视图：
+  - <https://china.chaosmic.cn/history/officials/structure> —— 职官图谱：按朝代切换的立体从属树与品秩礼制（顶戴、朝服、俸禄、补子）；
+  - <https://china.chaosmic.cn/history/officials/grades> —— 品级对照：秦汉至清八朝品级树与族谱 / 阶梯 / 职系追踪 / 同品断面；秦汉行秩石制，「约当 N 品」为示意映射而非等价。
+- <https://china.chaosmic.cn/history/institutions> —— 制度沿革（重定向到官制专题）：官制、赋役、律令、科举、礼制五个专题页，每个专题为编年体沿革 + 关键条目表，子页 `/history/institutions/{official-system,taxation,legal-code,examinations,rites}`。
+- <https://china.chaosmic.cn/history/imperial-exam> —— 科举与仕途（重定向到登科之阶）：
+  - `/history/imperial-exam/stages` —— 登科之阶：明清七站链（童试→乡试→放榜→进京赶考→会试→殿试→铨选授官），配真实馆藏影像、晋身漏斗与「三年一科」节奏轴，含历代差异对照；
+  - `/history/imperial-exam/dynasties` —— 历代官途：先秦至清八朝的入仕途径、晋升机制、科场名人与正史本传履历样本；
+  - `/history/imperial-exam/compare` —— 对照一览：八朝官途横向对照表与逐朝出处。
+- <https://china.chaosmic.cn/military/sunzi-bingfa> —— 孙子兵法沙盘：三十六计每计四幕机理推演（布势/示形/决胜/收局），史籍三役（桂陵、柏举、马陵）用可考战史复原；明确标注只有桂陵之战是「围魏救赵」出处，机理图不冒充史实战斗、不给兵力实数。
 
 ### HTML 专题资源（`iframe` 隔离渲染的独立文档）
 

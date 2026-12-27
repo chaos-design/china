@@ -15,14 +15,14 @@ interface OfficialsView {
 const VIEWS: readonly OfficialsView[] = [
   {
     description: "十五朝官署层级收进一座可从属展开的立体树，配品秩阶梯与礼制海报。",
-    href: "/china/officials/structure",
+    href: "/history/officials/structure",
     icon: GitBranch,
     index: "壹",
     title: "职官图谱",
   },
   {
     description: "八朝 284 条官职名录与品级对照：立体树、族谱、六条职系追踪与同品断面。",
-    href: "/china/officials/grades",
+    href: "/history/officials/grades",
     icon: Scale,
     index: "贰",
     title: "品级对照",
@@ -31,11 +31,11 @@ const VIEWS: readonly OfficialsView[] = [
 
 const RELATED = [
   {
-    href: "/china/institutions",
+    href: "/history/institutions",
     label: "制度沿革",
     note: "官制、赋役、律令、科举、礼制五个专题",
   },
-  { href: "/china/imperial-exam", label: "科举与仕途", note: "登科之阶与历代官途" },
+  { href: "/history/imperial-exam", label: "科举与仕途", note: "登科之阶与历代官途" },
 ] as const;
 
 /**

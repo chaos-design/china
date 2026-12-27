@@ -3,7 +3,7 @@ import type { PageResourceConfig } from "../../page-resources";
 const qinPoliciesResource = {
   homeEntries: [
     {
-      path: "/china/policies",
+      path: "/history/policies",
       dimensions: ["历史", "军事"],
       icon: "scroll-text",
       status: "available",

@@ -5,7 +5,7 @@ const geographyResource = {
     {
       icon: "map",
       dimensions: ["历史", "军事"],
-      path: "/china/atlas",
+      path: "/territory/atlas",
       status: "available",
       title: "疆域与民族图谱",
       description:
