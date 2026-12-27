@@ -3,7 +3,6 @@ import {
   BookOpen,
   Building2,
   Castle,
-  ChevronDown,
   Compass,
   Crown,
   FileText,
@@ -29,7 +28,6 @@ import { Link, useOutletContext } from "react-router-dom";
 
 import { HomeEntryCarousel } from "../components/home-entry-carousel";
 import type { HomeOutletContext } from "../components/layout/root-layout";
-import { Button } from "../components/ui/button";
 import {
   ALL_RESOURCE_DIMENSIONS,
   matchesResourceDimension,
@@ -79,17 +77,6 @@ export function HomePage() {
   );
   // 当前维度下的首张截图才是 LCP 候选，切换维度后优先抓取的图随之更新。
   const firstScreenshotIndex = entries.findIndex((entry) => Boolean(entry.screenshot));
-  // 主 CTA 改为引导按钮：不再直接跳进某个专题，而是把「核心入口」轮播滚到可视区，
-  // 入口选择交给轮播的交叉淡入预览（每张附读图注释），保留唯一的朱砂主按钮。
-  const scrollToEntries = () => {
-    const target = document.getElementById("home-entries");
-    if (!target) return;
-    const reduce =
-      typeof window !== "undefined" &&
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    target.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
-  };
 
   return (
     <div
@@ -123,25 +110,10 @@ export function HomePage() {
           汇总中国古代史中的朝代更替、人物政事、制度沿革与边疆民族线索，
           以编年体的视角组织材料，方便在同一脉络下考察兴亡得失与治国方略。
         </p>
-
-        <div
-          className="reveal flex flex-wrap items-center gap-4"
-          style={{ animationDelay: "210ms" }}
-        >
-          <Button
-            className="btn-ink rounded-sm bg-vermillion px-6 font-kai text-sm font-semibold text-primary-foreground hover:bg-vermillion active:translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
-            onClick={scrollToEntries}
-            type="button"
-          >
-            浏览核心入口
-            <ChevronDown className="ml-2 h-4 w-4" />
-          </Button>
-        </div>
       </header>
 
       <section
-        id="home-entries"
-        className="home-section-panel home-scroll-frame reveal flex scroll-mt-16 flex-col gap-8"
+        className="home-section-panel home-scroll-frame reveal flex flex-col gap-8"
         style={{ animationDelay: "280ms" }}
       >
         <div aria-hidden="true" className="home-scroll-rods">

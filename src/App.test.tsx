@@ -85,7 +85,7 @@ describe("<App /> routing", () => {
     renderAt("/");
 
     expect(await screen.findByRole("heading", { name: "核心入口与后续专题" })).toBeInTheDocument();
-    // 主按钮已改为引导轮播滚到可视区（非链接），卡片链接断言限定在轮播舞台内。
+    // 首屏不再有 CTA 按钮，卡片链接断言限定在轮播舞台内。
     const carousel = within(screen.getByRole("region", { name: "核心入口与后续专题" }));
     expect(carousel.getByRole("link", { name: /朝代时间长河/ })).toHaveAttribute(
       "href",

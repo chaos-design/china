@@ -65,8 +65,6 @@ describe("<HomePage /> 维度化入口轮播", () => {
     expect(screen.getByRole("tab", { name: "全部" })).toHaveAttribute("aria-selected", "true");
     expect(carousel().getAllByRole("link", { name: /入口/ })).toHaveLength(4);
     expect(screen.getByText("01 / 04")).toBeInTheDocument();
-    // 主按钮改为引导「核心入口」轮播滚到可视区，不再是跟随维度的 CTA 链接。
-    expect(screen.getByRole("button", { name: /浏览核心入口/ })).toBeInTheDocument();
   });
 
   it("按军事 / 历史 / 非物质文化遗产分别展示对应入口", () => {

@@ -31,7 +31,7 @@ describe("<HomePage /> 核心入口分区", () => {
       </MemoryRouter>,
     );
 
-    // 主按钮已改为引导轮播滚到可视区（非链接），链接断言只数轮播舞台内的卡片。
+    // 首屏不再有 CTA 按钮，链接断言只数轮播舞台内的卡片。
     const carousel = within(screen.getByRole("region", { name: "核心入口与后续专题" }));
     expect(carousel.getByRole("link", { name: /朝代时间长河/ })).toHaveAttribute(
       "href",
