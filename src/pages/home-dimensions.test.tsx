@@ -65,11 +65,8 @@ describe("<HomePage /> 维度化入口轮播", () => {
     expect(screen.getByRole("tab", { name: "全部" })).toHaveAttribute("aria-selected", "true");
     expect(carousel().getAllByRole("link", { name: /入口/ })).toHaveLength(4);
     expect(screen.getByText("01 / 04")).toBeInTheDocument();
-    // 主 CTA 跟随当前维度的第一个可进入条目
-    expect(screen.getByRole("link", { name: /进入军事入口甲/ })).toHaveAttribute(
-      "href",
-      "/liberation-war",
-    );
+    // 主按钮改为引导「核心入口」轮播滚到可视区，不再是跟随维度的 CTA 链接。
+    expect(screen.getByRole("button", { name: /浏览核心入口/ })).toBeInTheDocument();
   });
 
   it("按军事 / 历史 / 非物质文化遗产分别展示对应入口", () => {
@@ -86,7 +83,6 @@ describe("<HomePage /> 维度化入口轮播", () => {
     expect(carousel().getAllByRole("link", { name: /入口/ })).toHaveLength(1);
     expect(carousel().getByRole("link", { name: /非遗入口丙/ })).toBeInTheDocument();
     expect(screen.getByText("01 / 01")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /进入非遗入口丙/ })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("tab", { name: "历史" }));
     expect(carousel().getAllByRole("link", { name: /入口/ })).toHaveLength(2);

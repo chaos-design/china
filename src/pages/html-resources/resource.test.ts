@@ -15,6 +15,12 @@ describe("html resource metadata", () => {
   it("builds kebab-case routes from html file names split by hyphen and underscore", () => {
     expect(getHtmlResourceRoutePath("ancient_china.html")).toBe("/ancient-china");
     expect(getHtmlResourceRoutePath("ancient-china_policies.html")).toBe("/ancient-china-policies");
+    // 分类 scope 前缀加在斜杠前；缺省保持扁平斜杠。
+    expect(getHtmlResourceRoutePath("zhenghe.html", "culture")).toBe("/culture/zhenghe");
+    expect(getHtmlResourceRoutePath("taiwan.html", "region")).toBe("/region/taiwan");
+    expect(getHtmlResourceRoutePath("taiwan.html")).toBe("/taiwan");
+    // scope 容忍书写差异（首尾斜杠 / 空格），统一成单段。
+    expect(getHtmlResourceRoutePath("silk-road.html", "/culture/")).toBe("/culture/silk-road");
   });
 
   it("keeps empty split segments out of generated route paths", () => {
@@ -51,7 +57,7 @@ describe("html resource metadata", () => {
         }),
         expect.objectContaining({
           fileName: "intangible-culture-heritage.html",
-          path: "/intangible-culture-heritage",
+          path: "/culture/intangible-culture-heritage",
           resource: expect.objectContaining({
             homeEntries: [
               expect.objectContaining({
@@ -62,7 +68,7 @@ describe("html resource metadata", () => {
         }),
         expect.objectContaining({
           fileName: "liberation-war.html",
-          path: "/liberation-war",
+          path: "/region/liberation-war",
           resource: expect.objectContaining({
             homeEntries: [
               expect.objectContaining({
@@ -73,7 +79,7 @@ describe("html resource metadata", () => {
         }),
         expect.objectContaining({
           fileName: "silk-road.html",
-          path: "/silk-road",
+          path: "/culture/silk-road",
           resource: expect.objectContaining({
             homeEntries: [
               expect.objectContaining({
@@ -84,7 +90,7 @@ describe("html resource metadata", () => {
         }),
         expect.objectContaining({
           fileName: "taiwan.html",
-          path: "/taiwan",
+          path: "/region/taiwan",
           resource: expect.objectContaining({
             homeEntries: [
               expect.objectContaining({
@@ -95,7 +101,7 @@ describe("html resource metadata", () => {
         }),
         expect.objectContaining({
           fileName: "siduchishui.html",
-          path: "/siduchishui",
+          path: "/region/siduchishui",
           resource: expect.objectContaining({
             homeEntries: [
               expect.objectContaining({
@@ -131,20 +137,20 @@ describe("html resource metadata", () => {
         title: "朝代浮岛 · 时间长河 · 中国朝代与少数民族 3D 编年图",
       }),
     );
-    await expect(loadDocument("/intangible-culture-heritage")).resolves.toEqual(
+    await expect(loadDocument("/culture/intangible-culture-heritage")).resolves.toEqual(
       expect.objectContaining({ title: "中华非遗 · 二十项瑰宝" }),
     );
 
-    const heritage = await loadDocument("/intangible-culture-heritage");
+    const heritage = await loadDocument("/culture/intangible-culture-heritage");
     expect(heritage.html).toContain('"name": "中国剪纸"');
     expect(heritage.html).not.toContain('data-resource="intangible-culture-heritage.json"');
 
-    const silkRoad = await loadDocument("/silk-road");
+    const silkRoad = await loadDocument("/culture/silk-road");
     expect(silkRoad.title).toBe("中国各朝代丝绸之路与海疆发展史 · 世界地图版");
     expect(silkRoad.html).toContain('"ERAS": [');
     expect(silkRoad.html).not.toContain('data-resource="silk-road.json"');
 
-    const liberationWar = await loadDocument("/liberation-war");
+    const liberationWar = await loadDocument("/region/liberation-war");
     expect(liberationWar.title).toBe("解放战争 · 历史地理交互图");
     expect(liberationWar.html).toContain('"STAGES": [');
     expect(liberationWar.html).toContain('"PROVINCES": [');
@@ -187,12 +193,12 @@ describe("html resource metadata", () => {
     expect(lwData.TERRAIN.plateaus.length).toBeGreaterThan(0);
     expect(lwData.TERRAIN.basins.length).toBeGreaterThan(0);
 
-    const siduchishui = await loadDocument("/siduchishui");
+    const siduchishui = await loadDocument("/region/siduchishui");
     expect(siduchishui.title).toBe("四渡赤水战役 · 交互式战争沙盘");
     expect(siduchishui.html).toContain("四渡赤水战役 · 交互式战争沙盘");
     expect(siduchishui.html).not.toContain('data-resource="siduchishui.json"');
 
-    const taiwan = await loadDocument("/taiwan");
+    const taiwan = await loadDocument("/region/taiwan");
     expect(taiwan.title).toBe("台湾 · 山海之间的百年");
     expect(taiwan.html).toContain('"id": "humiliation"');
     expect(taiwan.html).not.toContain('data-resource="taiwan.json"');
@@ -250,7 +256,7 @@ describe("html resource metadata", () => {
   });
 
   it("guards the Chishui crossing close-up and hour-level display clock", async () => {
-    const siduchishui = HTML_RESOURCES.find((entry) => entry.path === "/siduchishui");
+    const siduchishui = HTML_RESOURCES.find((entry) => entry.path === "/region/siduchishui");
 
     if (!siduchishui) {
       throw new Error("Missing html resource route: /siduchishui");
@@ -395,27 +401,27 @@ describe("html resource metadata", () => {
     expect(htmlResourcesPageResource.homeEntries).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          path: "/intangible-culture-heritage",
+          path: "/culture/intangible-culture-heritage",
           status: "available",
           title: "中华非遗技艺",
         }),
         expect.objectContaining({
-          path: "/silk-road",
+          path: "/culture/silk-road",
           status: "available",
           title: "丝绸之路与海疆发展史",
         }),
         expect.objectContaining({
-          path: "/liberation-war",
+          path: "/region/liberation-war",
           status: "available",
           title: "解放战争沙盘",
         }),
         expect.objectContaining({
-          path: "/taiwan",
+          path: "/region/taiwan",
           status: "available",
           title: "台湾史地",
         }),
         expect.objectContaining({
-          path: "/siduchishui",
+          path: "/region/siduchishui",
           status: "available",
           title: "四渡赤水战役交互沙盘",
         }),

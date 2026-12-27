@@ -85,7 +85,7 @@ describe("<App /> routing", () => {
     renderAt("/");
 
     expect(await screen.findByRole("heading", { name: "核心入口与后续专题" })).toBeInTheDocument();
-    // 首屏 CTA 也会指向第一个条目，卡片链接断言限定在轮播舞台内。
+    // 主按钮已改为引导轮播滚到可视区（非链接），卡片链接断言限定在轮播舞台内。
     const carousel = within(screen.getByRole("region", { name: "核心入口与后续专题" }));
     expect(carousel.getByRole("link", { name: /朝代时间长河/ })).toHaveAttribute(
       "href",
@@ -98,11 +98,11 @@ describe("<App /> routing", () => {
     );
     expect(carousel.getByRole("link", { name: /丝绸之路与海疆发展史/ })).toHaveAttribute(
       "href",
-      "/silk-road",
+      "/culture/silk-road",
     );
     expect(carousel.getByRole("link", { name: /解放战争沙盘/ })).toHaveAttribute(
       "href",
-      "/liberation-war",
+      "/region/liberation-war",
     );
     expect(carousel.getByRole("link", { name: /疆域与民族图谱/ })).toHaveAttribute(
       "href",
@@ -194,10 +194,10 @@ describe("<App /> routing", () => {
       ["/china/atlas", /疆域与民族图谱/],
       ["/china/institutions", /制度沿革/],
       ["/china/imperial-exam", /科举与仕途/],
-      ["/intangible-culture-heritage", /中华非遗技艺/],
-      ["/silk-road", /丝绸之路与海疆/],
-      ["/taiwan", /台湾史地/],
-      ["/liberation-war", /解放战争沙盘/],
+      ["/culture/intangible-culture-heritage", /中华非遗技艺/],
+      ["/culture/silk-road", /丝绸之路与海疆/],
+      ["/region/taiwan", /台湾史地/],
+      ["/region/liberation-war", /解放战争沙盘/],
     ] as const;
     let visited = 0;
     for (const [path, name] of destinations) {
@@ -336,7 +336,7 @@ describe("<App /> routing", () => {
     fireEvent.click(within(nav).getByRole("button", { name: /全览目录/ }));
     const panel = await screen.findByLabelText("全览目录");
 
-    // 当前路由 /taiwan 属于「地域与近代」，地图上台湾一带保持点亮
+    // 旧扁平路径 /taiwan 经重定向落到 /region/taiwan（「区域与近代」组），地图上台湾一带保持点亮
     const activeZones = Array.from(panel.querySelectorAll(".map-zone-active")).map((zone) =>
       zone.getAttribute("data-zone"),
     );

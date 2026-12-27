@@ -145,10 +145,10 @@ describe("<SiteMenu /> columns and content", () => {
       ["/china/atlas", /疆域与民族图谱/],
       ["/china/institutions", /制度沿革/],
       ["/china/imperial-exam", /科举与仕途/],
-      ["/intangible-culture-heritage", /中华非遗技艺/],
-      ["/silk-road", /丝绸之路与海疆/],
-      ["/taiwan", /台湾史地/],
-      ["/liberation-war", /解放战争沙盘/],
+      ["/culture/intangible-culture-heritage", /中华非遗技艺/],
+      ["/culture/silk-road", /丝绸之路与海疆/],
+      ["/region/taiwan", /台湾史地/],
+      ["/region/liberation-war", /解放战争沙盘/],
     ];
 
     let visited = 0;
@@ -165,7 +165,7 @@ describe("<SiteMenu /> columns and content", () => {
   });
 
   it("keeps the editorial blurb of the group owning the current route", async () => {
-    const panel = await openMenu("/taiwan");
+    const panel = await openMenu("/region/taiwan");
 
     // 分组导语现在放在列标题的 title 提示里不可见，改为断言地图分区高亮
     const activeZones = Array.from(panel.querySelectorAll(".map-zone-active")).map((zone) =>

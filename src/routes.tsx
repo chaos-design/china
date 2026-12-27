@@ -83,6 +83,15 @@ const htmlResourceRoutes = HTML_RESOURCES.map((resource) => ({
   element: <HtmlResourcePage resource={resource} />,
 }));
 
+// 旧版扁平路径（如 /zhenghe）在加了分类 scope 后（/culture/zhenghe）不再直接命中，
+// 这里把带 scope 的资源旧路径重定向到新路径，保证已发布的深链、书签与 llm.txt 旧 URL 不 404。
+const htmlResourceRedirects = HTML_RESOURCES.flatMap((resource) => {
+  const scope = resource.resource.routeScope;
+  if (!scope) return [];
+  const slug = resource.path.split("/").filter(Boolean).pop() ?? resource.path;
+  return [{ path: slug, element: <Navigate to={resource.path} replace /> }];
+});
+
 export const routes: RouteObject[] = [
   {
     path: "/",
@@ -152,6 +161,7 @@ export const routes: RouteObject[] = [
       // 孙子兵法沙盘：一张常驻 3D 底图，按战役与四幕切换，页内不换路由。
       { path: "china/sunzi-bingfa", element: withSuspense(<SunziPage />) },
       ...htmlResourceRoutes,
+      ...htmlResourceRedirects,
       { path: "*", element: withSuspense(<NotFoundPage />) },
     ],
   },

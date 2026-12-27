@@ -52,6 +52,12 @@ export interface ReadingGuideItem {
 export interface PageResourceConfig {
   aboutItems?: AboutContentItem[];
   homeEntries?: HomeEntryRoute[];
+  /**
+   * 菜单分类 scope：加在资源路由路径前的分类段（如 /culture、/region）。
+   * 缺省时路由仍为扁平斜杠（如 /taiwan）；设置了则路由变为 /{routeScope}/{slug}。
+   * 只在 HTML 资源上生效，由 html-resources/resource.ts 的路径生成器消费。
+   */
+  routeScope?: string;
   readingGuides?: ReadingGuideItem[];
   showInHome?: boolean;
 }

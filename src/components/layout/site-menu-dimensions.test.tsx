@@ -41,7 +41,7 @@ describe("<SiteMenu /> 维度化筛选", () => {
     // 四大发明资源页补齐菜单叶子，与首页轮播口径一致
     expect(within(panel).getByRole("link", { name: /四大发明/ })).toHaveAttribute(
       "href",
-      "/four-great-inventions",
+      "/culture/four-great-inventions",
     );
   });
 

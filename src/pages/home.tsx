@@ -3,6 +3,7 @@ import {
   BookOpen,
   Building2,
   Castle,
+  ChevronDown,
   Compass,
   Crown,
   FileText,
@@ -78,11 +79,17 @@ export function HomePage() {
   );
   // 当前维度下的首张截图才是 LCP 候选，切换维度后优先抓取的图随之更新。
   const firstScreenshotIndex = entries.findIndex((entry) => Boolean(entry.screenshot));
-  // 主 CTA 跟随当前维度的第一个可进入条目：切到「军事」就指向军事专题，
-  // 不必先滑一轮轮播才知道入口在哪；没有可进入条目时回落到时间长河。
-  const primaryEntry = entries.find((entry) => entry.status === "available" && entry.path);
-  const primaryPath = primaryEntry?.path ?? "/china/timeline";
-  const primaryLabel = primaryEntry ? `进入${primaryEntry.title}` : "进入时间长河";
+  // 主 CTA 改为引导按钮：不再直接跳进某个专题，而是把「核心入口」轮播滚到可视区，
+  // 入口选择交给轮播的交叉淡入预览（每张附读图注释），保留唯一的朱砂主按钮。
+  const scrollToEntries = () => {
+    const target = document.getElementById("home-entries");
+    if (!target) return;
+    const reduce =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    target.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  };
 
   return (
     <div
@@ -122,29 +129,19 @@ export function HomePage() {
           style={{ animationDelay: "210ms" }}
         >
           <Button
-            asChild
             className="btn-ink rounded-sm bg-vermillion px-6 font-kai text-sm font-semibold text-primary-foreground hover:bg-vermillion active:translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
+            onClick={scrollToEntries}
+            type="button"
           >
-            <Link to={primaryPath}>
-              {primaryLabel}
-              <ArrowRight className="ml-2 h-4 w-4" />
-            </Link>
-          </Button>
-          <Button
-            asChild
-            variant="ghost"
-            className="rounded-sm font-kai text-sm font-semibold text-ink underline-offset-4 hover:bg-transparent hover:underline active:translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <Link to="/china/policies">
-              <BookOpen className="mr-2 h-4 w-4" />
-              浏览朝代政策
-            </Link>
+            浏览核心入口
+            <ChevronDown className="ml-2 h-4 w-4" />
           </Button>
         </div>
       </header>
 
       <section
-        className="home-section-panel home-scroll-frame reveal flex flex-col gap-8"
+        id="home-entries"
+        className="home-section-panel home-scroll-frame reveal flex scroll-mt-16 flex-col gap-8"
         style={{ animationDelay: "280ms" }}
       >
         <div aria-hidden="true" className="home-scroll-rods">

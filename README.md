@@ -24,11 +24,11 @@
 | 职官制度 | https://china.chaosmic.cn/china/officials | 把职官图谱与品级对照收进一个总目，两份页面内容各自保留；两个视图页头都可返回总目。官制的编年沿革仍读制度沿革里的官制专题，不另开重复页面。 | - |
 | 制度沿革 | https://china.chaosmic.cn/china/institutions | 赋役、律令、科举与礼制四大专题：左侧条目目录 + 右侧内容的应用式版式，沿革以编年体时间轴呈现，附关键条目表。 | - |
 | 科举与仕途 | https://china.chaosmic.cn/china/imperial-exam | 拆分为三个子页（左侧条目目录）：登科之阶按「一科三年」时间轴逻辑铺开明清科举全程（①童试→②乡试→③放榜→④进京赶考→⑤会试→⑥殿试→⑦铨选授官），每站配贡院、金榜、殿试卷、夹带实物等真实馆藏影像佐证难度，右侧读书人晋身之路漏斗 + 底部三年一科节奏轴；历代官途逐朝拆解先秦至清八朝的入仕途径与晋升机制（察举、九品中正、铨选、磨勘、考满考察、京察大计），每朝配一份正史本传履历样本；对照一览收束为横向对照表。 | - |
-| HTML 专题资源 | https://china.chaosmic.cn/silk-road | 静态 HTML 资源通过 `iframe srcDoc` 隔离渲染，并由 `resources/html-resource/*.json` 提供首页卡片的截图文件名与读图注释等元数据。缺少元数据的 HTML 会被自动过滤。 | - |
-| 台湾专题 | https://china.chaosmic.cn/taiwan | 五卷分页：地形剖面与经纬度投影地图、岛屿编年、风土人情，以及 1895—1945 年日治与 1947 年之后的近代，逐节标注资料出处。内容存于 `resources/html-data/taiwan.json`，渲染逻辑在 `resources/html/taiwan.html`。 | - |
-| 解放战争交互图 | https://china.chaosmic.cn/liberation-war | 1946—1951 战局沙盘：真实省界地形上的攻防连线、包围圈与起义/和平解放部署，可拖动时间轴逐阶段推演。 | - |
-| 四渡赤水交互沙盘 | https://china.chaosmic.cn/siduchishui | 1935 年 1 月至 5 月中央红军四渡赤水的十阶段地图沙盘：双方部队与渡口、行军路线、战况速报与兵力对比，可播放或拖动时间轴；原始 HTML 原样嵌入 `iframe srcDoc`。 | - |
-| 郑和下西洋 | https://china.chaosmic.cn/zhenghe | 十五世纪远洋远征历史科普：等距经纬度投影世界地图上的七下西洋航线网络（1405—1433），可自动轮播逐次回放或点图例单独查看某次航程，串联亚非港口，并梳理时间线、核心航线与历史意义。 | - |
+| HTML 专题资源 | https://china.chaosmic.cn/culture/silk-road | 静态 HTML 资源通过 `iframe srcDoc` 隔离渲染，并由 `resources/html-resource/*.json` 提供首页卡片的截图文件名与读图注释等元数据。缺少元数据的 HTML 会被自动过滤。 | - |
+| 台湾专题 | https://china.chaosmic.cn/region/taiwan | 五卷分页：地形剖面与经纬度投影地图、岛屿编年、风土人情，以及 1895—1945 年日治与 1947 年之后的近代，逐节标注资料出处。内容存于 `resources/html-data/taiwan.json`，渲染逻辑在 `resources/html/taiwan.html`。 | - |
+| 解放战争交互图 | https://china.chaosmic.cn/region/liberation-war | 1946—1951 战局沙盘：真实省界地形上的攻防连线、包围圈与起义/和平解放部署，可拖动时间轴逐阶段推演。 | - |
+| 四渡赤水交互沙盘 | https://china.chaosmic.cn/region/siduchishui | 1935 年 1 月至 5 月中央红军四渡赤水的十阶段地图沙盘：双方部队与渡口、行军路线、战况速报与兵力对比，可播放或拖动时间轴；原始 HTML 原样嵌入 `iframe srcDoc`。 | - |
+| 郑和下西洋 | https://china.chaosmic.cn/culture/zhenghe | 十五世纪远洋远征历史科普：等距经纬度投影世界地图上的七下西洋航线网络（1405—1433），可自动轮播逐次回放或点图例单独查看某次航程，串联亚非港口，并梳理时间线、核心航线与历史意义。 | - |
 
 ## 技术栈
 
@@ -129,9 +129,9 @@ GitHub Actions 会在 `main` 分支的 push 与 PR 上自动执行同一组检�
 
 `/ancient-china` 是唯一保留的旧版 HTML 页面（141 kB，`showInHome: false`），它同时是生成式路由的测试夹具。
 
-当前 HTML 资源路由：`/ancient-china`（旧版，首页不展示）、`/intangible-culture-heritage`、`/silk-road`、`/taiwan`、`/liberation-war`、`/siduchishui`、`/zhenghe`。
+当前 HTML 资源路由（带分类 scope 前缀，旧扁平路径重定向至此）：`/culture/intangible-culture-heritage`、`/culture/silk-road`、`/culture/zhenghe`、`/culture/four-great-inventions`、`/region/taiwan`、`/region/liberation-war`、`/region/siduchishui`；`/ancient-china` 仍为旧版扁平路径（首页不展示）。scope 由各资源 `resources/html-resource/*.json` 的 `routeScope` 字段决定，`src/routes.tsx` 的重定向表保留扁平路径可用。
 
-> **关于站点定位**：本项目自称「中国古代全览」，但 HTML 资源并非都属于中国古代范畴。非遗、丝绸之路与旧版朝代页符合；`/taiwan`（地理与 1895 年以来的近现代）、`/liberation-war`（1946—1951）、`/siduchishui`（1935 年长征中的四渡赤水）是近现代主题，属于有意保留的例外。站点名与 `<title>` 保持不变——改动品牌文案的影响面（SEO、分享卡片、已部署 URL 语义）远大于收益。此处显式记录该例外，后续新增专题时应明确判断它是否落在「中国古代」框架内；框架之外的资源，要么同步放宽 README 与 `index.html` 的定位表述，要么像本条一样把例外写在文档里，不要让一个页面悄悄改变站点的含义。
+> **关于站点定位**：本项目自称「中国古代全览」，但 HTML 资源并非都属于中国古代范畴。非遗、丝绸之路与旧版朝代页符合；`/region/taiwan`（地理与 1895 年以来的近现代）、`/region/liberation-war`（1946—1951）、`/region/siduchishui`（1935 年长征中的四渡赤水）是近现代主题，属于有意保留的例外。站点名与 `<title>` 保持不变——改动品牌文案的影响面（SEO、分享卡片、已部署 URL 语义）远大于收益。此处显式记录该例外，后续新增专题时应明确判断它是否落在「中国古代」框架内；框架之外的资源，要么同步放宽 README 与 `index.html` 的定位表述，要么像本条一样把例外写在文档里，不要让一个页面悄悄改变站点的含义。
 
 新增 HTML 专题资源时，应同时提供：
 
@@ -156,7 +156,7 @@ GitHub Actions 会在 `main` 分支的 push 与 PR 上自动执行同一组检�
 
 面板是「披露控件」而非模态框：悬停约 60ms 展开，移出后有 140ms 宽限期收起，Escape 关闭并把焦点还给触发器，焦点离开或点面板外即收起；没有焦点陷阱与 backdrop。所有分类列同时渲染，条目只显示名称。菜单的视觉细节（手绘地图带、方印分区）依赖真实浏览器渲染，jsdom 无法覆盖。
 
-### `/taiwan` 的区块式内容
+### `/region/taiwan` 的区块式内容
 
 五卷各自是一个 `role="tabpanel"`，一次只显示一卷，顶部有 `role="tablist"` 分页条（`卷一`…`卷五`）与前后翻页箭头。**刻意不做「一屏接一屏」的连续下滑**：五卷正文合计约两万字，连续滚动会让读者失去位置感，也让「近代」这一卷无法被单独引用或截图。
 
@@ -332,25 +332,25 @@ npx vercel dev
 | 路由 | gzip 传输量 | 说明 |
 | --- | --- | --- |
 | `/` | 136 kB | `index` 98 kB + `home` 38 kB |
-| `/silk-road` | 193 kB | HTML 与 JSON 各自独立 chunk |
-| `/taiwan` | 33 kB | HTML 14 kB + JSON 19 kB，地图由经纬度投影生成，无外部图片 |
+| `/culture/silk-road` | 193 kB | HTML 与 JSON 各自独立 chunk |
+| `/region/taiwan` | 33 kB | HTML 14 kB + JSON 19 kB，地图由经纬度投影生成，无外部图片 |
 | `/china/policies` | 341–377 kB | 页面 138 kB + 当前朝代的 1–2 张疆域图 |
 | `/china/timeline` | 287 kB | Three.js 场景 |
 | `/china/atlas/*` | ~30 kB | 各图谱页 5–6.5 kB + 共享 chunk；真实省界底图数据与解放战争页共用同一 chunk，不重复加载 |
 | `/china/imperial-exam` | ~15 kB | 七站链与八朝官途数据一体打包；13 张真实馆藏影像在 `public/imperial-exam/`（约 1.8 MB，统一 800px/JPEG q60，懒加载按需传输） |
-| `/intangible-culture-heritage` | ~1,381 kB | JS 122 kB + 视口内可见的手艺实拍图 |
+| `/culture/intangible-culture-heritage` | ~1,381 kB | JS 122 kB + 视口内可见的手艺实拍图 |
 
 三处结构性优化已完成：
 
 - **首屏**：HTML 专题资源此前被 `import.meta.glob({ eager: true })` 全量内联进主 chunk，导致首屏 gzip 约 4 MB；改为「同步索引 + 按需文档」后降至 98 kB。
 - **`/china/policies`**：11 张疆域 SVG 此前用 `?raw` 全量内联（3.9 MB），改为每张一个代码分割 chunk（`import()`）后页面本身降到 319 kB，且只加载当前朝代用到的图。每张图带内容哈希，可永久缓存。
-- **`/intangible-culture-heritage`**：20 张手艺实拍图此前以 base64 嵌在 JSON 里（数据文件 3.1 MB，chunk gzip 2.4 MB）。现抽取为 `public/heritage/*.jpg`，数据文件降至 19 kB（chunk gzip 18 kB），图片按需以 `image/jpeg` 传输。缩略图使用 `loading="lazy"`。
+- **`/culture/intangible-culture-heritage`**：20 张手艺实拍图此前以 base64 嵌在 JSON 里（数据文件 3.1 MB，chunk gzip 2.4 MB）。现抽取为 `public/heritage/*.jpg`，数据文件降至 19 kB（chunk gzip 18 kB），图片按需以 `image/jpeg` 传输。缩略图使用 `loading="lazy"`。
 
 同时删除了 `resources/html/ancient_china_policies.html`（5.6 MB）：它是 React 政策页的旧版 HTML 实现，`showInHome: false` 且全仓库无任何链接指向它。
 
 ### 已知限制
 
-`/intangible-culture-heritage` 剩余的 ~1.26 MB 是视口内 11 张实拍图本身。JPEG 已压缩，服务端无法再优化；真正的解决办法是重新编码——这些原图按 46×46 缩略图和 ~1030×330 hero 使用，却平均 117 kB/张，明显偏大。压缩比例属于内容取舍，需人工决定质量基线后再做。
+`/culture/intangible-culture-heritage` 剩余的 ~1.26 MB 是视口内 11 张实拍图本身。JPEG 已压缩，服务端无法再优化；真正的解决办法是重新编码——这些原图按 46×46 缩略图和 ~1030×330 hero 使用，却平均 117 kB/张，明显偏大。压缩比例属于内容取舍，需人工决定质量基线后再做。
 
 ## LICENSE
 

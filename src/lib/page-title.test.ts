@@ -26,7 +26,7 @@ describe("pageTitleForPath", () => {
   });
 
   it("HTML 资源用 metadata 标题，未知路径落到 404", () => {
-    expect(pageTitleForPath("/taiwan", "台湾五十年")).toContain("台湾五十年");
+    expect(pageTitleForPath("/region/taiwan", "台湾五十年")).toContain("台湾五十年");
     expect(pageTitleForPath("/not-a-page")).toContain("页面未找到");
   });
 });
