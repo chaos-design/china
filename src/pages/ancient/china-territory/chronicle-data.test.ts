@@ -542,7 +542,7 @@ describe("chronicle data invariants", () => {
   it("split-era periods present multiple polities", () => {
     const expectations: Record<string, number> = {
       chunqiu: 8,
-      zhanguo: 7,
+      zhanguo: 17,
       sanguo: 3,
       "dongjin-shiliuguo": 2,
       nanbeichao: 3,

@@ -72,16 +72,35 @@ describe("territory-overlays", () => {
     }, 90000);
   }
 
-  it("战国 produces seven polity rings; 明 three; 北宋西夏自宋初即据夏州", () => {
+  it("战国七雄与中山宋鲁卫周义渠巴蜀越并立；代国前228登场；明三；北宋西夏自宋初即据夏州", () => {
     expect(buildPolitySpecs(getChroniclePeriod("zhanguo")).map((s) => s.name)).toEqual([
       "秦国",
+      "齐国",
+      "楚国",
+      "燕国",
       "赵国",
       "魏国",
       "韩国",
-      "燕国",
-      "齐国",
-      "楚国",
+      "中山国",
+      "宋国",
+      "鲁国",
+      "卫国",
+      "周王室",
+      "义渠",
+      "巴国",
+      "蜀国",
+      "越国",
     ]);
+    // 前227：六国已亡其三，代王嘉尚据代地；前287 宋仍在、前286 灭宋后退出图面。
+    expect(buildPolitySpecs(getChroniclePeriod("zhanguo"), toMonthIndex(-227, 1)).map((s) => s.name)).toContain(
+      "代国",
+    );
+    expect(buildPolitySpecs(getChroniclePeriod("zhanguo"), toMonthIndex(-287, 6)).map((s) => s.name)).toContain(
+      "宋国",
+    );
+    expect(buildPolitySpecs(getChroniclePeriod("zhanguo"), toMonthIndex(-286, 6)).map((s) => s.name)).not.toContain(
+      "宋国",
+    );
     // 明初：明朝、鞑靼、瓦剌与亦力把里四政权在场（叶尔羌汗国 1514 年起登场，见 chronicle-control）。
     expect(buildPolitySpecs(getChroniclePeriod("ming"))).toHaveLength(4);
     // 党项夏州政权承唐末定难军，宋初即据夏州五州；1036 取河西、1038 称帝后区域扩为全夏。
