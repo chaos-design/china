@@ -15,6 +15,7 @@ import {
   buildUprisingSpecs,
   buildWarList,
   buildWarSpec,
+  CITY_ZOOM,
   DEFENSE_ZOOM,
   DIVISION_ZOOM,
   directionIndicator,
@@ -442,6 +443,8 @@ describe("territory-overlays", () => {
   it("progressive zoom thresholds keep divisions after defenses", () => {
     expect(DEFENSE_ZOOM).toBe(4);
     expect(DIVISION_ZOOM).toBe(5);
+    expect(CITY_ZOOM).toBe(5);
     expect(DIVISION_ZOOM).toBeGreaterThan(DEFENSE_ZOOM);
+    expect(CITY_ZOOM).toBeGreaterThan(DEFENSE_ZOOM);
   });
 });

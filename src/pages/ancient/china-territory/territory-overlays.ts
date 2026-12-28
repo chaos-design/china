@@ -136,9 +136,12 @@ export function polityColorMap(period: ChroniclePeriod): Map<string, string> {
   return colors;
 }
 
-/** 渐进显隐阈值：边防/重要城市在 zoom ≥ 5 出现，区划点在 zoom ≥ 6 出现。 */
+/** 渐进显隐阈值：边防线/军镇在 zoom ≥ 4 出现，重要城市在 zoom ≥ 5 出现，区划点在 zoom ≥ 6 出现。
+ *  概览尺度（切期取景，zoom ≈ 4.4）只显示政权名、都城与边防，城市注记放大后才补齐，
+ *  避免多国并立期（如五代）小图上一屏城市标签互相压盖。 */
 export const DIVISION_ZOOM = 5;
 export const DEFENSE_ZOOM = 4;
+export const CITY_ZOOM = 5;
 
 export interface PolityRingSpec {
   /** 闭合环 [lat, lng]（已做曲线化）。 */
@@ -562,6 +565,75 @@ function ringCenterLatLng(ring: Ring): [number, number] {
   return [(minLat + maxLat) / 2, (minLng + maxLng) / 2];
 }
 
+/** 空隙回填的最小面积（平方度）：低于此值的微孔由布尔运算毛刺产生，忽略即可。 */
+const GAP_FILL_MIN_AREA = 0.01;
+
+/**
+ * 相邻政权之间不留空白：对全部政权最终面求并集，并集里的每个内洞就是各国
+ * 之间的缝隙。把内洞微扩一圈，与各政权求交，重叠最大的那个政权即与内洞
+ * 共享边界最长者，把内洞并入它（多边形求并）——图面上相邻政权就此紧贴，
+ * 不会再出现无人占领的「空洞」。
+ */
+function fillPolityGaps(polities: PolitySpec[]): void {
+  if (polities.length < 2) return;
+  const toPolygons = (spec: PolitySpec): Polygon[] =>
+    spec.polygons.map((shape) => [
+      shape.outer.map(([lat, lng]) => [lng, lat] as [number, number]),
+      ...shape.holes.map((ring) => ring.map(([lat, lng]) => [lng, lat] as [number, number])),
+    ]);
+  const byPolity = polities.map(toPolygons);
+  let union: Polygon[];
+  try {
+    union = unionPolygons(byPolity.flat());
+  } catch {
+    return;
+  }
+  const holes: Ring[] = [];
+  for (const polygon of union) {
+    for (const ring of polygon.slice(1)) {
+      if (ring.length >= 4 && ringArea(ring) >= GAP_FILL_MIN_AREA) holes.push(ring);
+    }
+  }
+  if (holes.length === 0) return;
+  const changed = new Set<number>();
+  for (const hole of holes) {
+    // 内洞微扩一圈：与哪一国重叠最多，说明内洞与它的公共边界最长。
+    const grown = expandPolygons([[hole]], 0.12)[0] ?? [hole];
+    let owner = -1;
+    let bestOverlap = 0;
+    for (let index = 0; index < byPolity.length; index += 1) {
+      if (byPolity[index].length === 0) continue;
+      let overlap = 0;
+      try {
+        overlap = intersectComponents(byPolity[index], [grown]).reduce(
+          (sum, piece) => sum + ringArea(piece[0]),
+          0,
+        );
+      } catch {
+        overlap = 0;
+      }
+      if (overlap > bestOverlap) {
+        bestOverlap = overlap;
+        owner = index;
+      }
+    }
+    if (owner < 0) continue;
+    const merged = unionPolygons([...byPolity[owner], [hole]]);
+    if (merged.length === 0) continue;
+    byPolity[owner] = merged;
+    changed.add(owner);
+  }
+  for (const index of changed) {
+    const spec = polities[index];
+    const polygons = byPolity[index];
+    const [lng, lat] = labelAnchor(polygons);
+    spec.polygons = toShapeSpecs(polygons);
+    spec.ring = largestOuter(polygons);
+    spec.mergedRings = polygons.map((polygon) => polygon[0].map(toLatLng));
+    spec.labelAt = [lat, lng];
+  }
+}
+
 /** 一次控制状态下的地图几何（政权 + 起义区），按控制签名缓存。 */
 interface MapShapes {
   polities: PolitySpec[];
@@ -777,6 +849,8 @@ function resolveMapShapes(period: ChroniclePeriod, month: number): MapShapes {
       regional: regionalIds.has(polity.id),
     };
   });
+
+  fillPolityGaps(polities);
 
   const shapes: MapShapes = { polities, zones };
   if (shapesCache.size >= SHAPES_CACHE_LIMIT) {

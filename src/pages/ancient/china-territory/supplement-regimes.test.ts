@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { toMonthIndex } from "./chronicle-time";
 import { getChroniclePeriod } from "./registry";
-import { pointInPolygon } from "./territory-geometry";
+import { pointInPolygon, ringArea, unionPolygons } from "./territory-geometry";
 import { buildPolitySpecs } from "./territory-overlays";
 
 function namesAt(periodId: string, year: number, month = 6): string[] {
@@ -28,6 +28,22 @@ function ownersAt(
     }
   }
   return owners;
+}
+
+/** 各政权最终面并集的内洞面积（不含微孔）：>0 即说明政权之间还留着未占领的空隙。 */
+function unionHoleAreas(periodId: string, year: number, month = 6): number[] {
+  const specs = buildPolitySpecs(getChroniclePeriod(periodId), toMonthIndex(year, month));
+  const polygons = specs.flatMap((spec) =>
+    spec.polygons.map((shape) => [
+      shape.outer.map(([lat, lng]) => [lng, lat] as [number, number]),
+      ...shape.holes.map((ring) => ring.map(([lat, lng]) => [lng, lat] as [number, number])),
+    ]),
+  );
+  if (polygons.length === 0) return [];
+  return unionPolygons(polygons)
+    .flatMap((polygon) => polygon.slice(1))
+    .map((ring) => ringArea(ring))
+    .filter((area) => area >= 0.01);
 }
 
 describe("跨界政权与分阶段收复", () => {
@@ -84,5 +100,21 @@ describe("跨界政权与分阶段收复", () => {
     const taipei = [121.56, 25.03] as const;
     expect(ownersAt("qing", 1880, taipei)).toContain("清朝");
     expect(ownersAt("qing", 1900, taipei)).not.toContain("清朝");
+  }, 180_000);
+
+  it("相邻政权彼此接壤，并集内不留未占领的空隙", () => {
+    for (const [periodId, year] of [
+      ["zhanguo", -346],
+      ["qin", -240],
+      ["xi-han", -120],
+      ["xi-jin", 291],
+      ["tang", 763],
+      ["wudai-shiguo", 947],
+      ["beisong", 1044],
+      ["nansong-jin", 1161],
+      ["ming", 1476],
+    ] as const) {
+      expect(unionHoleAreas(periodId, year), `${periodId}@${year}`).toEqual([]);
+    }
   }, 180_000);
 });

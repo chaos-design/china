@@ -4117,16 +4117,25 @@
 .tch-map-legend > summary::-webkit-details-marker {
   display: none;
 }
-/* chips 组：始终单行不换行、自然宽度（开 / 合两态一致）；整组在 summary 行
-   水平居中，箭头紧跟内容右侧（margin-left:2px），展开时不再整体滑到卡片
-   左缘或最右缘。 */
+/* chips 组：可换行、随卡片定宽收缩；整组在 summary 行水平居中，
+   箭头紧跟最后一行右侧（margin-left:2px），换行时不再滑出卡片。 */
 .tch-map-legend > summary .tch-control-chips {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
   min-width: 0;
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px 6px;
+}
+.tch-map-legend > summary .tch-control-chip {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+.tch-map-legend > summary .tch-control-chip > * {
+  word-break: break-word;
+}
+.tch-map-legend > summary .tch-control-chip i {
+  flex: 0 0 auto;
 }
 .tch-map-legend > summary .tch-control-chips + .tch-control-expand {
   margin-left: 2px;

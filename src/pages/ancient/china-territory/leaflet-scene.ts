@@ -27,6 +27,7 @@ import {
   buildUprisingSpecs,
   buildWarSpec,
   buildZoneSpecs,
+  CITY_ZOOM,
   DEFENSE_ZOOM,
   DIVISION_ZOOM,
   getPeriodBounds,
@@ -664,6 +665,9 @@ export function createTerritoryScene(
   const baseGroup = L.layerGroup().addTo(map);
   const defenseGroup = L.layerGroup().addTo(map);
   const divisionGroup = L.layerGroup().addTo(map);
+  // 城市注记单独成层：概览尺度（zoom < CITY_ZOOM）先藏起，放大到能看清时才补齐，
+  // 避免多国并立期小图上一屏城市标签互相压盖。
+  const cityGroup = L.layerGroup();
   // 州府「示意辖区」单独成层：只在放大到能看清一州一府时才出现。
   // 概览尺度下画一圈圈虚线圆，会被读成「伪造的边界」，与真实疆域打架。
   const divisionRegionGroup = L.layerGroup();
@@ -852,6 +856,7 @@ export function createTerritoryScene(
   function applyGroupVisibility(): void {
     const zoom = map.getZoom();
     defenseGroup[layerVisible.defenses && zoom >= DEFENSE_ZOOM ? "addTo" : "removeFrom"](map);
+    cityGroup[layerVisible.defenses && zoom >= CITY_ZOOM ? "addTo" : "removeFrom"](map);
     divisionGroup[layerVisible.divisions && zoom >= DIVISION_ZOOM ? "addTo" : "removeFrom"](map);
     divisionRegionGroup[
       layerVisible.divisions && zoom >= DIVISION_REGION_ZOOM ? "addTo" : "removeFrom"
@@ -1171,6 +1176,7 @@ export function createTerritoryScene(
     baseGroup.clearLayers();
     defenseGroup.clearLayers();
     divisionGroup.clearLayers();
+    cityGroup.clearLayers();
 
     // ── 统一标签去重叠：所有类别先登记屏幕框，再按优先级分配偏移 ────────
     const mapSize = map.getSize();
@@ -1685,10 +1691,12 @@ export function createTerritoryScene(
       );
     }
 
-    for (const city of citySpecs) {
+    // 城市注记随缩放渐显：概览尺度（zoom < CITY_ZOOM）直接不登记进排版，
+    // 免得不可见的城市标签占掉州府 / 军镇 / 都城的位置。
+    for (const city of map.getZoom() >= CITY_ZOOM ? citySpecs : []) {
       if (nearAny(city.latlng, capitalAnchors)) continue;
       const marker = addLabel(
-        defenseGroup,
+        cityGroup,
         city.latlng,
         city.name,
         11,
@@ -1704,7 +1712,7 @@ export function createTerritoryScene(
         ),
         { className: "tch-tip", direction: "bottom", offset: [0, 8], opacity: 1 },
       );
-      defenseGroup.addLayer(marker);
+      cityGroup.addLayer(marker);
     }
 
     // 州府大致辖区（示意环），先画在点位下方，随区划图层统一显隐。
