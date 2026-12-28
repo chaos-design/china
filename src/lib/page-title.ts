@@ -3,7 +3,6 @@ export const SITE_TITLE = "中国古代全览";
 
 const ROUTE_TITLES: Readonly<Record<string, string>> = {
   "/": `${SITE_TITLE} · 水墨编年`,
-  "/china": `时间长河 · ${SITE_TITLE}`,
   "/history/timeline": `时间长河 · ${SITE_TITLE}`,
   "/history/policies": `政策全览 · ${SITE_TITLE}`,
   "/territory/atlas": `疆域与民族图谱 · ${SITE_TITLE}`,

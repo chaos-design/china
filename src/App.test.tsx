@@ -331,12 +331,12 @@ describe("<App /> routing", () => {
   });
 
   it("highlights the map region that owns the current route", async () => {
-    renderAt("/taiwan");
+    renderAt("/region/taiwan");
     const nav = await screen.findByRole("navigation");
     fireEvent.click(within(nav).getByRole("button", { name: /全览目录/ }));
     const panel = await screen.findByLabelText("全览目录");
 
-    // 旧扁平路径 /taiwan 经重定向落到 /region/taiwan（「区域与近代」组），地图上台湾一带保持点亮
+    // 当前路由 /region/taiwan 属于「区域与近代」组，地图上台湾一带保持点亮
     const activeZones = Array.from(panel.querySelectorAll(".map-zone-active")).map((zone) =>
       zone.getAttribute("data-zone"),
     );

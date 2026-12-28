@@ -15,7 +15,7 @@
 | 页面 | 预览地址 | 内容 | 截图 |
 | --- | --- | --- | --- |
 | 首页 | https://china.chaosmic.cn/ | 水墨风首页、画卷入场动画与全局换色入口。核心入口以大图轮播呈现：每个专题一张真实页面截图 + 读图注释，缓慢淡入淡出自动播放（悬停/聚焦/减少动态效果时暂停），可箭头、分页点或方向键切换。画卷入场动画播过一次后 7 天内不再展示，时间戳存储在 `localStorage`；主题色偏好同样存储在 `localStorage`。 | ![中国古代全览首页](./screenshots/home.webp) |
-| 时间长河 | https://china.chaosmic.cn/history/timeline | 基于 Three.js 的 3D 朝代与少数民族关系漫游，包含主时间轴、战争连线、民族副线、吞并箭头、朝代筛选与时间范围筛选。`/china` 会重定向到此页面。 | ![3D 时间长河](./screenshots/china-timeline.webp) |
+| 时间长河 | https://china.chaosmic.cn/history/timeline | 基于 Three.js 的 3D 朝代与少数民族关系漫游，包含主时间轴、战争连线、民族副线、吞并箭头、朝代筛选与时间范围筛选。 | ![3D 时间长河](./screenshots/china-timeline.webp) |
 | 政策全览 | https://china.chaosmic.cn/history/policies | 按朝代整理核心政策、制度机构、历史人物、疆域治理与文化科技内容。 | ![朝代政策全览](./screenshots/china-policies.webp) |
 | 全部图谱 | https://china.chaosmic.cn/territory/atlas | 疆域变迁、民族迁徙、边疆治理三类材料整合到同一张现今疆域省界底图上：左侧一张铺平的可折叠菜单按专题分节、按朝代分组，选中条目朱色高亮并局部放大；切换朝代叠加该朝疆域示意与都城、大城市标记；近距离标注用引导线错开，悬停展开条目详情与史料出处。 | - |
 | 疆域变迁 | https://china.chaosmic.cn/territory/atlas/territory | 总览页的疆域预设图层：可点击时间轴（前111—1330）切换六幅疆域快照，都城与代表性控制节点锚定在真实省界底图上，面积估算写明分歧口径。 | - |
@@ -152,7 +152,7 @@ GitHub Actions 会在 `main` 分支的 push 与 PR 上自动执行同一组检�
 | 文化与交通 | 中华非遗瑰宝、丝绸之路与海疆 |
 | 地域与近代 | 台湾专题、解放战争交互图、四渡赤水交互沙盘 |
 
-分组硬编码在 `src/components/layout/nav-groups.ts` 的 `NAV_GROUPS`，因为它表达的是编辑判断（哪些内容属于同一类、落在地图哪一块），放进资源元数据会让数据层承担分类职责。每个分组声明一个 `routePrefix`（分类→路由前缀，如 `/history`、`/military`、`/territory`、`/culture`、`/region`），启动校验强制该组的条目 `to` 与 `activePaths` 都落在 `/{routePrefix}` 下——**新增一个分类就声明一个新前缀**。新增资源时要在 `NAV_GROUPS` 里补一条叶子——代码里有一道校验，路径若没有对应的可用资源会在启动时抛错，避免留下死链（`/history/*`、`/military/*`、`/territory/*` 这类 React 路由前缀因是 `routes.tsx` 显式路由而跳过该校验；旧 `/china/*` 与扁平斜杠均走重定向保留可用）。
+分组硬编码在 `src/components/layout/nav-groups.ts` 的 `NAV_GROUPS`，因为它表达的是编辑判断（哪些内容属于同一类、落在地图哪一块），放进资源元数据会让数据层承担分类职责。每个分组声明一个 `routePrefix`（分类→路由前缀，如 `/history`、`/military`、`/territory`、`/culture`、`/region`），启动校验强制该组的条目 `to` 与 `activePaths` 都落在 `/{routePrefix}` 下——**新增一个分类就声明一个新前缀**。新增资源时要在 `NAV_GROUPS` 里补一条叶子——代码里有一道校验，路径若没有对应的可用资源会在启动时抛错，避免留下死链（`/history/*`、`/military/*`、`/territory/*` 这类 React 路由前缀因是 `routes.tsx` 显式路由而跳过该校验；旧 `/china/*` 与扁平斜杠已不再保留，直接走 404）。
 
 面板是「披露控件」而非模态框：悬停约 60ms 展开，移出后有 140ms 宽限期收起，Escape 关闭并把焦点还给触发器，焦点离开或点面板外即收起；没有焦点陷阱与 backdrop。所有分类列同时渲染，条目只显示名称。菜单的视觉细节（手绘地图带、方印分区）依赖真实浏览器渲染，jsdom 无法覆盖。
 

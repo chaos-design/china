@@ -83,45 +83,6 @@ const htmlResourceRoutes = HTML_RESOURCES.map((resource) => ({
   element: <HtmlResourcePage resource={resource} />,
 }));
 
-// 旧版扁平路径（如 /zhenghe）在加了分类 scope 后（/culture/zhenghe）不再直接命中，
-// 这里把带 scope 的资源旧路径重定向到新路径，保证已发布的深链、书签与 llm.txt 旧 URL 不 404。
-const htmlResourceRedirects = HTML_RESOURCES.flatMap((resource) => {
-  const scope = resource.resource.routeScope;
-  if (!scope) return [];
-  const slug = resource.path.split("/").filter(Boolean).pop() ?? resource.path;
-  return [{ path: slug, element: <Navigate to={resource.path} replace /> }];
-});
-
-// 分类 scope 重构：编年与制度 / 军事 / 疆域与民族 三组原先共用 /china 前缀，
-// 现各自落到 /history、/military、/territory。旧 /china/* 路径全部重定向到新路径，
-// 保证已发布的深链、书签与 llms.txt 旧 URL 不 404。裸 /china 仍走下方 index 重定向到 /history/timeline。
-const CHINA_REDIRECTS: ReadonlyArray<readonly [string, string]> = [
-  ["china/timeline", "/history/timeline"],
-  ["china/policies", "/history/policies"],
-  ["china/officials", "/history/officials"],
-  ["china/officials/structure", "/history/officials/structure"],
-  ["china/officials/grades", "/history/officials/grades"],
-  ["china/institutions", "/history/institutions"],
-  ["china/institutions/official-system", "/history/institutions/official-system"],
-  ["china/institutions/rites", "/history/institutions/rites"],
-  ["china/institutions/examinations", "/history/institutions/examinations"],
-  ["china/institutions/legal-code", "/history/institutions/legal-code"],
-  ["china/institutions/taxation", "/history/institutions/taxation"],
-  ["china/imperial-exam", "/history/imperial-exam"],
-  ["china/imperial-exam/stages", "/history/imperial-exam/stages"],
-  ["china/imperial-exam/dynasties", "/history/imperial-exam/dynasties"],
-  ["china/imperial-exam/compare", "/history/imperial-exam/compare"],
-  ["china/sunzi-bingfa", "/military/sunzi-bingfa"],
-  ["china/atlas", "/territory/atlas"],
-  ["china/atlas/territory", "/territory/atlas/territory"],
-  ["china/atlas/migration", "/territory/atlas/migration"],
-  ["china/atlas/frontier", "/territory/atlas/frontier"],
-];
-const chinaRedirects = CHINA_REDIRECTS.map(([path, to]) => ({
-  path,
-  element: <Navigate to={to} replace />,
-}));
-
 export const routes: RouteObject[] = [
   {
     path: "/",
@@ -129,7 +90,6 @@ export const routes: RouteObject[] = [
     children: [
       { index: true, element: withSuspense(<HomePage />) },
 
-      { path: "china", element: <Navigate to="/history/timeline" replace /> },
       { path: "history/timeline", element: withSuspense(<AncientChinaReactPage />) },
       { path: "history/policies", element: withSuspense(<AncientChinaPoliciesReactPage />) },
       // 「历史地理图谱」已整合为一个功能页：/territory/atlas 是「全部图谱」，
@@ -191,8 +151,6 @@ export const routes: RouteObject[] = [
       // 孙子兵法沙盘：一张常驻 3D 底图，按战役与四幕切换，页内不换路由。
       { path: "military/sunzi-bingfa", element: withSuspense(<SunziPage />) },
       ...htmlResourceRoutes,
-      ...htmlResourceRedirects,
-      ...chinaRedirects,
       { path: "*", element: withSuspense(<NotFoundPage />) },
     ],
   },
