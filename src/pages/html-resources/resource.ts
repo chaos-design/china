@@ -48,7 +48,7 @@ function getHtmlResourceFileName(filePath: string) {
   return fileName;
 }
 
-export function getHtmlResourceRoutePath(fileName: string) {
+export function getHtmlResourceRoutePath(fileName: string, routeScope?: string) {
   const stem = fileName.replace(/\.html$/i, "");
   const slug = stem.split(/[-_]+/).filter(Boolean).join("-");
 
@@ -56,7 +56,10 @@ export function getHtmlResourceRoutePath(fileName: string) {
     throw new Error(`Invalid html resource file name: ${fileName}`);
   }
 
-  return `/${slug}`;
+  // 分类 scope：加在斜杠前的路由段。容忍书写差异（"/culture"、"culture/"、" culture "），
+  // 统一成单段 culture；空值保持旧的扁平斜杠行为。
+  const scope = routeScope?.replace(/^\/+|\/+$/g, "").trim();
+  return scope ? `/${scope}/${slug}` : `/${slug}`;
 }
 
 function getHtmlResourceDataPath(fileName: string) {
@@ -190,7 +193,7 @@ export function buildHtmlResources(
         {
           fileName,
           loadDocument: createDocumentLoader(loadHtml, loadData, fileName.replace(/\.html$/i, "")),
-          path: getHtmlResourceRoutePath(fileName),
+          path: getHtmlResourceRoutePath(fileName, resource.routeScope),
           resource,
         },
       ];

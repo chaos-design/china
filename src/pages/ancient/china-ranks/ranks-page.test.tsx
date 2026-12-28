@@ -88,7 +88,7 @@ describe("<RanksPage /> — 单屏沉浸舞台 + 悬浮面板 + 资料抽屉", (
     // 顶条保留返回职官制度总目的入口
     expect(screen.getByRole("link", { name: /返回职官制度/ })).toHaveAttribute(
       "href",
-      "/china/officials",
+      "/history/officials",
     );
 
     // 全幅画布宿主（timeline #cv 的对应物）

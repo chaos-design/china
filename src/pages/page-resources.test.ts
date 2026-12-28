@@ -42,7 +42,7 @@ describe("page resources", () => {
     expect(HOME_ENTRY_ROUTES).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          path: "/silk-road",
+          path: "/culture/silk-road",
           status: "available",
           title: "丝绸之路与海疆发展史",
         }),

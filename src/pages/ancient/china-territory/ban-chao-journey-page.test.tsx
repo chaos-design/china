@@ -48,7 +48,7 @@ function makeJourneyStub() {
 
 function renderPage() {
   return render(
-    <MemoryRouter initialEntries={["/china/ban-chao-journey"]}>
+    <MemoryRouter initialEntries={["/military/ban-chao-journey"]}>
       <BanChaoJourneyPage />
     </MemoryRouter>,
   );
@@ -186,11 +186,11 @@ describe("BanChaoJourneyPage", () => {
     renderPage();
     expect(screen.getByRole("link", { name: /编年沙盘/ })).toHaveAttribute(
       "href",
-      "/china/territory-chronicle",
+      "/territory/territory-chronicle",
     );
     expect(screen.getByRole("link", { name: "文献来源" })).toHaveAttribute(
       "href",
-      "/china/territory-sources",
+      "/territory/territory-sources",
     );
   });
 });

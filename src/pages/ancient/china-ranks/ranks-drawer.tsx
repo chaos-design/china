@@ -25,7 +25,7 @@ const DRAWER_TABS: readonly { id: RanksDrawerTab; label: string }[] = [
 ];
 
 /**
- * 品级资料抽屉：仿 /china/timeline 右侧 #panel 的滑入式资料面板。
+ * 品级资料抽屉：仿 /history/timeline 右侧 #panel 的滑入式资料面板。
  * 桌面（lg+）为右缘滑入竖栏（translateX），窄屏为底部 sheet（translateY）。
  * 五个 tab 对应旧页的五个 section：树（本级职权）/ 族谱 / 阶梯 / 追踪 / 断面；
  * 关闭时内容仍挂载但 inert，键盘焦点与读屏不可达。

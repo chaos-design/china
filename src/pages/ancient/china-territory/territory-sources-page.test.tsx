@@ -39,7 +39,7 @@ describe("TerritorySourcesPage", () => {
     ).toBe(true);
     expect(screen.getByRole("link", { name: /返回沙盘/ })).toHaveAttribute(
       "href",
-      "/china/territory-chronicle",
+      "/territory/territory-chronicle",
     );
   });
 });

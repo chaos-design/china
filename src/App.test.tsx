@@ -85,56 +85,56 @@ describe("<App /> routing", () => {
     renderAt("/");
 
     expect(await screen.findByRole("heading", { name: "核心入口与后续专题" })).toBeInTheDocument();
-    // 首屏 CTA 也会指向第一个条目，卡片链接断言限定在轮播舞台内。
+    // 首屏不再有 CTA 按钮，卡片链接断言限定在轮播舞台内。
     const carousel = within(screen.getByRole("region", { name: "核心入口与后续专题" }));
     expect(carousel.getByRole("link", { name: /朝代时间长河/ })).toHaveAttribute(
       "href",
-      "/china/timeline",
+      "/history/timeline",
     );
     expect(screen.queryByRole("link", { name: /帝王政策全览/ })).not.toBeInTheDocument();
     expect(carousel.getByRole("link", { name: /朝代政策/ })).toHaveAttribute(
       "href",
-      "/china/policies",
+      "/history/policies",
     );
     expect(carousel.getByRole("link", { name: /丝绸之路与海疆发展史/ })).toHaveAttribute(
       "href",
-      "/silk-road",
+      "/culture/silk-road",
     );
     expect(carousel.getByRole("link", { name: /解放战争沙盘/ })).toHaveAttribute(
       "href",
-      "/liberation-war",
+      "/region/liberation-war",
     );
     expect(carousel.getByRole("link", { name: /疆域与民族图谱/ })).toHaveAttribute(
       "href",
-      "/china/atlas",
+      "/territory/atlas",
     );
     for (const topicPath of [
-      "/china/atlas/territory",
-      "/china/atlas/migration",
-      "/china/atlas/frontier",
+      "/territory/atlas/territory",
+      "/territory/atlas/migration",
+      "/territory/atlas/frontier",
     ]) {
       expect(document.querySelector(`a[href="${topicPath}"]`)).toBeNull();
     }
     // 制度沿革含官制在内的五个专题；职官制度只收两个不重复的视图
     expect(carousel.getByRole("link", { name: /^制度沿革/ })).toHaveAttribute(
       "href",
-      "/china/institutions",
+      "/history/institutions",
     );
     expect(carousel.getByRole("link", { name: /^职官制度/ })).toHaveAttribute(
       "href",
-      "/china/officials",
+      "/history/officials",
     );
     expect(carousel.getByRole("link", { name: /^职官图谱/ })).toHaveAttribute(
       "href",
-      "/china/officials/structure",
+      "/history/officials/structure",
     );
     expect(carousel.getByRole("link", { name: /^品级对照/ })).toHaveAttribute(
       "href",
-      "/china/officials/grades",
+      "/history/officials/grades",
     );
     expect(carousel.getByRole("link", { name: /^科举与仕途/ })).toHaveAttribute(
       "href",
-      "/china/imperial-exam",
+      "/history/imperial-exam",
     );
     expect(screen.queryByText("丝路与海疆线索")).not.toBeInTheDocument();
     // 两个原 preview 专题（历史地理图谱、典章制度）都已转正：
@@ -188,16 +188,16 @@ describe("<App /> routing", () => {
 
     // 下拉四列同时可见：收敛后的入口一次点齐，visited 计数防空转
     const destinations = [
-      ["/china/timeline", /朝代时间长河/],
-      ["/china/policies", /朝代政策/],
-      ["/china/officials", /职官制度/],
-      ["/china/atlas", /疆域与民族图谱/],
-      ["/china/institutions", /制度沿革/],
-      ["/china/imperial-exam", /科举与仕途/],
-      ["/intangible-culture-heritage", /中华非遗技艺/],
-      ["/silk-road", /丝绸之路与海疆/],
-      ["/taiwan", /台湾史地/],
-      ["/liberation-war", /解放战争沙盘/],
+      ["/history/timeline", /朝代时间长河/],
+      ["/history/policies", /朝代政策/],
+      ["/history/officials", /职官制度/],
+      ["/territory/atlas", /疆域与民族图谱/],
+      ["/history/institutions", /制度沿革/],
+      ["/history/imperial-exam", /科举与仕途/],
+      ["/culture/intangible-culture-heritage", /中华非遗技艺/],
+      ["/culture/silk-road", /丝绸之路与海疆/],
+      ["/region/taiwan", /台湾史地/],
+      ["/region/liberation-war", /解放战争沙盘/],
     ] as const;
     let visited = 0;
     for (const [path, name] of destinations) {
@@ -215,7 +215,7 @@ describe("<App /> routing", () => {
   });
 
   it("hides the footer on content routes", async () => {
-    renderAt("/china/timeline");
+    renderAt("/history/timeline");
     // No per-assertion timeout: the cold lazy import of the Three.js timeline chunk is the
     // slowest first paint in the suite and needs the suite-wide `asyncUtilTimeout`.
     expect(await screen.findByText("汉族朝代与少数民族朝代 (前221 — 1912)")).toBeInTheDocument();
@@ -223,13 +223,13 @@ describe("<App /> routing", () => {
   });
 
   it("hides the footer on the React policy route", async () => {
-    renderAt("/china/policies");
+    renderAt("/history/policies");
     expect(await screen.findByRole("navigation")).toBeInTheDocument();
     expect(screen.queryByRole("contentinfo")).not.toBeInTheDocument();
   });
 
-  it("renders the unified atlas at /china/atlas", async () => {
-    renderAt("/china/atlas");
+  it("renders the unified atlas at /territory/atlas", async () => {
+    renderAt("/territory/atlas");
 
     expect(
       await screen.findByRole("heading", { level: 1, name: "疆域与民族图谱" }),
@@ -240,9 +240,9 @@ describe("<App /> routing", () => {
   });
 
   it.each([
-    ["/china/atlas/territory", "疆域变迁", /首批六幅快照 · 汉唐宋元/],
-    ["/china/atlas/migration", "民族迁徙", /首批八条路线 · 汉唐宋元/],
-    ["/china/atlas/frontier", "边疆治理", /首批八项制度 · 汉唐宋元/],
+    ["/territory/atlas/territory", "疆域变迁", /首批六幅快照 · 汉唐宋元/],
+    ["/territory/atlas/migration", "民族迁徙", /首批八条路线 · 汉唐宋元/],
+    ["/territory/atlas/frontier", "边疆治理", /首批八项制度 · 汉唐宋元/],
   ])("renders the atlas page at %s", async (path, label, badge) => {
     renderAt(path);
 
@@ -251,8 +251,8 @@ describe("<App /> routing", () => {
     expect(screen.queryByRole("contentinfo")).not.toBeInTheDocument();
   });
 
-  it("renders the officials hub at /china/officials", async () => {
-    renderAt("/china/officials");
+  it("renders the officials hub at /history/officials", async () => {
+    renderAt("/history/officials");
 
     expect(await screen.findByRole("heading", { level: 1, name: "职官制度" })).toBeInTheDocument();
     const views = within(screen.getByRole("navigation", { name: "职官制度视图" }));
@@ -260,17 +260,17 @@ describe("<App /> routing", () => {
     expect(views.queryByRole("link", { name: /职官沿革/ })).not.toBeInTheDocument();
     expect(views.getByRole("link", { name: /职官图谱/ })).toHaveAttribute(
       "href",
-      "/china/officials/structure",
+      "/history/officials/structure",
     );
     expect(views.getByRole("link", { name: /品级对照/ })).toHaveAttribute(
       "href",
-      "/china/officials/grades",
+      "/history/officials/grades",
     );
     expect(screen.queryByRole("contentinfo")).not.toBeInTheDocument();
   });
 
-  it("renders the officials atlas at /china/officials/structure", async () => {
-    renderAt("/china/officials/structure");
+  it("renders the officials atlas at /history/officials/structure", async () => {
+    renderAt("/history/officials/structure");
 
     expect(await screen.findByRole("heading", { level: 1, name: "官制图谱" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "官职制度" })).toHaveAttribute("aria-selected", "true");
@@ -278,7 +278,7 @@ describe("<App /> routing", () => {
   });
 
   it("loads a dynasty from the URL query parameter", async () => {
-    renderAt("/china/officials/structure?dynasty=han");
+    renderAt("/history/officials/structure?dynasty=han");
 
     expect(await screen.findByRole("heading", { level: 1, name: "官制图谱" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "汉" })).toHaveAttribute("aria-pressed", "true");
@@ -292,7 +292,7 @@ describe("<App /> routing", () => {
     expect(screen.getByRole("link", { name: /返回首页/ })).toHaveAttribute("href", "/");
     expect(screen.getByRole("link", { name: /前往时间长河/ })).toHaveAttribute(
       "href",
-      "/china/timeline",
+      "/history/timeline",
     );
     expect(screen.queryByRole("contentinfo")).not.toBeInTheDocument();
   });
@@ -331,12 +331,12 @@ describe("<App /> routing", () => {
   });
 
   it("highlights the map region that owns the current route", async () => {
-    renderAt("/taiwan");
+    renderAt("/region/taiwan");
     const nav = await screen.findByRole("navigation");
     fireEvent.click(within(nav).getByRole("button", { name: /全览目录/ }));
     const panel = await screen.findByLabelText("全览目录");
 
-    // 当前路由 /taiwan 属于「地域与近代」，地图上台湾一带保持点亮
+    // 当前路由 /region/taiwan 属于「区域与近代」组，地图上台湾一带保持点亮
     const activeZones = Array.from(panel.querySelectorAll(".map-zone-active")).map((zone) =>
       zone.getAttribute("data-zone"),
     );
@@ -352,7 +352,7 @@ describe("<App /> routing", () => {
     expect(pageCss).toMatch(/#loading\s*\{[^}]*position:\s*absolute/);
     expect(pageCss).not.toMatch(/#loading\s*\{[^}]*position:\s*fixed/);
 
-    renderAt("/china/timeline");
+    renderAt("/history/timeline");
     const nav = await screen.findByRole("navigation");
 
     expect(document.querySelector("#loading")).toBeInTheDocument();
@@ -395,14 +395,14 @@ describe("<App /> routing", () => {
   });
 
   it("renders the ancient China chronology page", async () => {
-    renderAt("/china/timeline");
+    renderAt("/history/timeline");
     expect(await screen.findByRole("button", { name: "巡游" })).toHaveAttribute("id", "btn-tour");
     expect(screen.queryByTestId("legacy-html-document")).not.toBeInTheDocument();
     expect(screen.getByText("汉族朝代与少数民族朝代 (前221 — 1912)")).toBeInTheDocument();
   });
 
   it("preserves the complete chronology HTML interactions in the React page", async () => {
-    renderAt("/china/timeline");
+    renderAt("/history/timeline");
     expect(await screen.findByRole("button", { name: "巡游" })).toHaveAttribute("id", "btn-tour");
     expect(screen.queryByRole("heading", { name: "朝代浮岛 · 时间长河" })).not.toBeInTheDocument();
     expect(screen.queryByTestId("legacy-html-document")).not.toBeInTheDocument();
@@ -432,7 +432,7 @@ describe("<App /> routing", () => {
   });
 
   it("renders the ancient China policies page", async () => {
-    renderAt("/china/policies");
+    renderAt("/history/policies");
     await waitFor(
       () => expect(document.querySelector(".acp-lightbox-mask")).toBeInstanceOf(HTMLButtonElement),
       { timeout: 3000 },
@@ -441,9 +441,9 @@ describe("<App /> routing", () => {
     expect(document.querySelector(".acp-lightbox-mask")).toBeInstanceOf(HTMLButtonElement);
   });
 
-  it("redirects /china/institutions to the first topic page", async () => {
+  it("redirects /history/institutions to the first topic page", async () => {
     // 官制是本节第一个专题，索引路径仍落到它——不再另设职官沿革页
-    renderAt("/china/institutions");
+    renderAt("/history/institutions");
 
     expect(await screen.findByRole("heading", { level: 1, name: "官制" })).toBeInTheDocument();
     expect(screen.getByLabelText("编年沿革时间轴")).toBeInTheDocument();
@@ -454,7 +454,7 @@ describe("<App /> routing", () => {
   });
 
   it("renders the official-system topic inside 制度沿革", async () => {
-    renderAt("/china/institutions/official-system");
+    renderAt("/history/institutions/official-system");
 
     expect(await screen.findByRole("heading", { level: 1, name: "官制" })).toBeInTheDocument();
     expect(screen.getByLabelText("编年沿革时间轴")).toBeInTheDocument();
@@ -464,8 +464,8 @@ describe("<App /> routing", () => {
     expect(screen.queryByRole("contentinfo")).not.toBeInTheDocument();
   });
 
-  it("redirects /china/imperial-exam to the first section", async () => {
-    renderAt("/china/imperial-exam");
+  it("redirects /history/imperial-exam to the first section", async () => {
+    renderAt("/history/imperial-exam");
 
     expect(
       await screen.findByRole("heading", { level: 1, name: "科举与仕途" }),
@@ -480,7 +480,7 @@ describe("<App /> routing", () => {
   });
 
   it("renders the imperial exam dynasty section at its own route", async () => {
-    renderAt("/china/imperial-exam/dynasties");
+    renderAt("/history/imperial-exam/dynasties");
 
     expect(
       await screen.findByRole("heading", { level: 1, name: "科举与仕途" }),
@@ -492,7 +492,7 @@ describe("<App /> routing", () => {
   });
 
   it("preserves the complete policy HTML interactions in the React page", async () => {
-    renderAt("/china/policies");
+    renderAt("/history/policies");
     expect(await screen.findByRole("button", { name: "秦 公元前 221 — 前 206 年" })).toHaveClass(
       "active",
     );

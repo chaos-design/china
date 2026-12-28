@@ -150,14 +150,14 @@ export function RootLayout() {
             <span>© {new Date().getFullYear()} 中国古代全览</span>
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 sm:justify-end">
               <a
-                href="/llm.txt"
+                href="/llms.txt"
                 target="_blank"
                 rel="noreferrer noopener"
                 title="供 Agent / 大模型读取"
                 className="inline-flex items-center gap-1.5 text-ink transition-colors hover:text-primary"
               >
                 <Bot aria-hidden="true" className="h-4 w-4 text-vermillion" />
-                llm.txt
+                llms.txt
               </a>
               <a
                 href="https://github.com/chaos-design/china"

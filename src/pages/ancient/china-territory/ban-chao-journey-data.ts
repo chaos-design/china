@@ -2,7 +2,7 @@
  * 班超出使西域 · 全流程故事数据（73 — 101 AD，东汉）。
  *
  * 页面把「全流程」拆成 14 个停靠点，每点 = 年 + 地点 + 叙事 + 原文引 + 出处。
- * 地图（/china/territory-chronicle 同一套卫星底图）停在东汉期，逐点聚焦、
+ * 地图（/territory/territory-chronicle 同一套卫星底图）停在东汉期，逐点聚焦、
  * 路线按「起点 → 当前幕」累计呈现（同孙子兵法沙盘的暗旧箭口径）。
  *
  * 口径约定（与 territory-chronicle 一致）：
@@ -34,7 +34,7 @@ export interface BanChaoStop {
   narrative: string;
   /** 《后汉书》原文短摘 */
   quote?: string;
-  /** 出处（卷级 deep-link 见 llm.txt 约定） */
+  /** 出处（卷级 deep-link 见 llms.txt 约定） */
   source: string;
   /** 地图注记（如「大秦（罗马）在地图西缘之外」） */
   mapNote?: string;

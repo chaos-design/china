@@ -8,7 +8,7 @@ interface PolicyFigureComponentProps {
 // The territory maps are a few hundred kilobytes of path data each, and only the figures of
 // the dynasty on screen are ever visible. Static `import()` specifiers keep compile-time path
 // checking while Vite emits one content-hashed chunk per figure, so a visit to
-// /china/policies fetches one or two maps instead of all eleven.
+// /history/policies fetches one or two maps instead of all eleven.
 const FIGURE_MODULES = {
   "han-ring-pommel-saber": () => import("./figures/han-ring-pommel-saber.svg?raw"),
   "han-thirteen-provinces": () => import("./figures/han-thirteen-provinces.svg?raw"),

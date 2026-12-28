@@ -339,10 +339,10 @@ export function TerritoryChroniclePage() {
             藩属
           </span>
         </div>
-        <Link className="tch-sources-link" to="/china/ban-chao-journey">
+        <Link className="tch-sources-link" to="/military/ban-chao-journey">
           班超·西域之旅
         </Link>
-        <Link className="tch-sources-link" to="/china/territory-sources">
+        <Link className="tch-sources-link" to="/territory/territory-sources">
           文献来源
         </Link>
       </header>

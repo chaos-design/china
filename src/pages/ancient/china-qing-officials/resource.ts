@@ -3,7 +3,7 @@ import type { PageResourceConfig } from "../../page-resources";
 const chinaQingOfficialsResource = {
   homeEntries: [
     {
-      path: "/china/officials/structure",
+      path: "/history/officials/structure",
       dimensions: ["历史"],
       icon: "crown",
       status: "available",

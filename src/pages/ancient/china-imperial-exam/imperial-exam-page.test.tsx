@@ -29,7 +29,7 @@ describe("<ImperialExamPage /> 共用外壳", () => {
     for (const section of IMPERIAL_EXAM_SECTIONS) {
       expect(menu.getByRole("link", { name: new RegExp(`^${section.name}`) })).toHaveAttribute(
         "href",
-        `/china/imperial-exam/${section.id}`,
+        `/history/imperial-exam/${section.id}`,
       );
     }
     expect(menu.getByRole("link", { name: /^登科之阶/ })).toHaveAttribute("aria-current", "page");

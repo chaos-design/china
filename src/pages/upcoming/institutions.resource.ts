@@ -3,7 +3,7 @@ import type { PageResourceConfig } from "../page-resources";
 const institutionsResource = {
   homeEntries: [
     {
-      path: "/china/institutions",
+      path: "/history/institutions",
       dimensions: ["历史"],
       icon: "book-open",
       status: "available",

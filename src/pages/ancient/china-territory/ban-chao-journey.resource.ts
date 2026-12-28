@@ -7,7 +7,7 @@ import type { PageResourceConfig } from "../../page-resources";
 const banChaoJourneyResource = {
   homeEntries: [
     {
-      path: "/china/ban-chao-journey",
+      path: "/military/ban-chao-journey",
       dimensions: ["军事", "历史"],
       icon: "swords",
       status: "available",

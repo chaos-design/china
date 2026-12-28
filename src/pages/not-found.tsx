@@ -38,7 +38,7 @@ export function NotFoundPage() {
             variant="ghost"
             className="rounded-sm font-mono-tech text-sm font-semibold tracking-wide text-ink uppercase underline-offset-4 hover:bg-transparent hover:underline"
           >
-            <Link to="/china/timeline">
+            <Link to="/history/timeline">
               前往时间长河
               <ArrowRight className="ml-2 h-4 w-4" />
             </Link>

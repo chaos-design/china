@@ -129,10 +129,10 @@ export function BanChaoJourneyPage() {
           </p>
         </div>
         <div className="tchj-header-actions">
-          <Link className="tch-sources-link" to="/china/territory-chronicle">
+          <Link className="tch-sources-link" to="/territory/territory-chronicle">
             ← 编年沙盘
           </Link>
-          <Link className="tch-sources-link" to="/china/territory-sources">
+          <Link className="tch-sources-link" to="/territory/territory-sources">
             文献来源
           </Link>
         </div>

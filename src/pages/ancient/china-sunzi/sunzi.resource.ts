@@ -3,7 +3,7 @@ import type { PageResourceConfig } from "../../page-resources";
 const sunziResource = {
   homeEntries: [
     {
-      path: "/china/sunzi-bingfa",
+      path: "/military/sunzi-bingfa",
       dimensions: ["军事", "历史"],
       icon: "swords",
       status: "available",

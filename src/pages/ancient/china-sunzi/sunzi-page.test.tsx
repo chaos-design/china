@@ -12,7 +12,7 @@ vi.mock("./diorama-scene", () => ({
 }));
 
 /** useSearchParams 需要 Router 上下文：统一包一层 MemoryRouter。 */
-function renderPage(entry = "/china/sunzi-bingfa") {
+function renderPage(entry = "/military/sunzi-bingfa") {
   return render(
     <MemoryRouter initialEntries={[entry]}>
       <SunziPage />
@@ -105,7 +105,7 @@ describe("SunziPage 三十六计沙盘", () => {
 
   it("URL ?ji=N 直接定位到某计预览", () => {
     // 第 24 计「假道伐虢」。
-    renderPage("/china/sunzi-bingfa?ji=24");
+    renderPage("/military/sunzi-bingfa?ji=24");
     const header = screen.getByTestId("sunzi-header");
     expect(header).toHaveTextContent("第 24 计");
     expect(header).toHaveTextContent("假道伐虢");

@@ -11,9 +11,9 @@ describe("atlas topics registry", () => {
     expect(ATLAS_TOPICS.map((topic) => topic.id)).toEqual(ALL_TOPIC_IDS);
   });
 
-  it("keeps paths on the /china/atlas/<id> convention", () => {
+  it("keeps paths on the /territory/atlas/<id> convention", () => {
     for (const topic of ATLAS_TOPICS) {
-      expect(topic.path).toBe(`/china/atlas/${topic.id}`);
+      expect(topic.path).toBe(`/territory/atlas/${topic.id}`);
     }
   });
 
