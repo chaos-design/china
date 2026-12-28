@@ -92,7 +92,7 @@ pnpm build && pnpm preview  # Build + serve dist/ at localhost:4173
 Run against the public custom domain `https://china.chaosmic.cn/`:
 
 1. `/` renders the home page.
-2. `/china/timeline` and `/china/policies` deep links do not 404.
+2. `/history/timeline` and `/history/policies` deep links do not 404.
 3. A generated `/<html-resource-slug>` route renders its iframe.
 4. An unknown path lands on the in-app 404, not a Vercel error page.
 5. `/assets/*.js` responses carry `Cache-Control: public, max-age=31536000, immutable`.

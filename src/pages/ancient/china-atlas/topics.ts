@@ -13,7 +13,7 @@ export const ATLAS_TOPICS: readonly AtlasTopic[] = [
       "历代疆域如何扩张、收缩与定型。以朝代为章、以变迁节点为目，呈现版图轮廓与边界的变化过程，而不是只给一张极盛图。",
     id: "territory",
     label: "疆域变迁",
-    path: "/china/atlas/territory",
+    path: "/territory/atlas/territory",
     plannedFeatures: [
       "按朝代分章的疆域快照（汉、唐、宋、元先行）",
       "变迁节点时间轴：开拓、迁都、割让、和议",
@@ -26,7 +26,7 @@ export const ATLAS_TOPICS: readonly AtlasTopic[] = [
       "人群在朝代间如何移动、混合与定居。迁徙不是背景板：每一次大规模流动都在改写疆域与治理的形态。",
     id: "migration",
     label: "民族迁徙",
-    path: "/china/atlas/migration",
+    path: "/territory/atlas/migration",
     plannedFeatures: [
       "主要迁徙路线图（主体、起点、沿线、终点）",
       "人口流动的推力与拉力注记",
@@ -39,7 +39,7 @@ export const ATLAS_TOPICS: readonly AtlasTopic[] = [
       "历代王朝如何治理边疆：机构、制度与互市体系。边疆治理是疆域的另一半——画得出边界，还要管得住边界。",
     id: "frontier",
     label: "边疆治理",
-    path: "/china/atlas/frontier",
+    path: "/territory/atlas/frontier",
     plannedFeatures: [
       "边疆机构与制度卡片（都护府、羁縻州、行省、宣政院）",
       "治理区域分布图",
@@ -65,7 +65,7 @@ export function getOtherAtlasTopics(id: AtlasTopicId): readonly AtlasTopic[] {
 
 /** 校验：主题 id 与路由路径必须一一对应，防止注册表改乱。 */
 for (const topic of ATLAS_TOPICS) {
-  if (topic.path !== `/china/atlas/${topic.id}`) {
+  if (topic.path !== `/territory/atlas/${topic.id}`) {
     throw new Error(`图谱主题 ${topic.id} 的路径 ${topic.path} 与约定前缀不一致`);
   }
 }

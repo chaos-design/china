@@ -1,4 +1,5 @@
 {
+  "routeScope": "region",
   "homeEntries": [
     {
       "icon": "map",

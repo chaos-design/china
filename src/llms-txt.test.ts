@@ -4,18 +4,18 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const publicRoot = join(process.cwd(), "public");
-const llmTxtPath = join(publicRoot, "llm.txt");
+const llmsTxtPath = join(publicRoot, "llms.txt");
 const SITE_URL = "https://china.chaosmic.cn/";
 
-/** llm.txt 里引用图片资源时用的目录 glob，例如 `/imperial-exam/*.jpg`。 */
+/** llms.txt 里引用图片资源时用的目录 glob，例如 `/imperial-exam/*.jpg`。 */
 const ASSET_DIR_GLOB =
   /(\/(?:home-screenshots|imperial-exam|heritage|taiwan|four-great-inventions))\/\*\.jpg/g;
 
-describe("llm.txt（大模型站点信息文件）", () => {
-  const content = () => readFileSync(llmTxtPath, "utf8");
+describe("llms.txt（大模型站点信息文件）", () => {
+  const content = () => readFileSync(llmsTxtPath, "utf8");
 
   it("ships the file at the site root via public/", () => {
-    expect(existsSync(llmTxtPath)).toBe(true);
+    expect(existsSync(llmsTxtPath)).toBe(true);
     expect(content().trim().length).toBeGreaterThan(0);
   });
 
@@ -29,20 +29,20 @@ describe("llm.txt（大模型站点信息文件）", () => {
     const base = SITE_URL.replace("https://", "").replace(/\/$/, "");
     const text = content();
     for (const route of [
-      "/china/timeline",
-      "/china/policies",
-      "/china/atlas",
-      "/china/officials/grades",
-      "/china/institutions",
-      "/china/imperial-exam",
-      "/china/sunzi-bingfa",
-      "/intangible-culture-heritage",
-      "/silk-road",
-      "/taiwan",
-      "/liberation-war",
-      "/siduchishui",
-      "/zhenghe",
-      "/four-great-inventions",
+      "/history/timeline",
+      "/history/policies",
+      "/territory/atlas",
+      "/history/officials/grades",
+      "/history/institutions",
+      "/history/imperial-exam",
+      "/military/sunzi-bingfa",
+      "/culture/intangible-culture-heritage",
+      "/culture/silk-road",
+      "/region/taiwan",
+      "/region/liberation-war",
+      "/region/siduchishui",
+      "/culture/zhenghe",
+      "/culture/four-great-inventions",
     ]) {
       expect(text).toContain(`${base}${route}`);
     }
@@ -55,7 +55,7 @@ describe("llm.txt（大模型站点信息文件）", () => {
     const seen = new Set(dirs);
     for (const dir of seen) {
       const files = readdirSync(join(publicRoot, dir.slice(1)));
-      expect(files.length, `${dir} 目录为空，llm.txt 却承诺了图片资源`).toBeGreaterThan(0);
+      expect(files.length, `${dir} 目录为空，llms.txt 却承诺了图片资源`).toBeGreaterThan(0);
       expect(
         files.some((file) => file.endsWith(".jpg")),
         `${dir} 目录没有 .jpg 文件`,

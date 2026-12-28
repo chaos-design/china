@@ -12,7 +12,7 @@ import { cn } from "../../../lib/utils";
 export function OfficialsBackLink({
   className,
   label = "返回职官制度",
-  to = "/china/officials",
+  to = "/history/officials",
 }: {
   className?: string;
   label?: string;

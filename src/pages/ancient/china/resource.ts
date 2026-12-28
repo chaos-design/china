@@ -4,7 +4,7 @@ const ancientChinaResource = {
   showInHome: true,
   homeEntries: [
     {
-      path: "/china/timeline",
+      path: "/history/timeline",
       dimensions: ["历史"],
       icon: "landmark",
       status: "available",
