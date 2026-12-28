@@ -9,7 +9,7 @@ const SITE_URL = "https://china.chaosmic.cn/";
 
 /** llms.txt 里引用图片资源时用的目录 glob，例如 `/imperial-exam/*.jpg`。 */
 const ASSET_DIR_GLOB =
-  /(\/(?:home-screenshots|imperial-exam|heritage|taiwan|four-great-inventions))\/\*\.jpg/g;
+  /(\/(?:home-screenshots|imperial-exam|heritage|taiwan|four-great-inventions|territory-chronicle))\/\*\.jpg/g;
 
 describe("llms.txt（大模型站点信息文件）", () => {
   const content = () => readFileSync(llmsTxtPath, "utf8");
@@ -36,6 +36,9 @@ describe("llms.txt（大模型站点信息文件）", () => {
       "/history/institutions",
       "/history/imperial-exam",
       "/military/sunzi-bingfa",
+      "/territory/chronicle",
+      "/territory/sources",
+      "/military/huo-qubing-journey",
       "/culture/intangible-culture-heritage",
       "/culture/silk-road",
       "/region/taiwan",

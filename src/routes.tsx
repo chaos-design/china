@@ -62,6 +62,21 @@ const SunziPage = lazy(() =>
     default: module.SunziPage,
   })),
 );
+const TerritoryChroniclePage = lazy(() =>
+  import("./pages/ancient/china-territory/territory-chronicle-page").then((module) => ({
+    default: module.TerritoryChroniclePage,
+  })),
+);
+const TerritorySourcesPage = lazy(() =>
+  import("./pages/ancient/china-territory/territory-sources-page").then((module) => ({
+    default: module.TerritorySourcesPage,
+  })),
+);
+const HuoQubingJourneyPage = lazy(() =>
+  import("./pages/ancient/china-territory/huo-qubing-journey-page").then((module) => ({
+    default: module.HuoQubingJourneyPage,
+  })),
+);
 const AncientChinaReactPage = lazy(() =>
   import("./pages/ancient/china").then((module) => ({
     default: module.AncientChinaReactPage,
@@ -98,6 +113,10 @@ export const routes: RouteObject[] = [
       { path: "territory/atlas/territory", element: withSuspense(<TerritoryAtlasPage />) },
       { path: "territory/atlas/migration", element: withSuspense(<MigrationAtlasPage />) },
       { path: "territory/atlas/frontier", element: withSuspense(<FrontierAtlasPage />) },
+      // 历代疆域编年：卫星底图 + 编年战争沙盘，独立于 SVG 底图的图谱页；
+      // 历代文献来源是独立页，编年沙盘页头有入口。
+      { path: "territory/chronicle", element: withSuspense(<TerritoryChroniclePage />) },
+      { path: "territory/sources", element: withSuspense(<TerritorySourcesPage />) },
       // 职官制度：两个视图保留各自完整页面，收敛到一个总目入口下。
       // 官制的编年沿革不另开页面，仍由 /history/institutions/official-system 承载。
       // 旧路径 /china/ranks、/china/qing-officials 已删除。
@@ -150,6 +169,8 @@ export const routes: RouteObject[] = [
       },
       // 孙子兵法沙盘：一张常驻 3D 底图，按战役与四幕切换，页内不换路由。
       { path: "military/sunzi-bingfa", element: withSuspense(<SunziPage />) },
+      // 霍去病·封狼居胥：疆域编年同一套卫星场景（西汉断面）的「故事播放页」。
+      { path: "military/huo-qubing-journey", element: withSuspense(<HuoQubingJourneyPage />) },
       ...htmlResourceRoutes,
       { path: "*", element: withSuspense(<NotFoundPage />) },
     ],
