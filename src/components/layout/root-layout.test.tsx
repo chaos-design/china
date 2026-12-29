@@ -139,16 +139,16 @@ describe("<SiteMenu /> columns and content", () => {
     const panel = await openMenu("/");
 
     const expected: [string, RegExp][] = [
-      ["/china/timeline", /朝代时间长河/],
-      ["/china/policies", /朝代政策/],
-      ["/china/officials", /职官制度/],
-      ["/china/atlas", /疆域与民族图谱/],
-      ["/china/institutions", /制度沿革/],
-      ["/china/imperial-exam", /科举与仕途/],
-      ["/intangible-culture-heritage", /中华非遗技艺/],
-      ["/silk-road", /丝绸之路与海疆/],
-      ["/taiwan", /台湾史地/],
-      ["/liberation-war", /解放战争沙盘/],
+      ["/history/timeline", /朝代时间长河/],
+      ["/history/policies", /朝代政策/],
+      ["/history/officials", /职官制度/],
+      ["/territory/atlas", /疆域与民族图谱/],
+      ["/history/institutions", /制度沿革/],
+      ["/history/imperial-exam", /科举与仕途/],
+      ["/culture/intangible-culture-heritage", /中华非遗技艺/],
+      ["/culture/silk-road", /丝绸之路与海疆/],
+      ["/region/taiwan", /台湾史地/],
+      ["/region/liberation-war", /解放战争沙盘/],
     ];
 
     let visited = 0;
@@ -165,7 +165,7 @@ describe("<SiteMenu /> columns and content", () => {
   });
 
   it("keeps the editorial blurb of the group owning the current route", async () => {
-    const panel = await openMenu("/taiwan");
+    const panel = await openMenu("/region/taiwan");
 
     // 分组导语现在放在列标题的 title 提示里不可见，改为断言地图分区高亮
     const activeZones = Array.from(panel.querySelectorAll(".map-zone-active")).map((zone) =>
@@ -355,7 +355,7 @@ describe("<RootLayout /> home entrance gate", () => {
   });
 
   it("does not mount the overlay or hide the header on content routes", () => {
-    renderLayout("/china/policies");
+    renderLayout("/history/policies");
 
     expect(screen.queryByRole("button", { name: "完成画卷动画" })).not.toBeInTheDocument();
     expect(document.querySelector("header")).not.toHaveClass("invisible");
@@ -383,12 +383,12 @@ describe("<RootLayout /> home entrance gate", () => {
               index
               element={
                 <>
-                  <Link to="/china/timeline">去时间页</Link>
+                  <Link to="/history/timeline">去时间页</Link>
                   <div>首页正文</div>
                 </>
               }
             />
-            <Route path="/china/timeline" element={<div>时间页正文</div>} />
+            <Route path="/history/timeline" element={<div>时间页正文</div>} />
           </Route>
         </Routes>
       </MemoryRouter>,

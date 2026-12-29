@@ -16,7 +16,7 @@ export interface AtlasTopic {
   description: string;
   id: AtlasTopicId;
   label: string;
-  /** 站内路由路径，如 /china/atlas/territory。 */
+  /** 站内路由路径，如 /territory/atlas/territory。 */
   path: string;
   /** 规划中的图谱形态，占位页按顺序列出，正式落地后替换为真实模块。 */
   plannedFeatures: readonly string[];

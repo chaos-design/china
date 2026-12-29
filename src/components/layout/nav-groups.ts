@@ -41,65 +41,72 @@ export interface NavGroup {
   items: readonly NavLeaf[];
   label: string;
   mapZone: MapZoneId;
+  /**
+   * 该分类拥有的路由前缀（如 /history、/military、/territory、/culture、/region）。
+   * 分类与路由命名空间一一对应：新增一个分类就在此声明一个新前缀，
+   * 该分类下的所有条目 to / activePaths 必须落在 /{routePrefix} 之下（启动校验会强制）。
+   */
+  routePrefix?: string;
 }
 
 export const NAV_GROUPS: readonly NavGroup[] = [
   {
     activePaths: [
-      "/china/institutions/official-system",
-      "/china/institutions/taxation",
-      "/china/institutions/legal-code",
-      "/china/institutions/examinations",
-      "/china/institutions/rites",
-      "/china/imperial-exam/stages",
-      "/china/imperial-exam/dynasties",
-      "/china/imperial-exam/compare",
+      "/history/institutions/official-system",
+      "/history/institutions/taxation",
+      "/history/institutions/legal-code",
+      "/history/institutions/examinations",
+      "/history/institutions/rites",
+      "/history/imperial-exam/stages",
+      "/history/imperial-exam/dynasties",
+      "/history/imperial-exam/compare",
     ],
     blurb:
       "时间与制度两条线：先看朝代怎么更替、边界怎么移动，再看每一朝把制度落在哪些机构与人物身上。长城线以下的北方与中原。",
     id: "chronology",
+    routePrefix: "history",
     items: [
       {
         dimensions: ["历史"],
         highlights: ["3D 朝代浮岛", "更替节点", "民族迁徙线索"],
         label: "朝代时间长河",
-        to: "/china/timeline",
+        to: "/history/timeline",
       },
       {
         dimensions: ["历史", "军事"],
         highlights: ["385 条政策卡片", "按朝代筛选", "机构与人物"],
         label: "朝代政策",
-        to: "/china/policies",
+        to: "/history/policies",
       },
       {
         dimensions: ["历史"],
         highlights: ["沿革 / 职官树 / 品级三视图", "八朝官署与名录", "品秩礼制与章服"],
         label: "职官制度",
-        to: "/china/officials",
+        to: "/history/officials",
       },
       {
         dimensions: ["历史"],
         highlights: ["立体从属树", "品秩阶梯", "清代章服实档"],
         label: "职官图谱",
-        to: "/china/officials/structure",
+        to: "/history/officials/structure",
       },
       {
         dimensions: ["历史"],
         highlights: ["立体品级树", "双朝同品并置", "名录与断面"],
         label: "品级对照",
-        to: "/china/officials/grades",
+        to: "/history/officials/grades",
       },
       {
         dimensions: ["历史"],
         highlights: ["赋役律令科举礼制", "编年沿革", "关键条目表"],
         label: "制度沿革",
-        to: "/china/institutions",
+        to: "/history/institutions",
       },
       {
         dimensions: ["历史"],
         highlights: ["明清登科全阶", "历代入仕途径", "真实官员履历"],
         label: "科举与仕途",
-        to: "/china/imperial-exam",
+        to: "/history/imperial-exam",
       },
     ],
     label: "编年与制度",
@@ -108,33 +115,41 @@ export const NAV_GROUPS: readonly NavGroup[] = [
   {
     blurb: "以沙盘复盘用兵机理与可考战史：先读战场态势，再看决策如何改变结果。",
     id: "military",
+    routePrefix: "military",
     items: [
       {
         dimensions: ["军事", "历史"],
         highlights: ["三役四幕复盘", "3D 沙盘推演", "兵法原文与白话"],
         label: "孙子兵法沙盘",
-        to: "/china/sunzi-bingfa",
+        to: "/military/sunzi-bingfa",
       },
     ],
     label: "军事",
     mapZone: "north",
   },
   {
-    activePaths: ["/china/atlas/territory", "/china/atlas/migration", "/china/atlas/frontier"],
-    blurb: "疆域、民族与边疆三条线索合为一张图谱；编年沙盘则按朝代在卫星影像上推演疆域与战争。",
+    activePaths: [
+      "/territory/atlas/territory",
+      "/territory/atlas/migration",
+      "/territory/atlas/frontier",
+      "/territory/sources",
+    ],
+    blurb:
+      "疆域、民族与边疆三条线索合为一张图谱；历代疆域编年沙盘按朝代在卫星影像上推演疆域与战争。",
     id: "atlas",
+    routePrefix: "territory",
     items: [
       {
         dimensions: ["历史", "军事"],
         highlights: ["三类图谱同图", "按朝代切换疆域", "选中局部放大"],
         label: "疆域与民族图谱",
-        to: "/china/atlas",
+        to: "/territory/atlas",
       },
       {
         dimensions: ["历史", "军事"],
         highlights: ["夏至清二十期编年", "卫星影像沙盘", "战争逐场标注出处"],
         label: "历代疆域编年",
-        to: "/china/territory-chronicle",
+        to: "/territory/chronicle",
       },
     ],
     label: "疆域与民族",
@@ -144,30 +159,31 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     blurb:
       "手艺、道路与远洋：二十项非遗是向内的传承，陆海丝路是向外的往来，郑和下西洋把这两条线续到海上，从长江口一直铺到东非海岸；唐宋海贸到明代远航是这批内容最厚的一段。",
     id: "culture",
+    routePrefix: "culture",
     items: [
       {
         dimensions: ["非物质文化遗产", "历史"],
         highlights: ["二十项传统技艺", "工序拆解", "匠人与故事"],
         label: "中华非遗技艺",
-        to: "/intangible-culture-heritage",
+        to: "/culture/intangible-culture-heritage",
       },
       {
         dimensions: ["历史"],
         highlights: ["陆上丝路", "海上丝路", "海疆经略"],
         label: "丝绸之路与海疆",
-        to: "/silk-road",
+        to: "/culture/silk-road",
       },
       {
         dimensions: ["军事", "历史"],
         highlights: ["1405—1433 七次远航", "航线地图自动轮播", "亚非港口串联"],
         label: "郑和下西洋",
-        to: "/zhenghe",
+        to: "/culture/zhenghe",
       },
       {
         dimensions: ["历史"],
         highlights: ["纸 · 印 · 药 · 针四章", "古法工序拆解", "古今对照与演变时间线"],
         label: "四大发明",
-        to: "/four-great-inventions",
+        to: "/culture/four-great-inventions",
       },
     ],
     label: "文化与交通",
@@ -177,24 +193,25 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     blurb:
       "一座岛的地形决定了它的走向：中央山脉把岛切成两半，海峡让它自成一体。从大坌坑到甲午割台，再到日治五十年。",
     id: "region",
+    routePrefix: "region",
     items: [
       {
         dimensions: ["历史"],
         highlights: ["五卷分页", "地形剖面与投影地图", "1895—1945 日治"],
         label: "台湾史地",
-        to: "/taiwan",
+        to: "/region/taiwan",
       },
       {
         dimensions: ["军事", "历史"],
         highlights: ["四阶段时间轴", "战役地点与解放区", "进军箭头与行军路线"],
         label: "解放战争沙盘",
-        to: "/liberation-war",
+        to: "/region/liberation-war",
       },
       {
         dimensions: ["军事", "历史"],
         highlights: ["十阶段战役沙盘", "四次渡河路线", "战况速报与兵力对比"],
         label: "四渡赤水交互沙盘",
-        to: "/siduchishui",
+        to: "/region/siduchishui",
       },
     ],
     label: "区域与近代",
@@ -212,10 +229,31 @@ const AVAILABLE_PATHS = new Set(
   ).map((entry) => entry.path),
 );
 
-// 校验：分组里出现的路径必须真的有对应资源，否则这条菜单是死链。
+// React 路由（非 HTML 资源）前缀：这些菜单项的 to 直接对应 routes.tsx 里的显式路由，
+// 不走「首页资源可用性」校验。HTML 资源（/culture、/region …）仍须有可用资源。
+const REACT_ROUTE_PREFIXES = ["/history/", "/military/", "/territory/"];
+
+// 校验 1：分类前缀一致——每个分组条目 to 与 activePaths 都必须落在 /{routePrefix} 下。
+// 新增一个分类 = 在此声明一个新 routePrefix，其条目路由自然被要求落在该前缀下。
+for (const group of NAV_GROUPS) {
+  const prefix = group.routePrefix ? `/${group.routePrefix}` : null;
+  if (!prefix) continue;
+  for (const item of group.items) {
+    if (!item.to.startsWith(prefix)) {
+      throw new Error(`导航项 ${group.id}/${item.to} 不在分类前缀 ${prefix} 下`);
+    }
+  }
+  for (const p of group.activePaths ?? []) {
+    if (!p.startsWith(prefix)) {
+      throw new Error(`activePath ${group.id}/${p} 不在分类前缀 ${prefix} 下`);
+    }
+  }
+}
+
+// 校验 2：分组里出现的路径必须真的有对应资源，否则这条菜单是死链。
 for (const group of NAV_GROUPS) {
   for (const item of group.items) {
-    if (item.to.startsWith("/china/")) continue;
+    if (REACT_ROUTE_PREFIXES.some((p) => item.to.startsWith(p))) continue;
     if (!AVAILABLE_PATHS.has(item.to)) {
       throw new Error(`导航项 ${group.id}/${item.to} 没有对应的可用资源`);
     }

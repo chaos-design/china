@@ -12,7 +12,7 @@ import { useRanksStage } from "./use-ranks-stage";
  * 本文件现在是纯组合层：状态与派生数据交给 useRanksStage，场景生命周期交给
  * useRankTreeScene，布局拆成舞台顶条 / 左下对照视图菜单 / 底部读出 / 右侧抽屉 /
  * 画布状态层五个组件。整页永不滚动：Three.js 画布 absolute inset-0 全幅垫底，
- * 所有 UI 都是画布上方的悬浮面板（参照 /china/timeline 的 #cv + 面板模式）。
+ * 所有 UI 都是画布上方的悬浮面板（参照 /history/timeline 的 #cv + 面板模式）。
  * 勿改回「舞台 + 下方滚动 section」的结构。
  */
 export function RanksPage() {

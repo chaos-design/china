@@ -19,7 +19,7 @@ pnpm dev
 ```
 
 The dev server runs at http://localhost:5173 and serves history fallback, so deep links like
-`/china/policies` work without extra configuration.
+`/history/policies` work without extra configuration.
 
 ## Project structure
 

@@ -339,7 +339,7 @@ export function TerritoryChroniclePage() {
             藩属
           </span>
         </div>
-        <Link className="tch-sources-link" to="/china/territory-sources">
+        <Link className="tch-sources-link" to="/territory/sources">
           文献来源
         </Link>
       </header>

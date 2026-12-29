@@ -47,7 +47,7 @@ describe("NAV_GROUPS 菜单数据治理", () => {
     for (const group of NAV_GROUPS) {
       for (const path of group.activePaths ?? []) {
         expect(entryPaths).not.toContain(path);
-        expect(path.startsWith("/china/")).toBe(true);
+        expect(path.startsWith(`/${group.routePrefix}`)).toBe(true);
         expect(findNavGroupId(path, matches)).toBe(group.id);
       }
     }

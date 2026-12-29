@@ -7,7 +7,7 @@ import type { PageResourceConfig } from "../../page-resources";
 const territoryChronicleResource = {
   homeEntries: [
     {
-      path: "/china/territory-chronicle",
+      path: "/territory/chronicle",
       dimensions: ["历史", "军事"],
       icon: "swords",
       status: "available",

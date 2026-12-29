@@ -29,7 +29,7 @@ describe("<InstitutionTopicPage />", () => {
     const menu = within(screen.getByRole("navigation", { name: "制度沿革目录" }));
     const activeLink = menu.getByRole("link", { name: /^官制/ });
     expect(activeLink).toHaveAttribute("aria-current", "page");
-    expect(activeLink).toHaveAttribute("href", "/china/institutions/official-system");
+    expect(activeLink).toHaveAttribute("href", "/history/institutions/official-system");
     for (const other of INSTITUTION_TOPICS.filter((item) => item.id !== topic.id)) {
       expect(menu.getByRole("link", { name: new RegExp(`^${other.name}`) })).not.toHaveAttribute(
         "aria-current",
@@ -84,7 +84,7 @@ describe("<InstitutionTopicPage />", () => {
     // 每个条目只呈现自身内容：页面内没有指向其他条目的关联区
     expect(screen.queryByText("关联条目")).not.toBeInTheDocument();
     const content = screen.getByLabelText("编年沿革时间轴").closest("div");
-    expect(content?.querySelectorAll('a[href^="/china/institutions/"]').length ?? 0).toBe(0);
+    expect(content?.querySelectorAll('a[href^="/history/institutions/"]').length ?? 0).toBe(0);
   });
 
   it("falls back to a friendly card for an unregistered topic id", () => {

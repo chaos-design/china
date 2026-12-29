@@ -378,7 +378,7 @@ describe("TerritoryChroniclePage", () => {
     // 图例已并入编年目录；header 只保留文献来源入口。
     expect(screen.getByRole("link", { name: "文献来源" })).toHaveAttribute(
       "href",
-      "/china/territory-sources",
+      "/territory/sources",
     );
   });
 

@@ -28,7 +28,6 @@ import { Link, useOutletContext } from "react-router-dom";
 
 import { HomeEntryCarousel } from "../components/home-entry-carousel";
 import type { HomeOutletContext } from "../components/layout/root-layout";
-import { Button } from "../components/ui/button";
 import {
   ALL_RESOURCE_DIMENSIONS,
   matchesResourceDimension,
@@ -78,11 +77,6 @@ export function HomePage() {
   );
   // 当前维度下的首张截图才是 LCP 候选，切换维度后优先抓取的图随之更新。
   const firstScreenshotIndex = entries.findIndex((entry) => Boolean(entry.screenshot));
-  // 主 CTA 跟随当前维度的第一个可进入条目：切到「军事」就指向军事专题，
-  // 不必先滑一轮轮播才知道入口在哪；没有可进入条目时回落到时间长河。
-  const primaryEntry = entries.find((entry) => entry.status === "available" && entry.path);
-  const primaryPath = primaryEntry?.path ?? "/china/timeline";
-  const primaryLabel = primaryEntry ? `进入${primaryEntry.title}` : "进入时间长河";
 
   return (
     <div
@@ -116,31 +110,6 @@ export function HomePage() {
           汇总中国古代史中的朝代更替、人物政事、制度沿革与边疆民族线索，
           以编年体的视角组织材料，方便在同一脉络下考察兴亡得失与治国方略。
         </p>
-
-        <div
-          className="reveal flex flex-wrap items-center gap-4"
-          style={{ animationDelay: "210ms" }}
-        >
-          <Button
-            asChild
-            className="btn-ink rounded-sm bg-vermillion px-6 font-kai text-sm font-semibold text-primary-foreground hover:bg-vermillion active:translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <Link to={primaryPath}>
-              {primaryLabel}
-              <ArrowRight className="ml-2 h-4 w-4" />
-            </Link>
-          </Button>
-          <Button
-            asChild
-            variant="ghost"
-            className="rounded-sm font-kai text-sm font-semibold text-ink underline-offset-4 hover:bg-transparent hover:underline active:translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <Link to="/china/policies">
-              <BookOpen className="mr-2 h-4 w-4" />
-              浏览朝代政策
-            </Link>
-          </Button>
-        </div>
       </header>
 
       <section

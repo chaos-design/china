@@ -9,7 +9,7 @@ vi.mock("./page-resources", () => ({
       description: "以编年为经的时间长河。",
       icon: "landmark",
       note: "截图按编年纵轴排列朝代浮岛。",
-      path: "/china/timeline",
+      path: "/history/timeline",
       screenshot: "timeline.jpg",
       status: "available",
       title: "朝代时间长河",
@@ -31,11 +31,11 @@ describe("<HomePage /> 核心入口分区", () => {
       </MemoryRouter>,
     );
 
-    // 首屏 CTA 也会指向同一条目，链接断言限定在轮播舞台内。
+    // 首屏不再有 CTA 按钮，链接断言只数轮播舞台内的卡片。
     const carousel = within(screen.getByRole("region", { name: "核心入口与后续专题" }));
     expect(carousel.getByRole("link", { name: /朝代时间长河/ })).toHaveAttribute(
       "href",
-      "/china/timeline",
+      "/history/timeline",
     );
     expect(screen.queryByText("后续专题 · 筹备中")).not.toBeInTheDocument();
   });

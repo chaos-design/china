@@ -16,7 +16,7 @@ export function TerritorySourcesPage() {
           <h1>历代文献来源</h1>
           <p>按朝代整理的正史、地理文献，并附馆方数字馆藏参考；链接直达篇章与馆藏详情</p>
         </div>
-        <Link className="tch-sources-back" to="/china/territory-chronicle">
+        <Link className="tch-sources-back" to="/territory/chronicle">
           ← 返回沙盘
         </Link>
       </header>
