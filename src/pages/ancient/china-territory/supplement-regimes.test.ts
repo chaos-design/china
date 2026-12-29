@@ -102,6 +102,34 @@ describe("跨界政权与分阶段收复", () => {
     expect(ownersAt("qing", 1900, taipei)).not.toContain("清朝");
   }, 180_000);
 
+  it("秦并六国后沿真实海岸渐次收复河南地与岭南，与匈奴、百越无缝接壤", () => {
+    const xianyang = [108.72, 34.37] as const;
+    const linzi = [118.35, 36.82] as const;
+    const shouchun = [116.79, 32.58] as const;
+    const ordos = [109.5, 38.4] as const;
+    const panyu = [113.26, 23.13] as const;
+    const hainan = [110.1, 19.2] as const;
+
+    // 前 221：六国故地尽入秦，河南地尚属匈奴，岭南尚属百越（含海南）。
+    expect(ownersAt("qin", -221, xianyang)).toEqual(["秦朝"]);
+    expect(ownersAt("qin", -221, linzi)).toEqual(["秦朝"]);
+    expect(ownersAt("qin", -221, shouchun)).toEqual(["秦朝"]);
+    expect(ownersAt("qin", -221, ordos)).toEqual(["匈奴"]);
+    expect(ownersAt("qin", -221, panyu)).toEqual(["百越"]);
+    expect(ownersAt("qin", -221, hainan)).toEqual(["百越"]);
+
+    // 前 215：蒙恬收河南地；前 214：平岭南，百越纳入郡县，海南归秦。
+    expect(ownersAt("qin", -215, ordos)).toEqual(["秦朝"]);
+    expect(ownersAt("qin", -215, panyu)).toEqual(["百越"]);
+    expect(namesAt("qin", -214)).not.toContain("百越");
+    expect(ownersAt("qin", -214, panyu)).toEqual(["秦朝"]);
+    expect(ownersAt("qin", -214, hainan)).toEqual(["秦朝"]);
+
+    for (const year of [-221, -215, -214]) {
+      expect(unionHoleAreas("qin", year), `qin@${year}`).toEqual([]);
+    }
+  }, 180_000);
+
   it("相邻政权彼此接壤，并集内不留未占领的空隙", () => {
     for (const [periodId, year] of [
       ["zhanguo", -346],

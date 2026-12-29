@@ -4127,9 +4127,34 @@
   align-items: center;
   gap: 4px 6px;
 }
+.tch-map-legend > summary .tch-control-names {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-width: 0;
+}
 .tch-map-legend > summary .tch-control-chip {
   flex: 0 1 auto;
   max-width: 100%;
+}
+/* 折叠态只留前 3 个主要政权，其余以「+N」收拢，避免读数章横贯整幅地图；
+   展开态恢复全部 chip 与完整图例列表。 */
+.tch-map-legend:not([open]) .tch-control-names > .tch-control-chip:nth-child(n + 4) {
+  display: none;
+}
+.tch-control-more {
+  display: none;
+  padding: 1px 5px;
+  border-radius: 999px;
+  color: var(--tch-muted);
+  background: rgba(201, 209, 217, 0.1);
+  font-family: Consolas, Monaco, monospace;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.tch-map-legend:not([open]) .tch-control-more {
+  display: inline-block;
 }
 .tch-map-legend > summary .tch-control-chip > * {
   word-break: break-word;
@@ -4334,7 +4359,9 @@
 .tch-fullmap-overlay {
   position: fixed;
   inset: 0;
-  z-index: 80;
+  /* 全屏灯箱层级最高：压过图例(490)、时间轴(700)、时代注记(900)、
+     全局页头(z-index ≤ 9999)与地图 Leaflet 内部面板，不被任何内容遮挡。 */
+  z-index: 2147483000;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -4387,13 +4414,55 @@
   border-color: var(--tch-accent);
   color: var(--tch-accent);
 }
+.tch-fullmap-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: min(94vw, 320px);
+  min-height: min(60vh, 520px);
+  background: #0a0e14;
+  border: 1px solid var(--tch-border);
+  border-radius: 4px;
+  overflow: hidden;
+}
 .tch-fullmap-img {
+  display: block;
   width: 100%;
   max-height: calc(94vh - 150px);
   object-fit: contain;
-  border: 1px solid var(--tch-border);
   border-radius: 4px;
   background: #0a0e14;
+  transition: opacity 180ms ease;
+}
+.tch-fullmap-img.is-loading {
+  opacity: 0;
+}
+.tch-fullmap-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--tch-muted);
+  font-size: 12px;
+  letter-spacing: 1px;
+  pointer-events: none;
+}
+.tch-fullmap-spinner {
+  width: 26px;
+  height: 26px;
+  border: 2px solid rgba(255, 255, 255, 0.15);
+  border-top-color: var(--tch-accent);
+  border-radius: 999px;
+  animation: tch-fullmap-spin 0.8s linear infinite;
+}
+@keyframes tch-fullmap-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 .tch-fullmap-foot {
   display: flex;

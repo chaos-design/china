@@ -1,5 +1,12 @@
+import { hainan } from "./island-seas";
 import { ringBBox } from "./territory-clip";
-import type { ChroniclePolity, ControlChange, LngLat, TerritoryRegion } from "./types";
+import type {
+  ChroniclePolity,
+  ControlChange,
+  IslandSeaRegion,
+  LngLat,
+  TerritoryRegion,
+} from "./types";
 
 /**
  * 跨期并存政权、边疆部族与割据势力的补充表。
@@ -25,6 +32,7 @@ interface RegimeSpec {
   note: string;
   capital: { name: string; ll: LngLat; note?: string };
   cities?: readonly { name: string; ll: LngLat; note?: string }[];
+  islands?: readonly IslandSeaRegion[];
   sources?: readonly string[];
   /**
    * 自定义多块时间线（如后金先建州、再辽沈、辽西）；缺省整环自 sinceYear 起生效。
@@ -82,6 +90,7 @@ function makeRegime(spec: RegimeSpec): ChroniclePolity {
       { name: spec.capital.name, ll: spec.capital.ll, kind: "main", note: spec.capital.note },
     ],
     cities: spec.cities,
+    islands: spec.islands,
     sources: spec.sources ?? ["谭其骧《中国历史地图集》", "《二十四史》相关列传"],
   };
 }
@@ -175,16 +184,6 @@ const MONGOLIA_NORTH_RING: readonly LngLat[] = [
   [86.0, 46.0],
   [87.0, 43.5],
 ];
-const ORDOS_RING: readonly LngLat[] = [
-  [104.5, 37.0],
-  [109.5, 36.6],
-  [112.2, 37.8],
-  [111.8, 40.6],
-  [108.6, 41.2],
-  [104.6, 40.2],
-  [104.5, 37.0],
-];
-
 export const SUPPLEMENT_POLITIES: Record<string, readonly ChroniclePolity[]> = {
   // ── 西周：王畿之外的封国（示意） ───────────────────────────────────
   "xi-zhou": [
@@ -587,10 +586,14 @@ export const SUPPLEMENT_POLITIES: Record<string, readonly ChroniclePolity[]> = {
       "匈奴",
       "#8f7f5f",
       [
+        // 南界沿秦并六国后的北塞（前 215 前河南地仍属匈奴），与秦疆域贴边。
         [88.0, 39.5],
-        [98.0, 39.0],
-        [106.0, 39.2],
-        [114.0, 40.2],
+        [98.0, 36.5],
+        [104.5, 37.0],
+        [109.5, 36.6],
+        [112.2, 37.8],
+        [113.0, 39.8],
+        [114.5, 40.5],
         [121.0, 42.0],
         [124.0, 47.0],
         [118.0, 50.4],
@@ -627,7 +630,21 @@ export const SUPPLEMENT_POLITIES: Record<string, readonly ChroniclePolity[]> = {
           {
             id: "qin-xiongnu-ordos",
             name: "河南地",
-            ring: ORDOS_RING,
+            ring: [
+              [88.0, 39.5],
+              [98.0, 36.5],
+              [104.5, 37.0],
+              [109.5, 36.6],
+              [112.2, 37.8],
+              [113.0, 39.8],
+              [114.5, 40.5],
+              [114.5, 41.8],
+              [109.0, 41.8],
+              [104.0, 41.5],
+              [98.0, 41.0],
+              [88.0, 41.5],
+              [88.0, 39.5],
+            ],
             sinceYear: -221,
             untilYear: -215,
             untilMonth: 12,
@@ -641,19 +658,33 @@ export const SUPPLEMENT_POLITIES: Record<string, readonly ChroniclePolity[]> = {
       "百越",
       "#5f8f7f",
       [
-        [105.0, 20.0],
-        [110.0, 20.0],
-        [118.0, 21.5],
-        [119.5, 25.5],
-        [116.0, 26.5],
-        [111.0, 25.5],
-        [106.0, 24.0],
-        [105.0, 20.0],
+        // 北界与秦「关中·六国故地」南界逐点重合，直到前 214 年秦平岭南。
+        [101.0, 26.0],
+        [103.0, 25.8],
+        [105.0, 25.5],
+        [107.0, 25.3],
+        [109.0, 25.4],
+        [111.0, 25.8],
+        [113.0, 26.2],
+        [115.0, 26.4],
+        [117.0, 26.3],
+        [119.0, 26.0],
+        [119.5, 24.2],
+        [118.0, 23.0],
+        [116.0, 22.0],
+        [113.5, 21.8],
+        [111.0, 21.0],
+        [108.5, 20.5],
+        [106.0, 20.5],
+        [103.5, 21.5],
+        [101.5, 23.5],
+        [101.0, 26.0],
       ],
       -221,
       "番禺",
       [113.26, 23.13],
       "秦末南越、西瓯、闽越诸部并立，前 214 年秦平岭南置南海、桂林、象郡。",
+      { islands: [{ ...hainan, untilYear: -214, untilMonth: 1 }] },
     ),
   ],
 

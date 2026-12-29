@@ -4,7 +4,7 @@ import type { IslandSeaRegion } from "./types";
  * 纳入各朝版图的岛屿与海域示意环（按期 + 政权 id 索引，在 registry 并入 polity.islands）。
  * 环为概化示意，不是实测海岸线；sea 类型用虚线表示海域/群岛范围。
  */
-const hainan: IslandSeaRegion = {
+export const hainan: IslandSeaRegion = {
   name: "海南岛",
   kind: "island",
   ring: [
@@ -117,7 +117,13 @@ const zhoushan: IslandSeaRegion = {
 };
 
 export const ISLAND_SEAS: Record<string, Record<string, readonly IslandSeaRegion[]>> = {
-  qin: { "qin-empire": [hainan, nanhai] },
+  // 海南与南海海域在秦平岭南（-214）后才归入版图；此前属百越。
+  qin: {
+    "qin-empire": [
+      { ...hainan, sinceYear: -214 },
+      { ...nanhai, sinceYear: -214 },
+    ],
+  },
   "xi-han": { "han-empire": [hainan, nanhai] },
   "dong-han": { "dong-han-empire": [hainan, nanhai] },
   sanguo: { wu: [hainan, nanhai] },

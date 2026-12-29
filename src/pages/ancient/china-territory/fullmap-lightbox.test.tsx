@@ -67,6 +67,38 @@ describe("FullmapLightbox", () => {
     unmount();
   });
 
+  it("shows a loading state until the image loads and hides it afterwards", () => {
+    const { rerender } = render(
+      <FullmapLightbox index={0} onPrev={() => {}} onNext={() => {}} onClose={() => {}} />,
+    );
+    const dialog = screen.getByRole("dialog", { name: "夏全疆域图" });
+    expect(screen.getByRole("status")).toHaveTextContent("正在加载夏全疆域图");
+    expect(dialog.querySelector("img")?.className).toContain("is-loading");
+
+    fireEvent.load(dialog.querySelector("img")!);
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(dialog.querySelector("img")?.className).not.toContain("is-loading");
+
+    // 翻朝后重新进入加载态，直到新图加载完成
+    rerender(<FullmapLightbox index={1} onPrev={() => {}} onNext={() => {}} onClose={() => {}} />);
+    const nextDialog = screen.getByRole("dialog", { name: "商全疆域图" });
+    expect(screen.getByRole("status")).toHaveTextContent("正在加载商全疆域图");
+    fireEvent.load(nextDialog.querySelector("img")!);
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("places the full-map lightbox above every other overlay layer", () => {
+    const css = fs.readFileSync(
+      path.join(process.cwd(), "src/pages/ancient/china-territory/territory-chronicle.css"),
+      "utf8",
+    );
+    const match = css.match(/\.tch-fullmap-overlay\s*\{[^}]*z-index:\s*(\d+)/);
+    const zIndex = Number(match?.[1]);
+    const others = [...css.matchAll(/z-index:\s*(\d+)/g)].map((m) => Number(m[1]));
+    expect(zIndex).toBeGreaterThan(Math.max(...others.filter((value) => value < zIndex)));
+    expect(zIndex).toBeGreaterThan(9999);
+  });
+
   it("ships a full-map file for every chronicle period under public/", () => {
     const ids = CHRONICLE_PERIODS.map((period) => period.id);
     expect(ids).toHaveLength(20);

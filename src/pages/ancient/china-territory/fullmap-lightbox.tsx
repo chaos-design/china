@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { cn } from "../../../lib/utils";
 import { CHRONICLE_PERIODS } from "./registry";
 
 interface FullmapLightboxProps {
@@ -19,6 +20,10 @@ export function FullmapLightbox({ index, onPrev, onNext, onClose }: FullmapLight
   const period = periods[Math.min(index, periods.length - 1)];
   const label = period.display ?? period.name;
   const closeRef = useRef<HTMLButtonElement>(null);
+  const src = `/territory-chronicle/${period.id}.jpg`;
+  // 以已加载的 src 判定状态：翻朝换图自动回到加载态，无需额外 effect 重置。
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
+  const loaded = loadedSrc === src;
 
   useEffect(() => {
     closeRef.current?.focus();
@@ -62,11 +67,21 @@ export function FullmapLightbox({ index, onPrev, onNext, onClose }: FullmapLight
             ×
           </button>
         </header>
-        <img
-          className="tch-fullmap-img"
-          src={`/territory-chronicle/${period.id}.jpg`}
-          alt={`${label}全疆域图（示意）`}
-        />
+        <div className="tch-fullmap-stage">
+          {!loaded ? (
+            <div className="tch-fullmap-loading" role="status" aria-live="polite">
+              <span className="tch-fullmap-spinner" aria-hidden="true" />
+              正在加载{label}全疆域图…
+            </div>
+          ) : null}
+          <img
+            className={cn("tch-fullmap-img", !loaded && "is-loading")}
+            src={src}
+            alt={`${label}全疆域图（示意）`}
+            onLoad={() => setLoadedSrc(src)}
+            onError={() => setLoadedSrc(src)}
+          />
+        </div>
         <footer className="tch-fullmap-foot">
           <button
             type="button"

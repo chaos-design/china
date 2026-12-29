@@ -265,13 +265,19 @@ export function ChronicleMapPanel({
               不会因 chip 过多被挤到第二行（原生 <details> 标记已用 CSS 隐藏）。 */}
           <div className="tch-control-chips">
             <span className="tch-control-date">{formatYearMonth(date)}</span>
-            {resolved.activePolities.map((entry) => (
-              <span key={entry.polity.id} className="tch-control-chip">
-                <i style={{ background: colorFor(entry.polity.id, entry.polity.color) }} />
-                {entry.polity.name}
-                {entry.absorbedNames.length > 0 ? <em>+{entry.absorbedNames.length}</em> : null}
-              </span>
-            ))}
+            <span className="tch-control-names">
+              {resolved.activePolities.map((entry) => (
+                <span key={entry.polity.id} className="tch-control-chip">
+                  <i style={{ background: colorFor(entry.polity.id, entry.polity.color) }} />
+                  {entry.polity.name}
+                  {entry.absorbedNames.length > 0 ? <em>+{entry.absorbedNames.length}</em> : null}
+                </span>
+              ))}
+            </span>
+            {/* 折叠态只展示前 3 个主要政权，其余以 +N 收拢；展开态显示全部。 */}
+            {resolved.activePolities.length > 3 ? (
+              <span className="tch-control-more">+{resolved.activePolities.length - 3}</span>
+            ) : null}
             {simulatingWarId ? <span className="tch-control-sim">推演中</span> : null}
           </div>
           <span className="tch-control-expand" aria-hidden="true">

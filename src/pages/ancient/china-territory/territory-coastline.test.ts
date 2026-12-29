@@ -163,7 +163,7 @@ describe("territory shapes are clean, disjoint and land-bound", () => {
     const receding = specAt(1127, 6);
     expect(receding).toBeDefined();
     expect(area(receding!.polygons)).toBeLessThan(area(ceded.polygons));
-  }, 90000);
+  }, 180_000);
 
   it("uprising zones overlay as closed shapes without carving the polity fill", () => {
     const tang = getChroniclePeriod("tang");

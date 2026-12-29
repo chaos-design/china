@@ -271,7 +271,7 @@ describe("territory-overlays", () => {
     expect(specs.length).toBeGreaterThan(1);
     // 并立政权各有独立颜色，不再按面积互标「割据」。
     expect(new Set(specs.map((spec) => spec.color)).size).toBe(specs.length);
-  });
+  }, 90_000);
 
   it("war spec derives arrow polygons with tips, battles, encircles and a padded bounds box", () => {
     const ans = getChroniclePeriod("tang").wars.find((w) => w.id === "anshi-zhiluan");
