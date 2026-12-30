@@ -50,6 +50,10 @@ export const WAR_STATS: Record<string, WarStat> = {
     losses: "项羽突围乌江自刎，楚地尽入于汉",
   },
   baideng: { scale: "汉军约三十二万，匈奴约四十万骑", losses: "汉军被困七日，损失以突围计" },
+  "qiguo-zhiluan": {
+    scale: "吴楚联军号称四十万，汉军周亚部十万",
+    losses: "吴楚军三月而溃，吴王战死，诸侯国势力瓦解",
+  },
   "hexi-zhizhan": { scale: "汉军每次数万至十余万，匈奴部众数万", losses: "匈奴河西数万人被俘或降" },
   mobei: { scale: "汉军约十万骑，匈奴数万", losses: "匈奴主力远遁，汉军亦损失极大" },
   kunyang: {
@@ -59,6 +63,18 @@ export const WAR_STATS: Record<string, WarStat> = {
   yanran: { scale: "汉军约五万", losses: "北匈奴主力溃散，稽落山一战斩获万级" },
   huangjin: { scale: "起义军数万至数十万，官军数万", losses: "双方伤亡无确数，州郡残破" },
   // 魏晋南北朝
+  guandu: {
+    scale: "袁绍号称八十万（史载口径）、实约十余万；曹操约二万",
+    losses: "袁军乌巢粮尽、张郃高览反降，北军主力覆灭",
+  },
+  chibi: {
+    scale: "曹操号称八十万、实约二十余万；孙刘联军约五万",
+    losses: "曹军火攻破舟，北军舟师与屯溺死以万计",
+  },
+  "hulao-guan": {
+    scale: "李世民军约数万；窦建德号称十万、王世充数千人",
+    losses: "建德被擒、世充出降，关东平定",
+  },
   yiling: { scale: "蜀吴各约四五万", losses: "蜀军舟船器械尽失，刘备退白帝" },
   "zhugeliang-beifa": {
     scale: "蜀军每次数万，魏军数万至十余万",

@@ -392,11 +392,16 @@ describe("territory-overlays", () => {
 
   it("latestWarAtOrBefore picks the most recent campaign for a year", () => {
     const tang = getChroniclePeriod("tang");
-    expect(latestWarAtOrBefore(tang, 629)).toBeNull();
+    expect(latestWarAtOrBefore(tang, 620)).toBeNull();
+    expect(latestWarAtOrBefore(tang, 629)?.id).toBe("hulao-guan");
     expect(latestWarAtOrBefore(tang, 630)?.id).toBe("mie-dongtujue");
     expect(latestWarAtOrBefore(tang, 900)?.id).toBe("huangchao");
     const past = pastWarsAtOrBefore(tang, 900, "huangchao");
-    expect(past.map((w) => w.id)).toEqual(["mie-dongtujue", "anshi-zhiluan"]);
+    expect(past.map((w) => w.id)).toEqual([
+      "hulao-guan",
+      "mie-dongtujue",
+      "anshi-zhiluan",
+    ]);
   });
 
   it("city specs carry polity color; 战国秦 has 栎阳", () => {
