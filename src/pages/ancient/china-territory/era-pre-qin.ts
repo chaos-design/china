@@ -477,7 +477,7 @@ export const PRE_QIN_PERIODS: ChroniclePeriod[] = [
   {
     id: "chunqiu",
     name: "春秋",
-    display: "春秋诸侯并立",
+    display: "春秋诸雄",
     yearLabel: "前770 — 前476",
     startYear: -770,
     endYear: -476,
