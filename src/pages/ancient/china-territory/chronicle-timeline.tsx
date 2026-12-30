@@ -91,9 +91,12 @@ export function placeTimelineLabels(
 /**
  * 轨道上的朝代短名：只取朝代主体（「唐·吐蕃·突厥」→「唐」），
  * 窄期再压到两字。完整名称仍由色带 hover、目录与读数承载。
+ * 4 字的显示名（「春秋诸雄」「战国七雄」）不截断——这类名本身就是
+ * 分期标签，截成「春秋」「战国」会与朝代名混淆、丢掉「诸雄/七雄」语义。
  */
 function shortPeriodName(name: string, narrow: boolean): string {
   const main = name.split(/[·（(]/)[0].trim();
+  if (main.length === 4) return main;
   return narrow ? main.slice(0, 2) : main.slice(0, 3);
 }
 
