@@ -1423,7 +1423,7 @@ export function createTerritoryScene(
           weight: 1.4,
           opacity: 0.95,
           fillColor,
-          fillOpacity: 0.5 * dim,
+          fillOpacity: 0.68 * dim,
           className: "tch-territory is-own",
         });
         polygon.bindTooltip(
@@ -1435,7 +1435,7 @@ export function createTerritoryScene(
         baseGroup.addLayer(polygon);
         if (wholePieces.has(shape) && (animate || switching)) {
           const timing = timingFor(shape);
-          reveal(polygon, 0.95, 0.5 * dim, timing);
+          reveal(polygon, 0.95, 0.68 * dim, timing);
           reveal(band, 0.5 * dim, 0, timing);
         }
       }

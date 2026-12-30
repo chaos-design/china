@@ -606,6 +606,11 @@ const GAP_FILL_MIN_AREA = 0.01;
  * 之间的缝隙。把内洞微扩一圈，与各政权求交，重叠最大的那个政权即与内洞
  * 共享边界最长者，把内洞并入它（多边形求并）——图面上相邻政权就此紧贴，
  * 不会再出现无人占领的「空洞」。
+ *
+ * 注：各政权面在进入本函数前已外扩 0.24°（finalizeShapes 的 expand）并裁回
+ * 陆地，相邻面之间通常已贴合；此处只兜底「并集围出的闭合内洞」。相邻政权
+ * 之间露出的黑缝主要来自渲染层：fillOpacity 半透明 + 深色描边让卫星底图
+ * 从缝隙透出（见 leaflet-scene.ts 的 0.68 填充），数据层无需再补无主带。
  */
 function fillPolityGaps(polities: PolitySpec[]): void {
   if (polities.length < 2) return;
@@ -656,6 +661,7 @@ function fillPolityGaps(polities: PolitySpec[]): void {
     byPolity[owner] = merged;
     changed.add(owner);
   }
+
   for (const index of changed) {
     const spec = polities[index];
     const polygons = byPolity[index];
