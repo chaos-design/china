@@ -33,6 +33,22 @@ export const WAR_STATS: Record<string, WarStat> = {
   "mengtian-beiji": { scale: "秦军约三十万", losses: "匈奴北退七百余里" },
   julu: { scale: "楚军约数万，秦军约二十余万", losses: "秦军主力覆灭，王离被俘" },
   "nanzheng-baiyue": { scale: "秦军约五十万（史载口径）", losses: "岭南初定，士卒伤亡无确数" },
+  hongmen: {
+    scale: "项庄等数十人执剑，沛公部乘百余骑；项羽帐下八千",
+    losses: "项庄杀沛公未成，樊哙闯营责让，刘邦脱身还霸上",
+  },
+  pengcheng: {
+    scale: "联军号称五十六万、实约四十余万；项羽精骑三万",
+    losses: "汉军溃于睢水，死者以万数，高祖收散兵退守荥阳",
+  },
+  chengao: {
+    scale: "刘邦军与项羽军各数万至十余万，长期对峙",
+    losses: "楚军乏食转斗于外，粮道被彭越断，双方损耗无确数",
+  },
+  gaixia: {
+    scale: "韩信、张苍、周勃等合兵十余万围垓下；项羽残部数千",
+    losses: "项羽突围乌江自刎，楚地尽入于汉",
+  },
   baideng: { scale: "汉军约三十二万，匈奴约四十万骑", losses: "汉军被困七日，损失以突围计" },
   "hexi-zhizhan": { scale: "汉军每次数万至十余万，匈奴部众数万", losses: "匈奴河西数万人被俘或降" },
   mobei: { scale: "汉军约十万骑，匈奴数万", losses: "匈奴主力远遁，汉军亦损失极大" },
