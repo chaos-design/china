@@ -532,6 +532,41 @@ interface FinalizeOptions {
   expand?: number;
 }
 
+/**
+ * 陆地裁剪：把政权面与真实岸线求交。landPiecesFor 返回数百个连通件时
+ * 逐件求交是冷启动主热点（元朝全境 276 件可达十余秒），而同一期各政权的
+ * 包围盒高度重合、land 数组引用稳定（常驻 rangeCache）。按「输入顶点签名 +
+ * land 件数 + 参数」缓存裁剪结果：不同政权的几何不同、签名不同，不会误命中；
+ * 同几何的重复调用（主图 / 小图 / 测试）直接命中。
+ */
+const landClipCache = new Map<string, Polygon[]>();
+const LAND_CLIP_CACHE_LIMIT = 96;
+
+function signatureOf(polygons: readonly Polygon[]): string {
+  return polygons
+    .map((polygon) =>
+      polygon[0]
+        .map((point) => `${Math.round(point[0] * 1e4)},${Math.round(point[1] * 1e4)}`)
+        .join(";"),
+    )
+    .join("|");
+}
+
+function clipToLand(result: Polygon[], minArea: number, fallback: boolean): Polygon[] {
+  const land = landPiecesFor(polygonsBBox(result));
+  // null = 包围盒整片都是陆地，内陆政权不必裁剪。
+  if (land === null) return result;
+  const key = `${land.length}:${minArea}:${fallback ? 1 : 0}:${signatureOf(result)}`;
+  const cached = landClipCache.get(key);
+  if (cached) return cached;
+  const clipped = dropSlivers(intersectComponents(result, land), minArea);
+  if (landClipCache.size >= LAND_CLIP_CACHE_LIMIT) {
+    landClipCache.delete(landClipCache.keys().next().value as string);
+  }
+  landClipCache.set(key, clipped);
+  return clipped;
+}
+
 /** 扣除（割让 / 起义区 / 邻国）后做陆地裁剪，并丢掉布尔运算留下的细碎残片。 */
 function finalizeShapes(
   smoothed: Polygon[],
@@ -539,15 +574,13 @@ function finalizeShapes(
   options: FinalizeOptions = {},
 ): Polygon[] {
   const minArea = options.minArea ?? 0.06;
+  const fallback = options.fallback ?? false;
   if (smoothed.length === 0) return [];
   const grown = options.expand ? expandPolygons(smoothed, options.expand) : smoothed;
   const result = dropSlivers(subtractPolygons(grown, cutters), minArea);
   if (result.length === 0) return [];
-  const land = landPiecesFor(polygonsBBox(result));
-  // null = 包围盒整片都是陆地，内陆政权不必裁剪。
-  if (land === null) return result;
-  const clipped = dropSlivers(intersectComponents(result, land), minArea);
-  return clipped.length > 0 || !options.fallback ? clipped : result;
+  const clipped = clipToLand(result, minArea, fallback);
+  return clipped.length > 0 || !fallback ? clipped : result;
 }
 
 /** 环的包围盒中心 [lat, lng]（标签锚点用）。 */
