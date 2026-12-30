@@ -976,6 +976,9 @@ export function buildCapitalSpecs(period: ChroniclePeriod, month?: number): Capi
   const specs: CapitalSpec[] = [];
   for (const city of resolved.cities) {
     if (city.kind !== "capital" || !city.polity) continue;
+    // 小政权的都城与其国同名（流求、于阗…），★ 都城标与政区大字标签会叠成两个同名标签；
+    // 跳过这类 ★，只保留政权本体的大字标签。
+    if (city.name === city.polity.name) continue;
     specs.push({
       name: city.name,
       latlng: toLatLng(city.ll),
