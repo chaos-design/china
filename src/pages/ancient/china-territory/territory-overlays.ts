@@ -602,14 +602,24 @@ function ringCenterLatLng(ring: Ring): [number, number] {
 const GAP_FILL_MIN_AREA = 0.01;
 
 /**
+ * 各政权面「外扩 distance 度 − 原面」的并：得到包裹在所有政权外围的一圈带状碎片。
+ * 相邻政权的缝隙、并集外环包进的无主地带都落在带内；带碎片与原面求交即知归属。
+ */
+function growByPolity(byPolity: Polygon[][], distance: number): Polygon[] {
+  const originals = byPolity.flat();
+  const grown = unionPolygons(expandPolygons(originals, distance));
+  return dropSlivers(subtractPolygons(grown, originals));
+}
+
+/**
  * 相邻政权之间不留空白，分两步：
- * 1. 并集内洞：全部政权最终面求并集，并集里的每个内洞就是各国之间的缝隙。
+ * 1. 并集内洞：全部政权最终面求并集，并集里的每个内洞就是各国之间的闭合缝隙。
  *    把内洞微扩一圈，与各政权求交，重叠最大的那个政权即与内洞共享边界最长者，
  *    把内洞并入它（多边形求并）——图面上相邻政权就此紧贴，不留「空洞」。
- * 2. 并集无主带：数据里各政权手绘环常存在 0.5°—1.5° 的无主地带（如三国魏蜀吴
- *    之间的长江—秦岭—荆襄一线），并集外环把这些无主地带也包了进去。把「并集 −
- *    各政权」得到的无主地块拆散后逐块分配：与哪国边界重叠最多就归哪国。
- *    地块在分配前先与陆地掩模裁剪，保证不会把无主地带铺进海里。
+ * 2. 缝隙带（膨胀带法）：数据里各政权手绘环常存在 0.5°—1.5° 的无主地带（如五代十国
+ *    南唐与吴越之间的苏北一线）。把「全部政权面外扩 0.4°」与原面求差，得到的带状碎片
+ *    就是相邻政权之间的缝隙。只填「两侧都有政权接触（≥2 国）」的带：共享边界最长的
+ *    政权并入该带，分配前先裁回陆地——海岸单边带与外国方向不铺色。
  * 两步之后，相邻政权严丝合缝，且不依赖逐对手工对齐坐标。
  */
 function fillPolityGaps(polities: PolitySpec[]): void {
@@ -661,31 +671,34 @@ function fillPolityGaps(polities: PolitySpec[]): void {
     changed.add(owner);
   }
 
-  // 并集无主带：各政权手绘环之间的无主地带（并集外环包进来、各政权面之外的部分）。
-  // 逐块按「与哪国边界重叠最多」分配；分配前裁回陆地，不铺进海里。
-  const allPolygons = byPolity.flat();
-  let unowned: Polygon[] = [];
+  // 缝隙带（膨胀带法）：全部政权面外扩 0.4°，与原面求差得到各政权之间的缝隙带。
+  // 并集外环包进的无主地带（如五代十国南唐—吴越间的苏北一线）也落在带内。
+  // 逐块分配：两侧都有政权接触（≥2 国）的带并入共享边界最长的政权；海岸单边带不填。
+  let band: Polygon[] = [];
   try {
-    unowned = dropSlivers(subtractPolygons(union, allPolygons), GAP_FILL_MIN_AREA);
+    band = growByPolity(byPolity, 0.4);
   } catch {
-    unowned = [];
+    band = [];
   }
-  const clippedUnowned = unowned.length > 0 ? clipToLand(unowned, GAP_FILL_MIN_AREA, false) : [];
-  for (const piece of clippedUnowned) {
+  const clippedBand = band.length > 0 ? clipToLand(band, GAP_FILL_MIN_AREA, false) : [];
+  for (const piece of clippedBand) {
     const outer = piece[0];
     if (!outer || ringArea(outer) < GAP_FILL_MIN_AREA) continue;
-    // 无主带在各国面外 0.24° 处，须微扩 0.6° 才能重新碰到邻国的面；
-    // 与哪国重叠最多即哪国共享这段无主带边界最长。
+    // 带在各国面外 0.4° 处，须微扩 0.5° 才能重新碰到邻国的面；
+    // 与哪国重叠最多即哪国共享这段边界，接触国 <2 的海岸单边带不填。
     let grownPiece: Polygon;
     try {
-      grownPiece = expandPolygons([piece], 0.6)[0] ?? piece;
+      grownPiece = expandPolygons([piece], 0.5)[0] ?? piece;
     } catch {
       continue;
     }
-    let owner = -1;
-    let bestOverlap = 0;
+    const overlaps: number[] = [];
+    let touched = 0;
     for (let index = 0; index < byPolity.length; index += 1) {
-      if (byPolity[index].length === 0) continue;
+      if (byPolity[index].length === 0) {
+        overlaps.push(0);
+        continue;
+      }
       let overlap = 0;
       try {
         overlap = intersectComponents(byPolity[index], [grownPiece]).reduce(
@@ -695,11 +708,18 @@ function fillPolityGaps(polities: PolitySpec[]): void {
       } catch {
         overlap = 0;
       }
+      overlaps.push(overlap);
+      if (overlap > GAP_FILL_MIN_AREA) touched += 1;
+    }
+    if (touched < 2) continue;
+    let owner = -1;
+    let bestOverlap = 0;
+    overlaps.forEach((overlap, index) => {
       if (overlap > bestOverlap) {
         bestOverlap = overlap;
         owner = index;
       }
-    }
+    });
     if (owner < 0) continue;
     const merged = unionPolygons([...byPolity[owner], piece]);
     if (merged.length === 0) continue;

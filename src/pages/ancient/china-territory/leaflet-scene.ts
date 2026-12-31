@@ -150,6 +150,12 @@ const MAP_VIEW = { center: [35.5, 105] as [number, number], zoom: 4.4 };
  * 边界收进视口，不至于放大到只剩一小块。
  */
 const INSET_FIT_MAX_ZOOM = 9;
+/**
+ * 切期不重取景的覆盖率门槛：新朝取景包围盒与当前视口的交集占目标包围盒的
+ * 比例达到此值，就认为新旧朝代核心区在同一片视口里，保持镜头不动
+ * （见 framePeriod / viewportCoverage）。
+ */
+const PERIOD_REFIT_COVER = 0.55;
 const ESRI_ATTRIBUTION = "© Esri, Maxar, Earthstar Geographics";
 /** 州府「示意辖区」环的显示阈值：比州府点位更晚出现，避免概览尺度上被误读成边界。 */
 const DIVISION_REGION_ZOOM = 6;
@@ -620,6 +626,27 @@ function safeFlyToBounds(
   options: L.FitBoundsOptions,
 ) {
   if (isFiniteBounds(bounds)) map.flyToBounds(bounds, options);
+}
+
+/**
+ * 当前视口对新朝取景包围盒的覆盖率：交集面积 / 目标包围盒面积。
+ * 覆盖率高说明新旧朝代的核心区本就在同一片视口里，切期不必重取景——
+ * 疆域本体的渐隐渐显即可完成「一国替换一国」；只有目标大半落在视口外
+ * （跨区域跳转，如偏安江南→重回中原）才值得移动镜头。
+ */
+function viewportCoverage(map: L.Map, bounds: [[number, number], [number, number]]): number {
+  if (!isFiniteBounds(bounds)) return 0;
+  const [s, w] = bounds[0];
+  const [n, e] = bounds[1];
+  const view = map.getBounds();
+  const iWest = Math.max(w, view.getWest());
+  const iEast = Math.min(e, view.getEast());
+  const iSouth = Math.max(s, view.getSouth());
+  const iNorth = Math.min(n, view.getNorth());
+  if (iEast <= iWest || iNorth <= iSouth) return 0;
+  const targetArea = (e - w) * (n - s);
+  if (targetArea <= 0) return 0;
+  return ((iEast - iWest) * (iNorth - iSouth)) / targetArea;
 }
 
 /** fitBounds 的安全包装（同上）。 */
@@ -1765,19 +1792,25 @@ export function createTerritoryScene(
     if (entering.length > 0 && (animate || switching)) startEnterTransition(entering);
   }
 
-  /** 切期取景：把新朝代的整个疆域框进视口（按月推进不会调用）。 */
+  /**
+   * 切期取景（按月推进不会调用）：新朝疆域包围盒大半落在当前视口内时保持
+   * 镜头不动——疆域本体的渐隐渐显已完成「一国替换一国」，重取景只会造成
+   * 北宋→南宋这类 bbox 突变的镜头猛跳；只有跨区域跳转（目标大半在视口外）
+   * 才做更长更缓的平滑飞行，丝滑过渡到新朝。
+   */
   function framePeriod(period: ChroniclePeriod, month: number, animate: boolean): void {
     const fitOptions = periodFitOptions(map);
+    const bounds = getPeriodBounds(period, month);
     if (animate && !prefersReducedMotion()) {
-      // 平滑飞向新朝代，配合疆域的渐隐渐显，避免切期时镜头硬跳。
-      safeFlyToBounds(map, getPeriodBounds(period, month), {
+      if (viewportCoverage(map, bounds) >= PERIOD_REFIT_COVER) return;
+      safeFlyToBounds(map, bounds, {
         ...fitOptions,
         animate: true,
-        duration: 1.1,
-        easeLinearity: 0.22,
+        duration: 1.8,
+        easeLinearity: 0.12,
       });
     } else {
-      safeFitBounds(map, getPeriodBounds(period, month), { ...fitOptions, animate: false });
+      safeFitBounds(map, bounds, { ...fitOptions, animate: false });
     }
   }
 
