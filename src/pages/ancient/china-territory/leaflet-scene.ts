@@ -726,6 +726,12 @@ export function createTerritoryScene(
   let currentPastWars: readonly WarEvent[] = [];
   let hasWarContent = false;
   let frontAnim: { stop: () => void } | null = null;
+  /**
+   * 战争要素布局签名：当前战役 id + 已上场要素数（或可见历史战场数）。
+   * 月度推进只有 fade 像素在变、要素布局没变——签名不变就跳过
+   * renderPeriod 全量重排，只在战场出现 / 消失时才重排标签。
+   */
+  let lastWarLayoutKey = "";
 
   /**
    * 疆域缓变：Leaflet 走 canvas 渲染，CSS className 动画对矢量层无效，
@@ -942,9 +948,14 @@ export function createTerritoryScene(
     if (!activeWar) {
       hasWarContent = pastWars.length > 0;
       applyGroupVisibility();
-      // 战场图标变化后重排标签，让地名避开历史战场标记。
-      if (currentPeriod) {
-        renderPeriod(currentPeriod, currentMonth, false, { preserveTransition: true });
+      // 战场图标变化后重排标签，让地名避开历史战场标记；只打过的仗还在图上、
+      // 可见数量没变时（月度推进）布局没变，跳过全量重排。
+      const layoutKey = `past:${pastWars.filter((war) => pastWarFade(war, yearNow) > 0.02).length}`;
+      if (layoutKey !== lastWarLayoutKey) {
+        lastWarLayoutKey = layoutKey;
+        if (currentPeriod) {
+          renderPeriod(currentPeriod, currentMonth, false, { preserveTransition: true });
+        }
       }
       return;
     }
@@ -1106,9 +1117,14 @@ export function createTerritoryScene(
       frontAnim = startFrontAnimation(warGroup, primary.path, "#f3c46b", "tchWarTopPane");
     }
     applyGroupVisibility();
-    // 当前战役的战场/箭头尖已就位，重排标签使其绕开这些固定图标。
-    if (currentPeriod) {
-      renderPeriod(currentPeriod, currentMonth, false, { preserveTransition: true });
+    // 当前战役的战场/箭头尖已就位，重排标签使其绕开这些固定图标；
+    // 战役未变且要素没有新增上场（月度推进）时布局不变，跳过全量重排。
+    const layoutKey = `${activeWar.id}:${spec.arrows.filter(due).length}:${spec.battles.filter(due).length}`;
+    if (layoutKey !== lastWarLayoutKey) {
+      lastWarLayoutKey = layoutKey;
+      if (currentPeriod) {
+        renderPeriod(currentPeriod, currentMonth, false, { preserveTransition: true });
+      }
     }
   }
 
@@ -1567,7 +1583,8 @@ export function createTerritoryScene(
 
     // 起义军 / 割据势力地盘：默认朱色（起义）/紫色（割据）虚线环；势力自带
     // color 时按其色渲染（如元末 西吴·陈汉·东吴 分色，避免同期并立同色）。
-    // 几何上已从各政权疆域中挖出，所以它压在图面上时不会与任何政权的填充叠色。
+    // 几何上已从各政权疆域中挖出（fillPolityGaps 保洞），地块以势力色铺实，
+    // 读作「这块领土已被占领」，而不是叠在旧朝疆域上的一层薄纱。
     for (const zone of buildZoneSpecs(period, month)) {
       const color = zone.color;
       for (const shape of zone.polygons) {
@@ -1577,12 +1594,12 @@ export function createTerritoryScene(
           weight: 1.8,
           opacity: 0.9,
           fillColor: color,
-          fillOpacity: 0.18,
+          fillOpacity: 0.5,
           dashArray: "5 4",
           interactive: false,
           className: "tch-territory is-uprising-zone",
         }).addTo(baseGroup);
-        reveal(polygon, 0.9, 0.18, timingFor(shape));
+        reveal(polygon, 0.9, 0.5, timingFor(shape));
       }
       // 只标注归属，不叠「割据 / ▲」等定性前缀；字号缩放至次级注记，避免压过政权的标签。
       const zoneText = zone.name;
@@ -1942,6 +1959,9 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
   ).addTo(map);
   // 疆域 / 攻陷 / 防御 / 起义军地盘单独一层，军事箭头层在其上。
   const contextGroup = L.layerGroup().addTo(map);
+  // 上一场战役的残影层：切新战役时旧内容降透明度保留在背景，战场之间
+  // 有连续的「前情」，也不再闪出现清空后的空白帧。
+  const previousWarGroup = L.layerGroup().addTo(map);
   const group = L.layerGroup().addTo(map);
   const leaderGroup = L.layerGroup().addTo(map);
   // 战场 / 箭头尖等「战争 icon」放在默认 markerPane 之上，保证小地图里也压在
@@ -2124,7 +2144,7 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
           weight: 1.2,
           opacity: 0.9,
           fillColor: color,
-          fillOpacity: 0.16,
+          fillOpacity: 0.45,
           dashArray: "4 4",
           interactive: false,
         }).addTo(contextGroup);
@@ -2219,15 +2239,40 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
     );
   }
 
-  function setWar(war: WarEvent | null): void {
-    if (war?.id === currentWar?.id) return;
-    currentWar = war;
+  /** 当前战役图层整体降为残影：上一次战役的内容保留在小地图背景里。 */
+  function archiveWarToGhost(): void {
     insetFront?.stop();
     insetFront = null;
-    group.clearLayers();
+    previousWarGroup.clearLayers();
+    for (const layer of group.getLayers()) {
+      group.removeLayer(layer);
+      previousWarGroup.addLayer(layer);
+      const options = (layer as L.Polygon).options as L.PolylineOptions | undefined;
+      if (typeof (layer as L.Polygon).setStyle === "function" && options) {
+        (layer as L.Polygon).setStyle({
+          opacity: (options.opacity ?? 0.8) * 0.28,
+          fillOpacity: (options.fillOpacity ?? 0) * 0.28,
+        });
+      } else if (typeof (layer as L.Marker).setOpacity === "function") {
+        (layer as L.Marker).setOpacity(0.28);
+      }
+    }
+    // 残影不带标签：引线与战役名留給新战役，避免两套标注互相打架。
+    leaderGroup.clearLayers();
     groupLabels.length = 0;
-    // 战役上线/结束都会改变国都点是否重复显示，上下文标注需要重排。
-    renderContext();
+  }
+
+  function setWar(war: WarEvent | null): void {
+    if (war?.id === currentWar?.id) return;
+    // 国都去重只在「有无战役」切换时变化；战役→战役不重排态势层。
+    const warPresenceChanged = (currentWar == null) !== (war == null);
+    currentWar = war;
+    archiveWarToGhost();
+    group.clearLayers();
+    if (warPresenceChanged) {
+      // 战役上线/结束都会改变国都点是否重复显示，上下文标注需要重排。
+      renderContext();
+    }
     if (!war) {
       renderFallback();
       return;

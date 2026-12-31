@@ -322,6 +322,11 @@ export interface ZoneSpec {
 const TERRITORY_WOBBLE = 0.03;
 /** 起义区 / 割据地盘的数据环多是矩形：起伏加大，才读得出「地盘」而不是一个方框。 */
 const ZONE_WOBBLE = 0.12;
+/**
+ * 起义 / 割据地盘挖洞与铺色共用的微扩量（度）：疆域面按同一形状挖出失地洞，
+ * 地块铺色恰好压住洞边——不留细缝，也不会把洞边描成双线。
+ */
+const ZONE_CUT_EXPAND = 0.06;
 /** 岛屿示意环只做轻度圆滑——真实岛形由陆地掩模裁出来。 */
 const ISLAND_WOBBLE = 0.015;
 
@@ -622,7 +627,7 @@ function growByPolity(byPolity: Polygon[][], distance: number): Polygon[] {
  *    政权并入该带，分配前先裁回陆地——海岸单边带与外国方向不铺色。
  * 两步之后，相邻政权严丝合缝，且不依赖逐对手工对齐坐标。
  */
-function fillPolityGaps(polities: PolitySpec[]): void {
+function fillPolityGaps(polities: PolitySpec[], keepHoles: Polygon[] = []): void {
   if (polities.length < 2) return;
   const toPolygons = (spec: PolitySpec): Polygon[] =>
     spec.polygons.map((shape) => [
@@ -644,6 +649,24 @@ function fillPolityGaps(polities: PolitySpec[]): void {
   }
   const changed = new Set<number>();
   for (const hole of holes) {
+    // 起义 / 割据地盘从疆域面里挖出的洞是「失地」，要保留给起义地块铺色，不回填。
+    if (keepHoles.length > 0) {
+      const holeArea = ringArea(hole);
+      let kept = false;
+      try {
+        kept =
+          holeArea > 0 &&
+          intersectComponents([[hole]], keepHoles).reduce(
+            (sum, piece) => sum + ringArea(piece[0]),
+            0,
+          ) /
+            holeArea >
+            0.5;
+      } catch {
+        kept = false;
+      }
+      if (kept) continue;
+    }
     // 内洞微扩一圈：与哪一国重叠最多，说明内洞与它的公共边界最长。
     const grown = expandPolygons([[hole]], 0.12)[0] ?? [hole];
     let owner = -1;
@@ -773,14 +796,19 @@ function resolveMapShapes(period: ChroniclePeriod, month: number): MapShapes {
     return !(baseId && zone.polity?.id === baseId);
   });
   const zones: ZoneSpec[] = visibleZones.map((zone: ResolvedZone) => {
-    const polygons = finalizeShapes(
-      smoothPolygons(
-        zone.rings.map((item) => item.ring),
-        `${period.id}/${zone.zone.id}`,
-        ZONE_WOBBLE,
+    // 起义 / 割据面微扩 ZONE_CUT_EXPAND：挖洞与铺色用同一形状，地块恰好
+    // 压住疆域失地洞的洞边，无缝也不双线。
+    const polygons = expandPolygons(
+      finalizeShapes(
+        smoothPolygons(
+          zone.rings.map((item) => item.ring),
+          `${period.id}/${zone.zone.id}`,
+          ZONE_WOBBLE,
+        ),
+        [],
+        { minArea: 0.02 },
       ),
-      [],
-      { minArea: 0.02 },
+      ZONE_CUT_EXPAND,
     );
     zonePolygons.push(...polygons);
     return {
@@ -850,12 +878,12 @@ function resolveMapShapes(period: ChroniclePeriod, month: number): MapShapes {
     // 交给出让地块本身表达即可。
     const lossShapes = visibleLosses.flatMap((loss) => loss.shapes);
     // 本政权要扣掉的：自己的割让 / 战败失地、更高优先级政权的最终疆域、
-    // 更低优先级政权的战争所得块。起义军 / 割据地盘**不再从疆域面里挖掉**：
-    // 挖洞会在填充面上留下锯齿状缺口与双重描边；改为把地块半透明叠在完整
-    // 疆域之上，失地与光复由地块自身的出现 / 消失表达，底下的疆域始终连续。
+    // 更低优先级政权的战争所得块，以及起义军 / 割据地盘——失地就从疆域
+    // 面里挖掉，洞由起义地块以势力色铺实表达「领土已被占领」。
     const cutters: Polygon[] = [
       ...lossShapes,
       ...claimed,
+      ...zonePolygons,
       ...resolved.activePolities
         .slice(index + 1)
         .flatMap((later) => ringsToPolygons(gainsByPolity.get(later.polity.id) ?? [])),
@@ -954,7 +982,8 @@ function resolveMapShapes(period: ChroniclePeriod, month: number): MapShapes {
     };
   });
 
-  fillPolityGaps(polities);
+  // 回填相邻政权缝隙时，保留起义 / 割据地盘挖出的失地洞。
+  fillPolityGaps(polities, zonePolygons);
 
   const shapes: MapShapes = { polities, zones };
   if (shapesCache.size >= SHAPES_CACHE_LIMIT) {
@@ -1315,7 +1344,24 @@ export function opSinceMonth(name: string, phases: readonly ParsedWarPhase[]): n
 }
 
 /** 战争图层规格：军事推进箭头（锥形多边形）、战场、包围圈、flyTo 包围盒、战役阶段。 */
+const warSpecCache = new Map<string, WarSpec>();
+const WAR_SPEC_CACHE_LIMIT = 64;
+
 export function buildWarSpec(war: WarEvent, options: WarSpecOptions = {}): WarSpec {
+  // 纯几何推导较重（warTimeline 解析 + buildArrowPolygon 采样），而播放推进时
+  // 只有 month 在变、pxPerDegree 不变——按「战役 + 取景参数」缓存即可月月命中。
+  const key = `${war.id}|${options.pxPerDegree ?? 0}|${options.primaryWidthPx ?? 0}|${options.secondaryWidthPx ?? 0}`;
+  const cached = warSpecCache.get(key);
+  if (cached) return cached;
+  const spec = buildWarSpecUncached(war, options);
+  if (warSpecCache.size >= WAR_SPEC_CACHE_LIMIT) {
+    warSpecCache.delete(warSpecCache.keys().next().value as string);
+  }
+  warSpecCache.set(key, spec);
+  return spec;
+}
+
+function buildWarSpecUncached(war: WarEvent, options: WarSpecOptions = {}): WarSpec {
   const arrows: WarArrowSpec[] = [];
   const battles: WarBattleSpec[] = [];
   const encircles: WarSpec["encircles"] = [];
@@ -2013,8 +2059,13 @@ export function buildTimeStops(periods: readonly ChroniclePeriod[]): TimeStop[] 
       label: period.display ?? period.name,
     });
     for (const war of period.wars) {
+      // 战役刻度跟随主朝代色带：楚汉诸役挂在秦期、官渡赤壁挂在三国期，
+      // 开战年早于主朝代立国——刻度 clamp 进本期色带（与 chronicle-time
+      // 的 clampedWarEventMonth 同一口径），上线判断仍用真实起始年。
+      const next = periods[periodIndex + 1];
+      const endYear = next ? next.startYear - 1 : period.endYear;
       stops.push({
-        year: warStartYear(war),
+        year: Math.min(Math.max(warStartYear(war), period.startYear), endYear),
         kind: "war",
         periodIndex,
         warId: war.id,

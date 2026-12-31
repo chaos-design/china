@@ -318,7 +318,7 @@ export function buildChronicleEvents(periods: readonly ChroniclePeriod[]): Chron
     }
     for (const war of period.wars) {
       events.push({
-        month: warStartMonth(war),
+        month: clampedWarEventMonth(periods, periodIndex, war),
         kind: "war",
         periodIndex,
         label: war.name,
@@ -427,6 +427,23 @@ export function latestWarAtOrBeforeMonth(period: ChroniclePeriod, month: number)
     }
   }
   return found;
+}
+
+/**
+ * 战役在时间轴刻度上的落点：起始月 clamp 到所挂期（主朝代）的色带范围。
+ * 楚汉诸役挂在秦期、官渡赤壁挂在三国期——历史上的开战年月早于主朝代立国，
+ * 但用户读图时战役要跟随主朝代（起义 / 平叛 / 开疆拓土都在主朝代区段推进），
+ * 刻度因此收进色带内；战役上线 / due 判断仍用真实 warStartMonth。
+ */
+export function clampedWarEventMonth(
+  periods: readonly ChroniclePeriod[],
+  periodIndex: number,
+  war: WarEvent,
+): number {
+  const period = periods[periodIndex];
+  const next = periods[periodIndex + 1];
+  const endMonth = next ? periodStartMonth(next) - 1 : periodEndMonth(period);
+  return Math.min(Math.max(warStartMonth(war), periodStartMonth(period)), endMonth);
 }
 
 /** 期内「截至某月」已开战但非当前部署的战争。 */

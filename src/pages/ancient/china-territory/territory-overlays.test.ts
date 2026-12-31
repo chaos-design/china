@@ -148,7 +148,9 @@ describe("territory-overlays", () => {
         if (!spec.mergedRings?.length) continue;
         count += 1;
         for (const ring of spec.mergedRings) {
-          expect(ring.length).toBeGreaterThan(16);
+          // 起义 / 割据挖洞会把疆域剪出小块（布尔运算产物，点数少但合法），
+          // 圆滑密度阈值因此放宽；真正的保护点是闭合、无自交与经纬范围。
+          expect(ring.length).toBeGreaterThan(10);
           expect(ring[0]).toEqual(ring[ring.length - 1]);
           expect(findRingSelfIntersection(ring)).toBeNull();
         }
