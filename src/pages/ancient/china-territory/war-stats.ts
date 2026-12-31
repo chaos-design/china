@@ -75,6 +75,10 @@ export const WAR_STATS: Record<string, WarStat> = {
     scale: "李世民军约数万；窦建德号称十万、王世充数千人",
     losses: "建德被擒、世充出降，关东平定",
   },
+  xuanwumen: {
+    scale: "玄武门伏兵约数十骑，宫变无大规模野战",
+    losses: "建成、元志死于玄武门，太子党羽相继去职",
+  },
   yiling: { scale: "蜀吴各约四五万", losses: "蜀军舟船器械尽失，刘备退白帝" },
   "zhugeliang-beifa": {
     scale: "蜀军每次数万，魏军数万至十余万",
