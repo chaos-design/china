@@ -165,16 +165,30 @@ describe("territory shapes are clean, disjoint and land-bound", () => {
     expect(area(receding!.polygons)).toBeLessThan(area(ceded.polygons));
   }, 180_000);
 
-  it("uprising zones overlay as closed shapes without carving the polity fill", () => {
+  it("uprising zones overlay as closed shapes and carve the occupied land out", () => {
     const tang = getChroniclePeriod("tang");
     const zones = buildZoneSpecs(tang, toMonthIndex(757, 1));
     expect(zones.length).toBeGreaterThan(0);
     const outer = zones[0].polygons[0].outer;
     expect(outer[0]).toEqual(outer[outer.length - 1]);
-    // 被地块覆盖的失地不再单独挖图：唐在 757 年初仍保有河北，疆域面面积与乱前一致
+    // 起义夺地要从疆域面里挖掉（失地可见）：755 乱前无叛区，757 河北已陷——
+    // 唐面因此比乱前小一个叛区占地的量级。
     const tangBefore = buildPolitySpecs(tang, toMonthIndex(754, 1))[0];
     const tangDuring = buildPolitySpecs(tang, toMonthIndex(757, 1))[0];
-    expect(area(tangDuring.polygons)).toBeCloseTo(area(tangBefore.polygons), 6);
+    const zoneArea = zones.reduce(
+      (sum, zone) =>
+        sum +
+        zone.polygons.reduce(
+          (pieceSum, shape) =>
+            pieceSum + ringArea(shape.outer.map(([lat, lng]) => [lng, lat] as [number, number])),
+          0,
+        ),
+      0,
+    );
+    const carved = area(tangBefore.polygons) - area(tangDuring.polygons);
+    expect(carved).toBeGreaterThan(0);
+    // 挖掉量与起义占地同量级（微扩 0.06°、布尔圆滑与外环重排会带来少量偏差）。
+    expect(carved).toBeLessThan(zoneArea * 2);
   }, 120000);
 
   it("uprising markers follow the timeline", () => {

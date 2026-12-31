@@ -112,14 +112,19 @@ describe("territory-overlays", () => {
     );
     expect(mingStart).not.toContain("后金");
     expect(mingStart.length).toBeGreaterThanOrEqual(4);
-    // 党项夏州政权承唐末定难军，宋初即据夏州五州；1036 取河西、1038 称帝后区域扩为全夏。
+    // 党项夏州政权承唐末定难军，宋初以「定难军」藩镇据夏州五州；1038 元昊称帝
+    // 后西夏建国（据河西与河套），1040 帧可见西夏、1006 后西域易主喀喇汗国。
     const songStart = buildPolitySpecs(getChroniclePeriod("beisong")).map((s) => s.name);
     expect(songStart).toEqual(
-      expect.arrayContaining(["北宋", "辽", "西夏", "大理", "后蜀", "西州回鹘（高昌）"]),
+      expect.arrayContaining(["北宋", "辽", "定难军", "大理", "后蜀", "西州回鹘（高昌）"]),
     );
+    expect(songStart).not.toContain("西夏");
     expect(
       buildPolitySpecs(getChroniclePeriod("beisong"), toMonthIndex(1040, 1)).map((s) => s.name),
     ).toEqual(expect.arrayContaining(["北宋", "辽", "西夏", "大理", "喀喇汗国"]));
+    expect(
+      buildPolitySpecs(getChroniclePeriod("beisong"), toMonthIndex(1040, 1)).map((s) => s.name),
+    ).not.toContain("定难军");
   }, 180_000);
 
   it("rounds a merged outer loop instead of leaving right-angled edges", () => {
