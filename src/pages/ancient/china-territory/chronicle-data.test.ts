@@ -557,7 +557,7 @@ describe("chronicle data invariants", () => {
       "dongjin-shiliuguo": 28,
       nanbeichao: 23,
       "wudai-shiguo": 30,
-      beisong: 20,
+      beisong: 21,
       "nansong-jin": 11,
       ming: 17,
     };

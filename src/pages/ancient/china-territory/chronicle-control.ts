@@ -455,6 +455,8 @@ export function resolvePeriodAt(period: ChroniclePeriod, month: number): Resolve
   for (const polity of period.polities) {
     for (const capital of polity.capitals) {
       if (seenCities.has(capital.name)) continue;
+      // 都城生效时间：期中才升格 / 建成的都邑（辽中京 1007、兴庆府 1033 等）不提前出现。
+      if (capital.sinceYear != null && month < toMonthIndex(capital.sinceYear, 1)) continue;
       seenCities.add(capital.name);
       cities.push(
         resolveCity(capital.name, capital.ll, capital.note, "capital", capital.kind, polity),
