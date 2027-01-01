@@ -65,13 +65,21 @@ export const RARE_PINYIN: Record<string, string> = {
   兹: "cí",
 };
 
+/**
+ * 整名注音豁免：全局字表每字只存一个读音，某个名字里该字读法与之冲突时，
+ * 这个名字不注（兹甫的「兹」读 zī，不是全局表的地名读法 cí）。
+ */
+const NAME_PINYIN_EXEMPT: Record<string, readonly string[]> = {
+  兹甫: ["兹"],
+};
+
 /** 名字中的生僻字读音（按出现顺序去重，不再重复原字）。 */
 export function rarePinyinOf(text: string): string[] {
   const seen = new Set<string>();
   const result: string[] = [];
   for (const char of text) {
     const pinyin = RARE_PINYIN[char];
-    if (pinyin && !seen.has(char)) {
+    if (pinyin && !NAME_PINYIN_EXEMPT[text]?.includes(char) && !seen.has(char)) {
       seen.add(char);
       result.push(pinyin);
     }
@@ -87,7 +95,7 @@ export function RareName({ name }: { name: string }): ReactNode {
     <>
       {Array.from(name).map((char, i) => {
         const pinyin = RARE_PINYIN[char];
-        if (pinyin && !seen.has(char)) {
+        if (pinyin && !NAME_PINYIN_EXEMPT[name]?.includes(char) && !seen.has(char)) {
           seen.add(char);
           return (
             <Fragment key={`${char}-${i}`}>

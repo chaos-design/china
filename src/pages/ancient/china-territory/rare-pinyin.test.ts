@@ -12,6 +12,15 @@ describe("rare character pinyin", () => {
     expect(rarePinyinOf("逄逄")).toEqual(["páng"]);
   });
 
+  it("整名豁免：兹甫（宋襄公）不注「兹」，龟兹仍注地名读法", () => {
+    // 兹甫 的「兹」读 zī（人名），与全局表 cí（龟兹/于阗地名读法）冲突——豁免不注。
+    expect(rarePinyinOf("兹甫")).toEqual([]);
+    // 班超停靠点地名仍按全局表注音（龟 qiū / 阗 tián / 鄯 shàn）。
+    expect(rarePinyinOf("龟兹 · 它乾城")).toEqual(["qiū", "cí"]);
+    expect(rarePinyinOf("于阗 · 斩巫示首")).toEqual(["tián"]);
+    expect(rarePinyinOf("鄯善 · 火攻虏营")).toEqual(["shàn"]);
+  });
+
   it("covers every rare character actually used in figure and war names", () => {
     const missing = new Set<string>();
     for (const period of CHRONICLE_PERIODS) {
