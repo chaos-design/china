@@ -414,7 +414,8 @@ export const SONG_YUAN_PERIODS: ChroniclePeriod[] = [
               [109.0, 19.4],
               [108.8, 19.2],
             ],
-            note: "海南岛入版图。",
+            sinceYear: 971,
+            note: "971 宋平南汉后海南岛正式入宋版图。",
           },
         ],
         capitals: [
@@ -739,6 +740,21 @@ export const SONG_YUAN_PERIODS: ChroniclePeriod[] = [
         color: "#3f8fbf",
         note: "辽五京俱备：上京临潢、中京大定、东京辽阳、南京幽燕、西京大同。北面官治契丹、南面官治汉地，幽云汉区赋税为辽之财源。",
         territory: LIAO_1105_TERRITORY,
+        territoryRegions: [
+          {
+            // 辽实控示意框：西界科尔沁戈壁（94°E，不漫到阿尔泰）、东界图们—
+            // 乌苏里一线（131°E，不入宗古意/堪察加）、北界大兴安岭北缘
+            // （53°N）、南界幽云—渤海海峡（37.4°N）。底环仍为金 1115 区域
+            // clip 服务，故只收辽自己的展示面。
+            id: "liao-main",
+            name: "燕云—北疆主体",
+            clip: [94.0, 37.4, 131.0, 53.0],
+            ring: LIAO_1105_TERRITORY,
+            sinceYear: 960,
+            sinceMonth: 1,
+            note: "960 在图：契丹疆域示意收界。",
+          },
+        ],
         capitals: [
           { name: "上京临潢府", ll: [119.38, 43.97], kind: "main" },
           {
@@ -1490,7 +1506,8 @@ export const SONG_YUAN_PERIODS: ChroniclePeriod[] = [
               [109.0, 19.4],
               [108.8, 19.2],
             ],
-            note: "海南岛入版图。",
+            sinceYear: 971,
+            note: "971 宋平南汉后海南岛正式入宋版图。",
           },
         ],
         capitals: [
