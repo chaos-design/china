@@ -32,6 +32,21 @@ const TerritoryAtlasPage = lazy(() =>
     default: module.TerritoryAtlasPage,
   })),
 );
+const TerritoryChroniclePage = lazy(() =>
+  import("./pages/ancient/china-territory/territory-chronicle-page").then((module) => ({
+    default: module.TerritoryChroniclePage,
+  })),
+);
+const TerritorySourcesPage = lazy(() =>
+  import("./pages/ancient/china-territory/territory-sources-page").then((module) => ({
+    default: module.TerritorySourcesPage,
+  })),
+);
+const BanChaoJourneyPage = lazy(() =>
+  import("./pages/ancient/china-territory/ban-chao-journey-page").then((module) => ({
+    default: module.BanChaoJourneyPage,
+  })),
+);
 const OfficialsHubPage = lazy(() =>
   import("./pages/ancient/china-officials/hub-page").then((module) => ({
     default: module.OfficialsHubPage,
@@ -98,6 +113,9 @@ export const routes: RouteObject[] = [
       { path: "territory/atlas/territory", element: withSuspense(<TerritoryAtlasPage />) },
       { path: "territory/atlas/migration", element: withSuspense(<MigrationAtlasPage />) },
       { path: "territory/atlas/frontier", element: withSuspense(<FrontierAtlasPage />) },
+      // 历代疆域编年：卫星底图 + 编年战争沙盘，独立于 SVG 底图的图谱页。
+      { path: "territory/territory-chronicle", element: withSuspense(<TerritoryChroniclePage />) },
+      { path: "territory/territory-sources", element: withSuspense(<TerritorySourcesPage />) },
       // 职官制度：两个视图保留各自完整页面，收敛到一个总目入口下。
       // 官制的编年沿革不另开页面，仍由 /history/institutions/official-system 承载。
       // 旧路径 /china/ranks、/china/qing-officials 已删除。
@@ -150,6 +168,8 @@ export const routes: RouteObject[] = [
       },
       // 孙子兵法沙盘：一张常驻 3D 底图，按战役与四幕切换，页内不换路由。
       { path: "military/sunzi-bingfa", element: withSuspense(<SunziPage />) },
+      // 班超·西域之旅：疆域编年同一套卫星底图停在东汉断面，14 停靠点全流程故事播放。
+      { path: "military/ban-chao-journey", element: withSuspense(<BanChaoJourneyPage />) },
       ...htmlResourceRoutes,
       { path: "*", element: withSuspense(<NotFoundPage />) },
     ],

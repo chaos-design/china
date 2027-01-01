@@ -15,6 +15,7 @@ const ROUTE_TITLES: Readonly<Record<string, string>> = {
   "/history/institutions": `制度沿革 · ${SITE_TITLE}`,
   "/history/imperial-exam": `科举与仕途 · ${SITE_TITLE}`,
   "/military/sunzi-bingfa": `孙子兵法沙盘 · ${SITE_TITLE}`,
+  "/military/ban-chao-journey": `班超·西域之旅 · ${SITE_TITLE}`,
 };
 
 const PREFIX_TITLES: ReadonlyArray<readonly [string, string]> = [
