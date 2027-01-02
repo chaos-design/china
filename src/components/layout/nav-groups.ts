@@ -132,8 +132,10 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       "/territory/atlas/territory",
       "/territory/atlas/migration",
       "/territory/atlas/frontier",
+      "/territory/sources",
     ],
-    blurb: "疆域、民族与边疆三条线索合为一张图谱，页内按专题与朝代逐项展开。",
+    blurb:
+      "疆域、民族与边疆三条线索合为一张图谱；历代疆域编年沙盘按朝代在卫星影像上推演疆域与战争。",
     id: "atlas",
     routePrefix: "territory",
     items: [
@@ -142,6 +144,12 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         highlights: ["三类图谱同图", "按朝代切换疆域", "选中局部放大"],
         label: "疆域与民族图谱",
         to: "/territory/atlas",
+      },
+      {
+        dimensions: ["历史", "军事"],
+        highlights: ["夏至清二十期编年", "卫星影像沙盘", "战争逐场标注出处"],
+        label: "历代疆域编年",
+        to: "/territory/chronicle",
       },
     ],
     label: "疆域与民族",

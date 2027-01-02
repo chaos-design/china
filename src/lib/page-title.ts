@@ -1,6 +1,10 @@
 /** 浏览器标签标题：页面切换时随之变化，末段统一落到站名。 */
 export const SITE_TITLE = "中国古代全览";
 
+/** 懒加载路由在 Suspense 加载期间（RouteLoading 占位时）的标签标题：读作「加载中」，
+ *  而不是落到 404 的「页面未找到」。 */
+export const LOADING_TITLE = `加载中 · ${SITE_TITLE}`;
+
 const ROUTE_TITLES: Readonly<Record<string, string>> = {
   "/": `${SITE_TITLE} · 水墨编年`,
   "/history/timeline": `时间长河 · ${SITE_TITLE}`,
@@ -9,6 +13,8 @@ const ROUTE_TITLES: Readonly<Record<string, string>> = {
   "/territory/atlas/territory": `疆域变迁 · ${SITE_TITLE}`,
   "/territory/atlas/migration": `民族迁徙 · ${SITE_TITLE}`,
   "/territory/atlas/frontier": `边疆治理 · ${SITE_TITLE}`,
+  "/territory/chronicle": `历代疆域编年 · ${SITE_TITLE}`,
+  "/territory/sources": `历代文献来源 · ${SITE_TITLE}`,
   "/history/officials": `职官制度 · ${SITE_TITLE}`,
   "/history/officials/structure": `职官图谱 · ${SITE_TITLE}`,
   "/history/officials/grades": `品级对照 · ${SITE_TITLE}`,

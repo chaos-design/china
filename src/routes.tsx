@@ -1,9 +1,10 @@
-import { lazy, type ReactNode, Suspense } from "react";
+import { lazy, type ReactNode, Suspense, useEffect } from "react";
 import type { RouteObject } from "react-router-dom";
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 
 import { RootLayout } from "./components/layout/root-layout";
 import { RouteLoading } from "./components/route-loading";
+import { pageTitleForPath, setDocumentTitle } from "./lib/page-title";
 import { HtmlResourcePage } from "./pages/html-resources/page";
 import { HTML_RESOURCES } from "./pages/html-resources/resource";
 
@@ -30,6 +31,16 @@ const MigrationAtlasPage = lazy(() =>
 const TerritoryAtlasPage = lazy(() =>
   import("./pages/ancient/china-atlas/territory-page").then((module) => ({
     default: module.TerritoryAtlasPage,
+  })),
+);
+const TerritoryChroniclePage = lazy(() =>
+  import("./pages/ancient/china-territory/territory-chronicle-page").then((module) => ({
+    default: module.TerritoryChroniclePage,
+  })),
+);
+const TerritorySourcesPage = lazy(() =>
+  import("./pages/ancient/china-territory/territory-sources-page").then((module) => ({
+    default: module.TerritorySourcesPage,
   })),
 );
 const OfficialsHubPage = lazy(() =>
@@ -74,8 +85,27 @@ const NotFoundPage = lazy(() =>
   import("./pages/not-found").then((module) => ({ default: module.NotFoundPage })),
 );
 
+/**
+ * 在懒加载 chunk 落地（suspense 解除）后，把标签标题恢复成该路由的真实标题。
+ * RouteLoading 占位期间标题被读作「加载中」（见 route-loading.tsx）；不补这一步，
+ * 没有自写更细标题的页面会一直停在「加载中」。放在页面元素之前渲染，使页面自身
+ * 的 effect 能再覆写一层更细的标题（孙子兵法「某计·某幕」等）。
+ */
+function AssertRouteTitle() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    setDocumentTitle(pageTitleForPath(pathname));
+  }, [pathname]);
+  return null;
+}
+
 function withSuspense(element: ReactNode) {
-  return <Suspense fallback={<RouteLoading />}>{element}</Suspense>;
+  return (
+    <Suspense fallback={<RouteLoading />}>
+      <AssertRouteTitle />
+      {element}
+    </Suspense>
+  );
 }
 
 const htmlResourceRoutes = HTML_RESOURCES.map((resource) => ({
@@ -98,6 +128,9 @@ export const routes: RouteObject[] = [
       { path: "territory/atlas/territory", element: withSuspense(<TerritoryAtlasPage />) },
       { path: "territory/atlas/migration", element: withSuspense(<MigrationAtlasPage />) },
       { path: "territory/atlas/frontier", element: withSuspense(<FrontierAtlasPage />) },
+      // 历代疆域编年：卫星底图 + 编年战争沙盘，独立于 SVG 底图的图谱页。
+      { path: "territory/chronicle", element: withSuspense(<TerritoryChroniclePage />) },
+      { path: "territory/sources", element: withSuspense(<TerritorySourcesPage />) },
       // 职官制度：两个视图保留各自完整页面，收敛到一个总目入口下。
       // 官制的编年沿革不另开页面，仍由 /history/institutions/official-system 承载。
       // 旧路径 /china/ranks、/china/qing-officials 已删除。

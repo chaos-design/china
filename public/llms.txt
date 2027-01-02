@@ -14,6 +14,7 @@
   - `/heritage/*.jpg` —— 非遗手艺实拍图
   - `/four-great-inventions/*.jpg` —— 四大发明专题章节图（造纸/印刷/火药/指南针各一）
   - `/taiwan/*.jpg` —— 台湾专题影像（Wikimedia Commons / Wellcome Collection）
+  - `/territory-chronicle/*.jpg` —— 历代疆域编年各朝代全疆域图（历史地图全图压缩版，谭其骧口径的示意范围，非实测边界；编年页右栏「打开大图」预览）
   - `/chaos.png`、`/favicon.ico` —— 站点图标
 - 每个内容页内部都带「资料出处」区块；存在争议的数字均以区间并附争议说明，不做单点值表述。
 
@@ -25,6 +26,8 @@
 - <https://china.chaosmic.cn/history/timeline> —— 时间长河：Three.js 3D 朝代漫游，主时间轴、战争连线、民族副线、吞并箭头、朝代与时间范围筛选。
 - <https://china.chaosmic.cn/history/policies> —— 朝代政策全览：按朝代整理的核心政策、制度机构、历史人物、疆域治理与文化科技（385 张政策卡片、419 条术语，均带背景/内容/影响三层）。
 - <https://china.chaosmic.cn/territory/atlas> —— 疆域与民族图谱总览：疆域变迁、民族迁徙、边疆治理三类材料叠加在真实省界底图上；预设入口 `/territory/atlas/territory`（六幅疆域断面时间轴）、`/territory/atlas/migration`（八条汉唐宋元迁徙路线）、`/territory/atlas/frontier`（西域都护府、羁縻州县、榷场、行省、宣政院等边疆制度治所）。疆域轮廓与防御范围均为**示意**（标注明确区分实测与估算），不等同于测绘边界。
+- <https://china.chaosmic.cn/territory/chronicle> —— 历代疆域编年·卫星战争沙盘：夏至清（至 1912）二十期编年推演，Leaflet 卫星底图上按月推进疆域、战争、君主与暴乱；全部边界为谭其骧《中国历史地图集》口径的**示意**范围，非实测；右栏朝代旁「打开大图」可预览各朝全疆域历史地图。
+- <https://china.chaosmic.cn/territory/sources> —— 历代文献来源：按朝代铺开的正史 / 地理 / 博物馆档案链接总览。
 - <https://china.chaosmic.cn/history/officials> —— 职官制度总目，分发两个视图：
   - <https://china.chaosmic.cn/history/officials/structure> —— 职官图谱：按朝代切换的立体从属树与品秩礼制（顶戴、朝服、俸禄、补子）；
   - <https://china.chaosmic.cn/history/officials/grades> —— 品级对照：秦汉至清八朝品级树与族谱 / 阶梯 / 职系追踪 / 同品断面；秦汉行秩石制，「约当 N 品」为示意映射而非等价。
