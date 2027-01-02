@@ -121,9 +121,16 @@ Current public routes:
 Route-level layout options live in `src/route-layout-config.ts`.
 
 Browser tab titles have one source: `src/lib/page-title.ts` maps exact paths, then
-prefixes, then HTML-resource metadata, then the 404 title. `RootLayout` writes the
-base title in a layout effect (before the page's passive effect), so a page may
-override it with a finer title — the sunzi board does so for 「第 N 计 · 第 M 幕」.
+prefixes, then HTML-resource metadata, then the 404 title. **Every real React route must
+be enumerated in `ROUTE_TITLES`** (including `/territory/chronicle` 历代疆域编年 and
+`/territory/sources` 历代文献来源); a path missing from the table falls through to the 404
+title, which is why an unmapped route read 「页面未找到」 in the tab. While a lazy chunk is
+loading, `RouteLoading` reads the tab as `LOADING_TITLE`（「加载中 · 站名」）, and
+`AssertRouteTitle`（rendered inside `withSuspense`, *before* the page element）restores the
+resolved title once the chunk commits — so a route whose page doesn't write its own finer
+title doesn't stay stuck on 「加载中」. `RootLayout` writes the base title in a layout effect
+(before the page's passive effect), so a page may override it with a finer title — the sunzi
+board does so for 「第 N 计 · 第 M 幕」.
 Do not move the page override into a layout effect: child layout effects run
 before the parent's and the base title would win.
 
