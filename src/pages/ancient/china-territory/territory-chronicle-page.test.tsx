@@ -116,11 +116,11 @@ describe("TerritoryChroniclePage", () => {
     expect(mocks.setPeriod.mock.calls[0][0].id).toBe("xia");
     expect(mocks.setPeriod.mock.calls[0][1]).toBe(firstMonth);
     expect(mocks.setPeriod.mock.calls[0][2]).toBe(false);
-    // 首次挂载取景，让朝代疆域完整可见。
+    // 首次挂载取景，让朝代疆域完整可见：不飞镜头，且无条件对准。
     expect(mocks.framePeriod).toHaveBeenCalledWith(
       expect.objectContaining({ id: "xia" }),
       firstMonth,
-      false,
+      { animate: false, force: true },
     );
     expect(mocks.setLayerVisible).toHaveBeenCalledWith("territory", true);
     // 现代地名默认开启，可按需关闭。

@@ -78,7 +78,9 @@ function overlap(a: Box, b: Box): number {
 
 /**
  * 对所有标签做贪心放置。返回顺序与输入一致（调用方按 id 查询）。
- * 低优先级（priority ≥ 4）在最小重叠仍超过自身面积 35% 时隐藏。
+ * 最佳候选位仍被压住时的取舍按优先级分档：政权名（0）永远显示；都城 / 核心区 / 地盘名
+ * （≤2）被压过七成才隐；城市 / 州府 / 边防 / 起义（≥3）压过 35% 即隐——缩小时小地名
+ * 让位给大国名与都城，放大后再按当前缩放重排回来，任何一级都不会叠成一团。
  */
 export function placeMapLabels(
   items: readonly LabelItem[],
@@ -114,8 +116,9 @@ export function placeMapLabels(
       if (!best || cost < best.cost) best = { dx, dy, box, area, cost };
     }
     const chosen = best ?? { dx: 0, dy: 0, box: boxAt(item, 0, 0), area: 0, cost: 0 };
-    const visible =
-      chosen.area === 0 || item.priority < 4 || chosen.area < item.width * item.height * 0.35;
+    const covered = chosen.area / Math.max(1, item.width * item.height);
+    const limit = item.priority === 0 ? Number.POSITIVE_INFINITY : item.priority <= 2 ? 0.7 : 0.35;
+    const visible = covered < limit;
     if (visible) placed.push(chosen.box);
     results[index] = { id: item.id, dx: chosen.dx, dy: chosen.dy, visible };
   }

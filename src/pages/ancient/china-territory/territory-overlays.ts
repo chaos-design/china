@@ -9,8 +9,10 @@ import {
 } from "./chronicle-control";
 import { type ParsedWarPhase, warTimeline } from "./chronicle-stages";
 import { periodStartMonth, toMonthIndex } from "./chronicle-time";
-import { landPiecesFor } from "./territory-coastline";
+import { landPiecesFor, landTilesFor } from "./territory-coastline";
+import { fillTerritoryGaps } from "./territory-gap-fill";
 import {
+  clipPolygonToBox,
   dropSlivers,
   intersectComponents,
   labelAnchor,
@@ -538,11 +540,8 @@ interface FinalizeOptions {
 }
 
 /**
- * 陆地裁剪：把政权面与真实岸线求交。landPiecesFor 返回数百个连通件时
- * 逐件求交是冷启动主热点（元朝全境 276 件可达十余秒），而同一期各政权的
- * 包围盒高度重合、land 数组引用稳定（常驻 rangeCache）。按「输入顶点签名 +
- * land 件数 + 参数」缓存裁剪结果：不同政权的几何不同、签名不同，不会误命中；
- * 同几何的重复调用（主图 / 小图 / 测试）直接命中。
+ * 陆地裁剪：把政权面与真实岸线求交。按「输入顶点签名 + 瓦片数 + 参数」缓存裁剪结果：
+ * 不同政权的几何不同、签名不同，不会误命中；同几何的重复调用（主图 / 小图 / 测试）直接命中。
  */
 const landClipCache = new Map<string, Polygon[]>();
 const LAND_CLIP_CACHE_LIMIT = 96;
@@ -557,14 +556,55 @@ function signatureOf(polygons: readonly Polygon[]): string {
     .join("|");
 }
 
+/**
+ * 单个多边形与陆地求交，按 6° 瓦片分块：
+ * - 整格陆地的瓦片：只按瓦片矩形切一刀（Sutherland–Hodgman，线性），不做布尔运算；
+ * - 含岸线的瓦片：切出的裁片只与**本瓦片**的陆地片求交——两边都只有几十到几百个顶点；
+ * - 整格是海的瓦片：丢弃。
+ * 最后把各瓦片的裁片求并集，dissolve 掉沿瓦片边的接缝。扫线成本因此只随结果顶点数走，
+ * 不再随整条大陆岸线（近万顶点）走：大王朝与环绕整条边界的回填面都只需几十毫秒。
+ */
+function clipPolygonToLand(subject: Polygon): Polygon[] {
+  const box = polygonsBBox([subject]);
+  const tiles = landTilesFor(box);
+  if (tiles.length === 0) return [];
+  const pieces: Polygon[] = [];
+  for (const tile of tiles) {
+    // 瓦片与多边形包围盒不相交时跳过（landTilesFor 按包围盒取的是一整片矩形范围）。
+    if (tile.rect.w > box.e || tile.rect.e < box.w || tile.rect.s > box.n || tile.rect.n < box.s) {
+      continue;
+    }
+    const part = clipPolygonToBox(subject, tile.rect);
+    if (part.length === 0) continue;
+    if (tile.pieces === null) {
+      pieces.push(part);
+      continue;
+    }
+    if (tile.pieces.length === 0) continue;
+    // 瓦片的陆地片再按裁片包围盒预裁一刀：含岸线的瓦片带整段海岸（上千顶点），
+    // 疆域只压在其中的几格岸线上时，没必要把整段海岸喂给扫线。
+    const partBox = polygonsBBox([part]);
+    const near = tile.pieces
+      .map((piece) => clipPolygonToBox(piece, partBox))
+      .filter((piece) => piece.length > 0);
+    if (near.length === 0) continue;
+    pieces.push(...intersectComponents([part], near));
+  }
+  return pieces.length <= 1 ? pieces : unionPolygons(pieces);
+}
+
 function clipToLand(result: Polygon[], minArea: number, fallback: boolean): Polygon[] {
-  const land = landPiecesFor(polygonsBBox(result));
+  const box = polygonsBBox(result);
+  const land = landPiecesFor(box);
   // null = 包围盒整片都是陆地，内陆政权不必裁剪。
   if (land === null) return result;
   const key = `${land.length}:${minArea}:${fallback ? 1 : 0}:${signatureOf(result)}`;
   const cached = landClipCache.get(key);
   if (cached) return cached;
-  const clipped = dropSlivers(intersectComponents(result, land), minArea);
+  const clipped = dropSlivers(
+    result.flatMap((polygon) => clipPolygonToLand(polygon)),
+    minArea,
+  );
   if (landClipCache.size >= LAND_CLIP_CACHE_LIMIT) {
     landClipCache.delete(landClipCache.keys().next().value as string);
   }
@@ -605,29 +645,46 @@ function ringCenterLatLng(ring: Ring): [number, number] {
 
 /** 空隙回填的最小面积（平方度）：低于此值的微孔由布尔运算毛刺产生，忽略即可。 */
 const GAP_FILL_MIN_AREA = 0.01;
+/** 并集内洞向外微扩的距离（度）：让洞的边与围合它的政权边错开，布尔运算才不噎住。 */
+const HOLE_OVERLAP = 0.002;
+/**
+ * 并集内洞的最小面积（平方度）：与 `fromClipping` 丢弃小洞的口径一致。再小的月牙缝
+ * （千分之几平方度）不做布尔——微扩对它们不稳健，曾把整个河西走廊的环搅成自交环。
+ */
+const HOLE_MIN_AREA = 0.01;
 
 /**
- * 各政权面「外扩 distance 度 − 原面」的并：得到包裹在所有政权外围的一圈带状碎片。
- * 相邻政权的缝隙、并集外环包进的无主地带都落在带内；带碎片与原面求交即知归属。
+ * 内洞微扩 HOLE_OVERLAP：结果必须仍是有限坐标、不自交、面积不小于原洞的合法环，
+ * 否则原样返回（宁可留下一次布尔失败，也不把坏环喂进疆域面）。
  */
-function growByPolity(byPolity: Polygon[][], distance: number): Polygon[] {
-  const originals = byPolity.flat();
-  const grown = unionPolygons(expandPolygons(originals, distance));
-  return dropSlivers(subtractPolygons(grown, originals));
+function growHoleSafely(hole: Ring): Polygon {
+  const grown = expandPolygons([[hole]], HOLE_OVERLAP)[0];
+  const ring = grown?.[0];
+  if (!ring || ring.length < 4) return [hole];
+  for (const [x, y] of ring) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return [hole];
+  }
+  if (ringArea(ring) < ringArea(hole) * 0.9 || ringSelfIntersects(ring.slice(0, -1))) return [hole];
+  return grown;
 }
 
 /**
- * 相邻政权之间不留空白，分两步：
- * 1. 并集内洞：全部政权最终面求并集，并集里的每个内洞就是各国之间的闭合缝隙。
- *    把内洞微扩一圈，与各政权求交，重叠最大的那个政权即与内洞共享边界最长者，
- *    把内洞并入它（多边形求并）——图面上相邻政权就此紧贴，不留「空洞」。
- * 2. 缝隙带（膨胀带法）：数据里各政权手绘环常存在 0.5°—1.5° 的无主地带（如五代十国
- *    南唐与吴越之间的苏北一线）。把「全部政权面外扩 0.4°」与原面求差，得到的带状碎片
- *    就是相邻政权之间的缝隙。只填「两侧都有政权接触（≥2 国）」的带：共享边界最长的
- *    政权并入该带，分配前先裁回陆地——海岸单边带与外国方向不铺色。
- * 两步之后，相邻政权严丝合缝，且不依赖逐对手工对齐坐标。
+ * 相邻政权之间不留空白：各政权手绘示意环之间 0.5°—2.5° 的无主地带，按「离哪国边界
+ * 更近」分给两侧（栅格 Voronoi，见 `territory-gap-fill`）——历史上的相邻政权是接壤的。
+ *
+ * 只填「两侧政权都在回填距离以内」的陆地：贴着一国的海岸带、单侧的无主草原不铺色；
+ * 被政权四面围合的封闭缝隙整块填平；起义 / 割据地块挖出的洞（keepHoles）保留给地块铺色。
+ * 回填面先扣掉其余政权的现有面与先前政权已并入的回填（膨胀格越过邻国边界的部分），
+ * 再裁回真实岸线，最后与本国面求并；只保留与本国相连的块，隔海 / 隔国的残片丢弃，
+ * 「一政权一整块」不被回填破坏。栅格看不见的亚格口袋最后按并集内洞矢量兜底。
+ *
+ * rawByPolity = 各政权外扩之前的圆滑疆域：分缝按它算（见 territory-gap-fill）。
  */
-function fillPolityGaps(polities: PolitySpec[], keepHoles: Polygon[] = []): void {
+function fillPolityGaps(
+  polities: PolitySpec[],
+  keepHoles: Polygon[] = [],
+  rawByPolity?: readonly (readonly Polygon[])[],
+): void {
   if (polities.length < 2) return;
   const toPolygons = (spec: PolitySpec): Polygon[] =>
     spec.polygons.map((shape) => [
@@ -635,119 +692,121 @@ function fillPolityGaps(polities: PolitySpec[], keepHoles: Polygon[] = []): void
       ...shape.holes.map((ring) => ring.map(([lat, lng]) => [lng, lat] as [number, number])),
     ]);
   const byPolity = polities.map(toPolygons);
-  let union: Polygon[];
-  try {
-    union = unionPolygons(byPolity.flat());
-  } catch {
-    return;
-  }
-  const holes: Ring[] = [];
-  for (const polygon of union) {
-    for (const ring of polygon.slice(1)) {
-      if (ring.length >= 4 && ringArea(ring) >= GAP_FILL_MIN_AREA) holes.push(ring);
-    }
-  }
+  // 分缝按外扩之前的疆域算（缺省退回最终面），最终面只作覆盖筛：见 territory-gap-fill。
+  const fills = fillTerritoryGaps(rawByPolity ?? byPolity, keepHoles, { cover: byPolity });
   const changed = new Set<number>();
-  for (const hole of holes) {
-    // 起义 / 割据地盘从疆域面里挖出的洞是「失地」，要保留给起义地块铺色，不回填。
-    if (keepHoles.length > 0) {
-      const holeArea = ringArea(hole);
-      let kept = false;
-      try {
-        kept =
-          holeArea > 0 &&
+  for (let index = 0; index < polities.length; index += 1) {
+    const fill = fills[index];
+    if (fill.length === 0) continue;
+    // 邻国只需扣掉回填面附近的部分：逐块把各国密点面按该块包围盒（外扩 margin）预裁
+    // （见 clipPolygonToBox），差集的输入从上万顶点降到几百——回填是沿边界的一条条窄缝，
+    // 每条缝只面对一两个邻国，不必把整圈邻国都喂给一次扫线。
+    const margin = 0.3;
+    const cuttersFor = (box: Polygon[]): Polygon[] => {
+      const fillBox = polygonsBBox(box);
+      if (!fillBox) return [];
+      const nearBox = {
+        w: fillBox.w - margin,
+        s: fillBox.s - margin,
+        e: fillBox.e + margin,
+        n: fillBox.n + margin,
+      };
+      const cutters: Polygon[] = [];
+      const addNear = (polygons: readonly Polygon[]): void => {
+        for (const polygon of polygons) {
+          const piece = clipPolygonToBox(polygon, nearBox);
+          if (piece.length > 0) cutters.push(piece);
+        }
+      };
+      // byPolity 里先处理的政权已是并入回填后的最终面：后画的政权回填不得压在它上面。
+      byPolity.forEach((polygons, other) => {
+        if (other !== index) addNear(polygons);
+      });
+      addNear(keepHoles);
+      return cutters;
+    };
+    let pieces = fill.flatMap((piece) => subtractPolygons([piece], cuttersFor([piece])));
+    if (pieces.length === 0) continue;
+    pieces = clipToLand(pieces, GAP_FILL_MIN_AREA, false);
+    if (pieces.length === 0) continue;
+    const merged = unionPolygons([...byPolity[index], ...pieces]);
+    if (merged.length === 0) continue;
+    // 回填必须贴着本国：并集多出来的块若与本国现有面不相交，是隔海 / 隔国的膨胀残片。
+    const attached =
+      merged.length > byPolity[index].length
+        ? merged.filter((polygon) => intersectComponents([polygon], byPolity[index]).length > 0)
+        : merged;
+    if (attached.length === 0) continue;
+    byPolity[index] = attached;
+    changed.add(index);
+  }
+
+  // 矢量兜底：栅格只认格心，比一格还细的口袋（几国防线交会处、裁剪窗口交角留下的月牙缝）
+  // 在栅格上看不见。按并集的内洞逐个找主：洞微扩一圈后与哪一国重叠最多，公共边界就最长，
+  // 整个洞并给该国；起义 / 割据地盘挖出的洞（一半以上落在地块里）保留给地块铺色。
+  const alive = byPolity.filter((polygons) => polygons.length > 0);
+  if (alive.length >= 2) {
+    const boxes = byPolity.map((polygons) => polygonsBBox(polygons));
+    const merges = new Map<number, Ring[]>();
+    for (const polygon of unionPolygons(alive.flat())) {
+      for (const hole of polygon.slice(1)) {
+        if (hole.length < 4 || ringArea(hole) < HOLE_MIN_AREA) continue;
+        const holeArea = ringArea(hole);
+        const kept =
+          keepHoles.length > 0 &&
           intersectComponents([[hole]], keepHoles).reduce(
             (sum, piece) => sum + ringArea(piece[0]),
             0,
           ) /
             holeArea >
             0.5;
-      } catch {
-        kept = false;
+        if (kept) continue;
+        const grown = expandPolygons([[hole]], 0.12)[0] ?? [hole];
+        const grownBox = polygonsBBox([grown]);
+        if (!grownBox) continue;
+        let owner = -1;
+        let bestOverlap = 0;
+        for (let index = 0; index < byPolity.length; index += 1) {
+          const box = boxes[index];
+          if (!box || byPolity[index].length === 0) continue;
+          if (
+            box.w > grownBox.e ||
+            box.e < grownBox.w ||
+            box.s > grownBox.n ||
+            box.n < grownBox.s
+          ) {
+            continue;
+          }
+          // 邻国按洞的包围盒预裁后再求交：密点整面只留洞边的一小段。
+          const near = byPolity[index]
+            .map((polygon2) => clipPolygonToBox(polygon2, grownBox))
+            .filter((polygon2) => polygon2.length > 0);
+          const overlap = intersectComponents(near, [grown]).reduce(
+            (sum, piece) => sum + ringArea(piece[0]),
+            0,
+          );
+          if (overlap > bestOverlap) {
+            bestOverlap = overlap;
+            owner = index;
+          }
+        }
+        if (owner < 0) continue;
+        const list = merges.get(owner) ?? [];
+        list.push(hole);
+        merges.set(owner, list);
       }
-      if (kept) continue;
     }
-    // 内洞微扩一圈：与哪一国重叠最多，说明内洞与它的公共边界最长。
-    const grown = expandPolygons([[hole]], 0.12)[0] ?? [hole];
-    let owner = -1;
-    let bestOverlap = 0;
-    for (let index = 0; index < byPolity.length; index += 1) {
-      if (byPolity[index].length === 0) continue;
-      let overlap = 0;
-      try {
-        overlap = intersectComponents(byPolity[index], [grown]).reduce(
-          (sum, piece) => sum + ringArea(piece[0]),
-          0,
-        );
-      } catch {
-        overlap = 0;
-      }
-      if (overlap > bestOverlap) {
-        bestOverlap = overlap;
-        owner = index;
-      }
+    for (const [owner, holes] of merges) {
+      // 洞边微扩 0.002° 再并入：洞的边本就是围合政权的边，而各环经 simplifyRing 后顶点
+      // 并不一致（长段对短段的 T 形共线），原样求并会抛「Unable to find segment」；错开后
+      // 运算正常，与邻国重叠的两千分之一度肉眼不可见，且不会像内收那样把洞推离本国。
+      byPolity[owner] = unionPolygons([
+        ...byPolity[owner],
+        ...holes.map((hole) => growHoleSafely(hole)),
+      ]);
+      boxes[owner] = polygonsBBox(byPolity[owner]);
+      changed.add(owner);
     }
-    if (owner < 0) continue;
-    const merged = unionPolygons([...byPolity[owner], [hole]]);
-    if (merged.length === 0) continue;
-    byPolity[owner] = merged;
-    changed.add(owner);
-  }
-
-  // 缝隙带（膨胀带法）：全部政权面外扩 0.4°，与原面求差得到各政权之间的缝隙带。
-  // 并集外环包进的无主地带（如五代十国南唐—吴越间的苏北一线）也落在带内。
-  // 逐块分配：两侧都有政权接触（≥2 国）的带并入共享边界最长的政权；海岸单边带不填。
-  let band: Polygon[] = [];
-  try {
-    band = growByPolity(byPolity, 0.4);
-  } catch {
-    band = [];
-  }
-  const clippedBand = band.length > 0 ? clipToLand(band, GAP_FILL_MIN_AREA, false) : [];
-  for (const piece of clippedBand) {
-    const outer = piece[0];
-    if (!outer || ringArea(outer) < GAP_FILL_MIN_AREA) continue;
-    // 带在各国面外 0.4° 处，须微扩 0.5° 才能重新碰到邻国的面；
-    // 与哪国重叠最多即哪国共享这段边界，接触国 <2 的海岸单边带不填。
-    let grownPiece: Polygon;
-    try {
-      grownPiece = expandPolygons([piece], 0.5)[0] ?? piece;
-    } catch {
-      continue;
-    }
-    const overlaps: number[] = [];
-    let touched = 0;
-    for (let index = 0; index < byPolity.length; index += 1) {
-      if (byPolity[index].length === 0) {
-        overlaps.push(0);
-        continue;
-      }
-      let overlap = 0;
-      try {
-        overlap = intersectComponents(byPolity[index], [grownPiece]).reduce(
-          (sum, region) => sum + ringArea(region[0]),
-          0,
-        );
-      } catch {
-        overlap = 0;
-      }
-      overlaps.push(overlap);
-      if (overlap > GAP_FILL_MIN_AREA) touched += 1;
-    }
-    if (touched < 2) continue;
-    let owner = -1;
-    let bestOverlap = 0;
-    overlaps.forEach((overlap, index) => {
-      if (overlap > bestOverlap) {
-        bestOverlap = overlap;
-        owner = index;
-      }
-    });
-    if (owner < 0) continue;
-    const merged = unionPolygons([...byPolity[owner], piece]);
-    if (merged.length === 0) continue;
-    byPolity[owner] = merged;
-    changed.add(owner);
   }
 
   for (const index of changed) {
@@ -843,6 +902,8 @@ function resolveMapShapes(period: ChroniclePeriod, month: number): MapShapes {
   };
 
   const claimed: Polygon[] = [];
+  /** 各政权外扩之前的圆滑疆域：接壤回填按它分缝（见 fillPolityGaps）。 */
+  const rawByPolity: Polygon[][] = [];
   const polities: PolitySpec[] = resolved.activePolities.map((entry, index) => {
     const polity = entry.polity;
     const held = entry.rings
@@ -851,6 +912,7 @@ function resolveMapShapes(period: ChroniclePeriod, month: number): MapShapes {
     const smoothUnion = smoothPolygons(held, `${period.id}/${polity.id}`, TERRITORY_WOBBLE, {
       fillHoles: true,
     });
+    rawByPolity.push(smoothUnion);
     // 战争所失：割让环在数据里允许伸到疆域边界之外（保证扣得干净、不留细条），
     // 描边时再与圆滑后的疆域求交，虚线旧疆因此恰好贴着原来的边界。
     const losses = entry.rings
@@ -983,7 +1045,7 @@ function resolveMapShapes(period: ChroniclePeriod, month: number): MapShapes {
   });
 
   // 回填相邻政权缝隙时，保留起义 / 割据地盘挖出的失地洞。
-  fillPolityGaps(polities, zonePolygons);
+  fillPolityGaps(polities, zonePolygons, rawByPolity);
 
   const shapes: MapShapes = { polities, zones };
   if (shapesCache.size >= SHAPES_CACHE_LIMIT) {
@@ -1540,13 +1602,18 @@ function signedArea(ring: readonly (readonly [number, number])[]): number {
  *
  * 只统计法线大致相反（面对面）的边：同一条长边继续延伸的那些共线边距离恒为 0，
  * 若一并计入，会让本该起伏的长直段被判成「窄条」而压到零振幅。
- * 每 stride 条边采样一次，把 O(n²) 压到 O(n²/stride)。
+ *
+ * 搜索半径有限：位移压幅只关心 clearance 是否小于 amplitude / 0.7（此时 room < 1），
+ * 更远的对面边对结果没有影响。因此把采样边装进均匀网格桶，每个顶点只看半径内
+ * 几个格子里的边——原来是 O(n²/stride) 的两两比对（密点环上占冷启动近一秒）。
  */
-function ringClearance(ring: Array<[number, number]>, stride = 4): number[] {
+function ringClearance(ring: Array<[number, number]>, stride = 4, amplitude = 0.18): number[] {
   const n = ring.length;
   const cosLat = Math.max(0.2, Math.cos((ring[0][1] * Math.PI) / 180));
   const outward = signedArea(ring) >= 0 ? 1 : -1;
-  const edges: Array<[number, number, number, number, number, number, number]> = [];
+  const radius = (amplitude / 0.7) * 1.05 + 0.02;
+  // 采样边：扁平数组 [ax, ay, bx, by, start, enx, eny]（x 已按 cosLat 等距化）。
+  const edges: number[] = [];
   for (let i = 0; i < n; i += stride) {
     const a = ring[i];
     const b = ring[(i + 1) % n];
@@ -1554,7 +1621,7 @@ function ringClearance(ring: Array<[number, number]>, stride = 4): number[] {
     const dy = b[1] - a[1];
     const len = Math.hypot(dx, dy) || 1;
     // 边法线（与顶点法线同向定义：切线的左手垂线 × 朝向符号）。
-    edges.push([
+    edges.push(
       a[0] * cosLat,
       a[1],
       b[0] * cosLat,
@@ -1562,10 +1629,45 @@ function ringClearance(ring: Array<[number, number]>, stride = 4): number[] {
       i,
       (-dy / len) * outward,
       (dx / len) * outward,
-    ]);
+    );
   }
   const skip = Math.max(stride * 2, 8);
   const clearance: number[] = [];
+  if (edges.length === 0) return new Array<number>(n).fill(1e6);
+  // 均匀网格桶：格宽取搜索半径，每个顶点只查所在格与相邻八格。
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (let e = 0; e < edges.length; e += 7) {
+    minX = Math.min(minX, edges[e], edges[e + 2]);
+    maxX = Math.max(maxX, edges[e], edges[e + 2]);
+    minY = Math.min(minY, edges[e + 1], edges[e + 3]);
+    maxY = Math.max(maxY, edges[e + 1], edges[e + 3]);
+  }
+  const cell = Math.max(radius, 1e-6);
+  const cols = Math.max(1, Math.ceil((maxX - minX) / cell) + 1);
+  const rows = Math.max(1, Math.ceil((maxY - minY) / cell) + 1);
+  const buckets: Array<number[] | undefined> = new Array(cols * rows);
+  const edgeCount = edges.length / 7;
+  for (let e = 0; e < edgeCount; e += 1) {
+    const ax = edges[e * 7];
+    const ay = edges[e * 7 + 1];
+    const bx = edges[e * 7 + 2];
+    const by = edges[e * 7 + 3];
+    const c0 = Math.min(cols - 1, Math.max(0, Math.floor((Math.min(ax, bx) - minX) / cell)));
+    const c1 = Math.min(cols - 1, Math.max(0, Math.floor((Math.max(ax, bx) - minX) / cell)));
+    const r0 = Math.min(rows - 1, Math.max(0, Math.floor((Math.min(ay, by) - minY) / cell)));
+    const r1 = Math.min(rows - 1, Math.max(0, Math.floor((Math.max(ay, by) - minY) / cell)));
+    for (let r = r0; r <= r1; r += 1) {
+      for (let c = c0; c <= c1; c += 1) {
+        const bucket = buckets[r * cols + c];
+        if (bucket) bucket.push(e);
+        else buckets[r * cols + c] = [e];
+      }
+    }
+  }
+  const radiusSq = radius * radius;
   for (let i = 0; i < n; i += 1) {
     const prev = ring[(i - 1 + n) % n];
     const next = ring[(i + 1) % n];
@@ -1577,20 +1679,34 @@ function ringClearance(ring: Array<[number, number]>, stride = 4): number[] {
     const px = ring[i][0] * cosLat;
     const py = ring[i][1];
     let best = Number.POSITIVE_INFINITY;
-    for (const [ax, ay, bx, by, start, enx, eny] of edges) {
-      // 跳过自身的相邻边（距离恒为 0），只看「对侧」的边。
-      const gap = Math.min(Math.abs(start - i), n - Math.abs(start - i));
-      if (gap < skip) continue;
-      // 同向（共线延续 / 同侧）的边不构成夹击，跳过。
-      if (nx * enx + ny * eny > -0.2) continue;
-      const vx = bx - ax;
-      const vy = by - ay;
-      const lenSq = vx * vx + vy * vy || 1e-12;
-      const t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / lenSq));
-      const d = Math.hypot(px - (ax + t * vx), py - (ay + t * vy));
-      if (d < best) best = d;
+    const cc = Math.min(cols - 1, Math.max(0, Math.floor((px - minX) / cell)));
+    const cr = Math.min(rows - 1, Math.max(0, Math.floor((py - minY) / cell)));
+    for (let r = Math.max(0, cr - 1); r <= Math.min(rows - 1, cr + 1); r += 1) {
+      for (let c = Math.max(0, cc - 1); c <= Math.min(cols - 1, cc + 1); c += 1) {
+        const bucket = buckets[r * cols + c];
+        if (!bucket) continue;
+        for (const e of bucket) {
+          const base = e * 7;
+          // 跳过自身的相邻边（距离恒为 0），只看「对侧」的边。
+          const gap = Math.min(Math.abs(edges[base + 4] - i), n - Math.abs(edges[base + 4] - i));
+          if (gap < skip) continue;
+          // 同向（共线延续 / 同侧）的边不构成夹击，跳过。
+          if (nx * edges[base + 5] + ny * edges[base + 6] > -0.2) continue;
+          const vx = edges[base + 2] - edges[base];
+          const vy = edges[base + 3] - edges[base + 1];
+          const lenSq = vx * vx + vy * vy || 1e-12;
+          const t = Math.max(
+            0,
+            Math.min(1, ((px - edges[base]) * vx + (py - edges[base + 1]) * vy) / lenSq),
+          );
+          const ex = px - (edges[base] + t * vx);
+          const ey = py - (edges[base + 1] + t * vy);
+          const dSq = ex * ex + ey * ey;
+          if (dSq < best) best = dSq;
+        }
+      }
     }
-    clearance.push(Number.isFinite(best) ? best : 1e6);
+    clearance.push(best === Number.POSITIVE_INFINITY || best >= radiusSq ? 1e6 : Math.sqrt(best));
   }
   return clearance;
 }
@@ -1606,7 +1722,7 @@ function undulateRing(
   ring: Array<[number, number]>,
   seed: string,
   amplitude: number,
-  clearance = ringClearance(ring),
+  clearance = ringClearance(ring, 4, amplitude),
 ): Array<[number, number]> {
   const n = ring.length;
   if (n < 6 || amplitude <= 0) return ring;
@@ -1733,8 +1849,10 @@ export function smoothRing(
   }
   // 再取半程：等距重采样，让法向起伏的采样密度均匀（否则长段位移会被拉平）。
   // 下限取原顶点数的 6 倍，保证小邦（十来个顶点）也有足够采样点弯出弧度。
-  smoothed = resampleLoop(smoothed, Math.max(0.12, maxSegment / 4), vertices.length * 6);
-  const clearance = ringClearance(smoothed);
+  // 采样步长 0.3°：布尔几何的成本随顶点数走，而渲染前还有样条加密（leaflet-scene 的
+  // refineLatLngs）负责放大后的圆滑，这里不必把点排得更密。
+  smoothed = resampleLoop(smoothed, Math.max(0.12, maxSegment / 3.75), vertices.length * 6);
+  const clearance = ringClearance(smoothed, 4, amplitude);
   // Taubin 平滑：交替「收缩 / 反收缩」两次拉普拉斯，抹掉长直段两端的硬折角
   // 而几乎不改面积（单纯拉普拉斯会把小邦越磨越小）。迭代数随环的跨度增加：
   // 20° 以上的疆域把 90° 硬角磨成 1° 量级的圆弧；起义区这类十度内的小环

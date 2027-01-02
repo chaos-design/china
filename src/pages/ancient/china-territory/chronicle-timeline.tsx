@@ -1,4 +1,10 @@
-import { useMemo, useState } from "react";
+import {
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { cn } from "../../../lib/utils";
 import {
@@ -43,10 +49,20 @@ interface ChronicleTimelineProps {
   /** 当前月在位君主（时间轴读数与 aria 说明同步显示）。 */
   monarchLabel?: string;
   onSeek: (month: number) => void;
+  /**
+   * 拖动轨道：指针按住滑动时按当前指针位置连续推进（页面侧按帧合并）。与 onSeek 分开，
+   * 拖动期间不播换朝动画、不飞镜头；松手后由 onScrubEnd 收尾。
+   */
+  onScrub?: (month: number) => void;
+  onScrubStart?: () => void;
+  onScrubEnd?: () => void;
   onStep: (months: number) => void;
   onTogglePlay: () => void;
   onSpeedChange: (speed: PlaySpeed) => void;
 }
+
+/** 指针移动超过这个距离（px）才算拖动，否则仍按点击处理（跳转 / 跳期）。 */
+const SCRUB_DRAG_THRESHOLD = 4;
 
 /**
  * 按时间比例排列的朝代名做两行贪心避让。
@@ -112,11 +128,69 @@ export function ChronicleTimeline({
   speed,
   monarchLabel,
   onSeek,
+  onScrub,
+  onScrubStart,
+  onScrubEnd,
   onStep,
   onTogglePlay,
   onSpeedChange,
 }: ChronicleTimelineProps) {
   const [hover, setHover] = useState<HoverInfo | null>(null);
+  // 整条轨道可拖：按下后移动超过阈值即进入拖动态，指针被轨道捕获——期间刻度 / 色带的
+  // 点击跳转不再触发；松手后吞掉随后的 click，避免拖完又跳回按下处。
+  const trackRef = useRef<HTMLElement | null>(null);
+  const dragRef = useRef<{ pointerId: number; x: number; y: number; scrubbing: boolean } | null>(
+    null,
+  );
+  const swallowClickRef = useRef(false);
+  const monthAt = (clientX: number): number => {
+    const track = trackRef.current;
+    if (!track) return month;
+    const rect = track.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+    return Math.round(minMonth + ratio * (maxMonth - minMonth));
+  };
+  const onTrackPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    // 新的一次按下从零开始：上一次拖动若没有跟着 click（触摸被系统取消），不吞这一次的点击。
+    swallowClickRef.current = false;
+    dragRef.current = {
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      scrubbing: false,
+    };
+  };
+  const onTrackPointerMove = (event: ReactPointerEvent<HTMLElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    if (!drag.scrubbing) {
+      if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < SCRUB_DRAG_THRESHOLD) {
+        return;
+      }
+      drag.scrubbing = true;
+      trackRef.current?.classList.add("is-scrubbing");
+      trackRef.current?.setPointerCapture?.(event.pointerId);
+      onScrubStart?.();
+    }
+    event.preventDefault();
+    onScrub?.(monthAt(event.clientX));
+  };
+  const onTrackPointerEnd = (event: ReactPointerEvent<HTMLElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+    if (!drag.scrubbing) return;
+    trackRef.current?.classList.remove("is-scrubbing");
+    swallowClickRef.current = true;
+    onScrubEnd?.();
+  };
+  const onTrackClickCapture = (event: ReactMouseEvent<HTMLElement>) => {
+    if (!swallowClickRef.current) return;
+    swallowClickRef.current = false;
+    event.preventDefault();
+    event.stopPropagation();
+  };
   // 朝代名与色带联动：hover 名字即高亮它在轨道上的完整起止范围。
   const [hoveredPeriod, setHoveredPeriod] = useState<string | null>(null);
   // 战役全部单独标出（有记载的都要可见），只有其他事件做同类去重。
@@ -247,9 +321,15 @@ export function ChronicleTimeline({
       </div>
 
       <section
+        ref={trackRef}
         className="tch-timeline-track"
-        aria-label="编年进度轨道"
+        aria-label="编年进度轨道（可左右拖动）"
         onMouseLeave={() => setHover(null)}
+        onPointerDown={onTrackPointerDown}
+        onPointerMove={onTrackPointerMove}
+        onPointerUp={onTrackPointerEnd}
+        onPointerCancel={onTrackPointerEnd}
+        onClickCapture={onTrackClickCapture}
       >
         {/* 时代范围括线：每段一条横线 + 两端下折，明确涵盖的起止 */}
         <svg
@@ -422,7 +502,7 @@ export function ChronicleTimeline({
           max={maxMonth}
           step={1}
           value={month}
-          aria-label="推进时间轴（按月）"
+          aria-label="推进时间轴（按月，可左右拖动）"
           aria-valuetext={`${formatYearMonth(date)} ${period.display ?? period.name}${
             monarchLabel ? ` · 在位 ${monarchLabel}` : ""
           }`}
@@ -466,7 +546,7 @@ export function ChronicleTimeline({
             const at = monthRatio(event.month, minMonth, maxMonth);
             return (
               <button
-                key={`war-all-${event.warId ?? index}`}
+                key={`war-all-${event.warId ?? "x"}-${event.month}-${index}`}
                 type="button"
                 tabIndex={-1}
                 className={cn("tch-war-tick", event.month === month && "is-current")}

@@ -1846,6 +1846,14 @@
   min-width: 0;
   position: relative;
   height: 84px;
+  /* 整条轨道可左右拖动：拖动期间不滚动页面、不选中文字；按钮各自保留 pointer 光标。 */
+  touch-action: pan-y none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: ew-resize;
+}
+.tch-timeline-track.is-scrubbing {
+  cursor: grabbing;
 }
 /* 时代括线 10px + 时代名 13px + 朝代短名两行 26px + 色带/滑杆/刻度顺次下移 */
 .tch-era-brackets {
@@ -1972,6 +1980,8 @@
     inset -2px 0 0 rgba(255, 255, 255, 0.9),
     0 0 8px color-mix(in srgb, var(--era-color, var(--tch-accent)) 80%, transparent);
 }
+/* 滑杆只保留键盘 / 读屏语义：指针交互统一由整条轨道的拖动处理（见 chronicle-timeline），
+   原生滑杆若自己接管指针，会与轨道拖动各算一套位置。 */
 .tch-range {
   position: absolute;
   top: 56px;
@@ -1983,7 +1993,7 @@
   -webkit-appearance: none;
   appearance: none;
   outline: none;
-  cursor: pointer;
+  pointer-events: none;
   z-index: 3;
 }
 .tch-range::-webkit-slider-runnable-track {
@@ -2146,6 +2156,12 @@
   box-shadow:
     0 0 0 3px rgba(255, 92, 71, 0.24),
     0 0 10px rgba(255, 92, 71, 0.9);
+}
+/* 键盘聚焦滑杆时点亮游标，提示可用方向键推进。 */
+.tch-range:focus-visible ~ .tch-cursor::after {
+  box-shadow:
+    0 0 0 3px rgba(255, 255, 255, 0.55),
+    0 0 12px rgba(255, 92, 71, 1);
 }
 .tch-timeline-tip {
   position: absolute;

@@ -14,7 +14,7 @@ import {
   type LabelObstacle,
   placeMapLabels,
 } from "./map-label-layout";
-import { type Polygon, pointInPolygon, subtractPolygons } from "./territory-geometry";
+import { type Polygon, pointInPolygon, ringBBox, subtractPolygons } from "./territory-geometry";
 import type { DefenseSpec, ShapeSpec } from "./territory-overlays";
 import {
   buildCapitalSpecs,
@@ -130,8 +130,15 @@ export interface TerritorySceneCallbacks {
 export interface TerritoryScene {
   /** 按月份重建控制图；只有控制状态变化时才需要调用（由 React 侧去重）。 */
   setPeriod(period: ChroniclePeriod, month: number, animate: boolean): void;
-  /** 切期时把整个朝代疆域框进取景；animate=true 走平滑飞行，首帧瞬时定位。 */
-  framePeriod(period: ChroniclePeriod, month: number, animate: boolean): void;
+  /**
+   * 切期时把整个朝代疆域框进取景：animate=true 走平滑飞行；force=true（首帧）无条件瞬时
+   * 定位；两者皆否时（拖动时间轴）只有新朝疆域大半落在视口外才瞬时对准，否则镜头不动。
+   */
+  framePeriod(
+    period: ChroniclePeriod,
+    month: number,
+    options: { animate: boolean; force: boolean },
+  ): void;
   /** 年度推进的战争层：activeWar 画完整部署（箭头/包围圈/战场），pastWars 只留战场标记。 */
   setWarState(activeWar: WarEvent | null, pastWars: readonly WarEvent[], month: number): void;
   setLayerVisible(key: TerritoryLayerKey, visible: boolean): void;
@@ -693,11 +700,14 @@ export function createTerritoryScene(
   const defenseGroup = L.layerGroup().addTo(map);
   const divisionGroup = L.layerGroup().addTo(map);
   // 城市注记单独成层：概览尺度（zoom < CITY_ZOOM）先藏起，放大到能看清时才补齐，
-  // 避免多国并立期小图上一屏城市标签互相压盖。
+  // 避免多国并立期小图上一屏城市标签互相压盖。标签在渲染时全部登记，显隐由
+  // layoutLabels 按当前缩放决定——放大后城市 / 州府才会出现，缩小后再让位。
   const cityGroup = L.layerGroup();
   // 州府「示意辖区」单独成层：只在放大到能看清一州一府时才出现。
   // 概览尺度下画一圈圈虚线圆，会被读成「伪造的边界」，与真实疆域打架。
   const divisionRegionGroup = L.layerGroup();
+  // 引线单独成层：每次重排先清空再画，不与上一次缩放级别的引线叠在一起。
+  const leaderGroup = L.layerGroup().addTo(map);
   // 战争缎带 / 包围圈压过疆域(400)、区划(430)、都城标签(600)，尽量靠最上，
   // 仅低于 hover 气泡(tooltipPane 700) 与战场 icon(tchWarTopPane 650)。
   map.createPane("tchWarPane");
@@ -889,13 +899,80 @@ export function createTerritoryScene(
   function applyGroupVisibility(): void {
     const zoom = map.getZoom();
     defenseGroup[layerVisible.defenses && zoom >= DEFENSE_ZOOM ? "addTo" : "removeFrom"](map);
-    cityGroup[layerVisible.defenses && zoom >= CITY_ZOOM ? "addTo" : "removeFrom"](map);
+    // 城市注记随「区划」开关：它与州府点位同属聚落地名层，不随边防开关。
+    cityGroup[layerVisible.divisions && zoom >= CITY_ZOOM ? "addTo" : "removeFrom"](map);
     divisionGroup[layerVisible.divisions && zoom >= DIVISION_ZOOM ? "addTo" : "removeFrom"](map);
     divisionRegionGroup[
       layerVisible.divisions && zoom >= DIVISION_REGION_ZOOM ? "addTo" : "removeFrom"
     ](map);
     baseGroup[layerVisible.territory ? "addTo" : "removeFrom"](map);
     warGroup[layerVisible.wars && hasWarContent ? "addTo" : "removeFrom"](map);
+  }
+
+  /**
+   * 渲染前的边界加密：布尔几何输出的环顶点间距约 0.2°（海岸线更密），在 zoom ≥ 8 时
+   * 每段就是几十上百像素的直弦，放大后边界读成折线。Catmull-Rom 过顶点插值把长段
+   * 细分，任何缩放级别都是过原顶点的圆滑曲线；短于 0.06° 的段（真实岸线）原样保留。
+   */
+  function refineLatLngs(
+    ring: ReadonlyArray<readonly [number, number]>,
+    closed: boolean,
+    segments = 3,
+  ): Array<[number, number]> {
+    if (ring.length < 3) return ring.map((point) => [point[0], point[1]]);
+    const points =
+      closed && ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1]
+        ? ring.slice(0, -1)
+        : ring;
+    const n = points.length;
+    const out: Array<[number, number]> = [];
+    const at = (index: number) => points[((index % n) + n) % n];
+    const count = closed ? n : n - 1;
+    for (let i = 0; i < count; i += 1) {
+      const p0 = closed ? at(i - 1) : points[Math.max(0, i - 1)];
+      const p1 = at(i);
+      const p2 = at(i + 1);
+      const p3 = closed ? at(i + 2) : points[Math.min(n - 1, i + 2)];
+      const dx = p2[0] - p1[0];
+      const dy = p2[1] - p1[1];
+      // 纬向 1° 与经向 cos(lat)° 等距；短段不细分。
+      const length = Math.hypot(dx * Math.cos((p1[1] * Math.PI) / 180), dy);
+      if (length < 0.06) {
+        out.push([p1[0], p1[1]]);
+        continue;
+      }
+      for (let s = 0; s < segments; s += 1) {
+        const t = s / segments;
+        const t2 = t * t;
+        const t3 = t2 * t;
+        const blend = (a: number, b: number, c: number, d: number) =>
+          0.5 *
+          (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+        out.push([blend(p0[0], p1[0], p2[0], p3[0]), blend(p0[1], p1[1], p2[1], p3[1])]);
+      }
+    }
+    if (!closed) out.push([points[n - 1][0], points[n - 1][1]]);
+    else out.push([out[0][0], out[0][1]]);
+    return out;
+  }
+
+  /** 疆域面渲染用坐标：外环与洞都做样条加密。 */
+  function refineShape(shape: ShapeSpec): Array<Array<[number, number]>> {
+    return [
+      refineLatLngs(shape.outer, true),
+      ...shape.holes.map((hole) => refineLatLngs(hole, true)),
+    ];
+  }
+
+  /** 外圈色带 / 细描边的像素宽度随缩放收放：缩小时色带不吞掉小国，放大时不显得单薄。 */
+  function bandWeight(): number {
+    const zoom = map.getZoom();
+    return zoom >= 6 ? 5 : zoom >= 5 ? 4 : 3.2;
+  }
+
+  function lineWeight(): number {
+    const zoom = map.getZoom();
+    return zoom >= 6 ? 1.4 : 1.1;
   }
 
   function renderWarState(
@@ -1128,6 +1205,150 @@ export function createTerritoryScene(
     }
   }
 
+  /**
+   * 本帧登记的全部标签（addLabel 写入）：缩放 / 平移结束后 layoutLabels 按当前视口
+   * 重新分配位置与显隐，不必重建图层。
+   */
+  interface LabelEntry {
+    marker: L.Marker;
+    latlng: [number, number];
+    text: string;
+    fontSize: number;
+    priority: number;
+    leaderColor: string;
+    makeIcon: (dx: number, dy: number) => L.DivIcon;
+    group: L.LayerGroup;
+    /** 开始出现的缩放级别；与图层门槛一致。 */
+    minZoom: number;
+    /** 上次排布落到的偏移（NaN = 尚未做过图标）。 */
+    dx: number;
+    dy: number;
+  }
+  let labelEntries: LabelEntry[] = [];
+  let layoutFrame = 0;
+
+  /**
+   * 战场图标 / 箭头尖是固定军事符号：它们占屏幕空间但不移动，
+   * 地名标签要绕开它们，否则「长安」会被双刀图标压住。
+   */
+  function warObstacles(): LabelObstacle[] {
+    const obstacles: LabelObstacle[] = [];
+    const occupy = (latlng: [number, number]) => {
+      if (!isFiniteLatLng(latlng)) return;
+      const p = map.latLngToContainerPoint(latlng);
+      obstacles.push({ x: p.x, y: p.y, width: 18, height: 18 });
+    };
+    if (currentActiveWar) {
+      const warSpec = buildWarSpec(currentActiveWar, { pxPerDegree: pxPerDegree(map) });
+      for (const battle of warSpec.battles) occupy(battle.latlng);
+      for (const arrow of warSpec.arrows) occupy(arrow.tipAt);
+    } else {
+      // 没有进行中的战役时，图上留的是历史战场标记：地盘名同样要绕开它，
+      // 否则「张士诚（东吴）」会压在高邮战场图标上。
+      const yearNow = fromMonthIndex(currentMonth).year;
+      for (const past of currentPastWars) {
+        if (pastWarFade(past, yearNow) <= 0.02) continue;
+        const spec = buildWarSpec(past, { pxPerDegree: pxPerDegree(map) });
+        for (const battle of spec.battles) occupy(battle.latlng);
+      }
+    }
+    return obstacles;
+  }
+
+  /** 缩放 / 平移结束后按当前视口重排：各级缩放下都只有不叠字的那批标签在图上。 */
+  function layoutLabels(): void {
+    layoutFrame = 0;
+    const size = map.getSize();
+    if (!size.x || !size.y) return;
+    const zoom = map.getZoom();
+    const obstacles = warObstacles();
+    const items: LabelItem[] = [];
+    const active: LabelEntry[] = [];
+    // 视口外留一段余量：候选位可以把标签挪出锚点几十像素。
+    const margin = 160;
+    for (const entry of labelEntries) {
+      if (zoom < entry.minZoom) {
+        entry.marker.remove();
+        continue;
+      }
+      const point = map.latLngToContainerPoint(entry.latlng);
+      if (
+        !Number.isFinite(point.x) ||
+        !Number.isFinite(point.y) ||
+        point.x < -margin ||
+        point.y < -margin ||
+        point.x > size.x + margin ||
+        point.y > size.y + margin
+      ) {
+        entry.marker.remove();
+        continue;
+      }
+      active.push(entry);
+      items.push({
+        id: String(active.length - 1),
+        x: point.x,
+        y: point.y,
+        width: estimateLabelWidth(entry.text, entry.fontSize),
+        height: entry.fontSize + 8,
+        priority: entry.priority,
+      });
+    }
+    const placements = placeMapLabels(items, size.x, size.y, obstacles);
+    leaderGroup.clearLayers();
+    active.forEach((entry, index) => {
+      const placement = placements[index];
+      if (!placement.visible) {
+        entry.marker.remove();
+        return;
+      }
+      // 曾因缩放 / 避让隐藏的标签重新归位时仍需挂回图层（已在图层上时 addTo 是空操作）。
+      entry.marker.addTo(entry.group);
+      // 偏移没变就不重做图标：每次 moveend 全量重排时，大多数标签的落点与上次相同。
+      if (entry.dx !== placement.dx || entry.dy !== placement.dy) {
+        entry.marker.setIcon(entry.makeIcon(placement.dx, placement.dy));
+        entry.dx = placement.dx;
+        entry.dy = placement.dy;
+      }
+      if (placement.dx === 0 && placement.dy === 0) return;
+      // 引线连回锚点，挪位后仍能认出对应地点。
+      const target = map.containerPointToLatLng([
+        items[index].x + placement.dx,
+        items[index].y + placement.dy,
+      ]);
+      // 地图处于 0 尺寸 / 无 view 的瞬态时 containerPointToLatLng 会算出 NaN，
+      // 此时跳过引线（label 本体仍留在锚点），避免抛 Invalid LatLng object。
+      if (!Number.isFinite(target.lat) || !Number.isFinite(target.lng)) return;
+      L.polyline([entry.latlng, [target.lat, target.lng]], {
+        color: entry.leaderColor,
+        weight: 1.4,
+        opacity: 0.8,
+        interactive: false,
+      }).addTo(leaderGroup);
+    });
+  }
+
+  function scheduleLayout(): void {
+    if (layoutFrame) return;
+    layoutFrame = window.requestAnimationFrame(() => layoutLabels());
+  }
+
+  /** 缩放结束后同步疆域色带 / 描边的像素宽度（图层不重建，只改样式）。 */
+  function restyleTerritoryStrokes(): void {
+    const band = bandWeight();
+    const line = lineWeight();
+    baseGroup.eachLayer((layer) => {
+      const path = layer as L.Polygon;
+      if (typeof path.setStyle !== "function") return;
+      const className = path.options.className ?? "";
+      if (className.includes("tch-territory-band")) path.setStyle({ weight: band });
+      else if (className.includes("tch-territory")) path.setStyle({ weight: line });
+    });
+    ghostGroup.eachLayer((layer) => {
+      const path = layer as L.Polygon;
+      if (typeof path.setStyle === "function") path.setStyle({ weight: line });
+    });
+  }
+
   function renderPeriod(
     period: ChroniclePeriod,
     month: number,
@@ -1171,9 +1392,9 @@ export function createTerritoryScene(
       shape: ShapeSpec,
       timing: { startedAt: number; delay: number; duration: number },
     ): void => {
-      const polygon = L.polygon([shape.outer, ...shape.holes], {
+      const polygon = L.polygon(refineShape(shape), {
         color,
-        weight: 1.2,
+        weight: lineWeight(),
         opacity: 0.95,
         fillColor: color,
         fillOpacity: 0.5,
@@ -1220,40 +1441,12 @@ export function createTerritoryScene(
     defenseGroup.clearLayers();
     divisionGroup.clearLayers();
     cityGroup.clearLayers();
+    leaderGroup.clearLayers();
 
-    // ── 统一标签去重叠：所有类别先登记屏幕框，再按优先级分配偏移 ────────
-    const mapSize = map.getSize();
-    const labelItems: LabelItem[] = [];
-    // 战场图标 / 箭头尖是固定军事符号：它们占屏幕空间但不移动，
-    // 地名标签要绕开它们，否则「长安」会被双刀图标压住。
-    const labelObstacles: LabelObstacle[] = [];
-    const occupy = (latlng: [number, number]) => {
-      if (!isFiniteLatLng(latlng)) return;
-      const p = map.latLngToContainerPoint(latlng);
-      labelObstacles.push({ x: p.x, y: p.y, width: 18, height: 18 });
-    };
-    if (currentActiveWar) {
-      const warSpec = buildWarSpec(currentActiveWar, { pxPerDegree: pxPerDegree(map) });
-      for (const battle of warSpec.battles) occupy(battle.latlng);
-      for (const arrow of warSpec.arrows) occupy(arrow.tipAt);
-    } else {
-      // 没有进行中的战役时，图上留的是历史战场标记：地盘名同样要绕开它，
-      // 否则「张士诚（东吴）」会压在高邮战场图标上。
-      const yearNow = fromMonthIndex(currentMonth).year;
-      for (const past of currentPastWars) {
-        if (pastWarFade(past, yearNow) <= 0.02) continue;
-        const spec = buildWarSpec(past, { pxPerDegree: pxPerDegree(map) });
-        for (const battle of spec.battles) occupy(battle.latlng);
-      }
-    }
-    const pendingLabels: Array<{
-      id: string;
-      marker: L.Marker;
-      latlng: [number, number];
-      group: L.LayerGroup;
-      leaderColor: string;
-      makeIcon: (dx: number, dy: number) => L.DivIcon;
-    }> = [];
+    // ── 统一标签去重叠：所有类别在渲染时全部登记（城市 / 州府也登记），位置与显隐由
+    // layoutLabels 按**当前缩放与视口**分配，并在每次缩放 / 平移结束后重排——放大后
+    // 城市、州府、边防逐级出现，缩小后让位给大国名与都城；引线每次重画。────────────
+    labelEntries = [];
     // 同一地点只留一条最高优先级的注记：都城（★）压过州府 / 政区 / 城塞点，
     // 避免「★ 大都」旁边再挂「大都城 都城」、「东京开封府」旁边再挂「开封府」。
     const capitalSpecs = buildCapitalSpecs(period, month);
@@ -1264,6 +1457,7 @@ export function createTerritoryScene(
     const placeAnchors: Array<[number, number]> = [...capitalAnchors, ...cityAnchors];
     const nearAny = (ll: readonly [number, number], anchors: readonly [number, number][]) =>
       anchors.some(([lat, lng]) => Math.abs(lat - ll[0]) <= 0.16 && Math.abs(lng - ll[1]) <= 0.2);
+    /** minZoom：该类别开始出现的缩放级别（与 applyGroupVisibility 的图层门槛一致）。 */
     function addLabel(
       group: L.LayerGroup,
       latlng: [number, number],
@@ -1272,50 +1466,23 @@ export function createTerritoryScene(
       priority: number,
       leaderColor: string,
       makeIcon: (dx: number, dy: number) => L.DivIcon,
+      minZoom = Number.NEGATIVE_INFINITY,
     ): L.Marker {
-      const id = `lbl-${labelItems.length}`;
-      const point = map.latLngToContainerPoint(latlng);
-      labelItems.push({
-        id,
-        x: point.x,
-        y: point.y,
-        width: estimateLabelWidth(text, fontSize),
-        height: fontSize + 8,
-        priority,
-      });
       const marker = L.marker(latlng, { icon: makeIcon(0, 0) });
-      group.addLayer(marker);
-      pendingLabels.push({ id, marker, latlng, group, leaderColor, makeIcon });
+      labelEntries.push({
+        marker,
+        latlng,
+        text,
+        fontSize,
+        priority,
+        leaderColor,
+        makeIcon,
+        group,
+        minZoom,
+        dx: Number.NaN,
+        dy: Number.NaN,
+      });
       return marker;
-    }
-    function finishLabels(): void {
-      const placements = new Map(
-        placeMapLabels(labelItems, mapSize.x, mapSize.y, labelObstacles).map((placement) => [
-          placement.id,
-          placement,
-        ]),
-      );
-      for (const entry of pendingLabels) {
-        const placement = placements.get(entry.id);
-        if (!placement?.visible) {
-          entry.marker.remove();
-          continue;
-        }
-        if (placement.dx === 0 && placement.dy === 0) continue;
-        entry.marker.setIcon(entry.makeIcon(placement.dx, placement.dy));
-        // 引线连回锚点，挪位后仍能认出对应地点。
-        const from = map.latLngToContainerPoint(entry.latlng);
-        const target = map.containerPointToLatLng([from.x + placement.dx, from.y + placement.dy]);
-        // 地图处于 0 尺寸 / 无 view 的瞬态时 containerPointToLatLng 会算出 NaN，
-        // 此时跳过引线（label 本体仍留在锚点），避免抛 Invalid LatLng object。
-        if (!Number.isFinite(target.lat) || !Number.isFinite(target.lng)) continue;
-        L.polyline([entry.latlng, [target.lat, target.lng]], {
-          color: entry.leaderColor,
-          weight: 1.4,
-          opacity: 0.8,
-          interactive: false,
-        }).addTo(entry.group);
-      }
     }
 
     // ── 疆域：参考《中国历史地图集》的图面结构 ───────────────────────────────
@@ -1417,7 +1584,7 @@ export function createTerritoryScene(
         (dx, dy) => polityLabelIcon(vassalText, VASSEL_COLOR, true, dx, dy),
       );
     }
-    for (const polity of politySpecs) {
+    politySpecs.forEach((polity, polityRank) => {
       const late = lateFade > 0;
       // 同一政权只保留「核心」注记：各附加环/故地不再逐块重画同名文字，
       // 读图时一个政权一个核心标签，旧疆悬停可查。去重键按归属名归一
@@ -1451,11 +1618,12 @@ export function createTerritoryScene(
         absorbedNames: polity.absorbedNames,
       };
       for (const shape of polity.polygons) {
-        const latlngs = [shape.outer, ...shape.holes];
+        // 渲染前对边界做样条加密：放大后长直段不再是几十像素的折线。
+        const latlngs = refineShape(shape);
         // 外圈色带：主色提亮后加粗描一圈，像图集上疆域外围那道宽色带。
         const band = L.polygon(latlngs, {
           color: bandColor,
-          weight: 5,
+          weight: bandWeight(),
           opacity: 0.5 * dim,
           fill: false,
           interactive: false,
@@ -1463,7 +1631,7 @@ export function createTerritoryScene(
         }).addTo(baseGroup);
         const polygon = L.polygon(latlngs, {
           color: lineColor,
-          weight: 1.4,
+          weight: lineWeight(),
           opacity: 0.95,
           fillColor,
           fillOpacity: 0.68 * dim,
@@ -1566,9 +1734,17 @@ export function createTerritoryScene(
         }).addTo(baseGroup);
       }
       // 核心注记：一个政权只画一次（占掉同名文字），附加环/故地不再重画。
+      // 面积前六的政权名优先级 0（缩小时也永远显示），更小的政权为 1——缩小时让位、
+      // 放大后重新出现，避免多国并立期小图上一屏国名叠成一团。
       const labelText = polity.name;
-      addLabel(baseGroup, polity.labelAt, labelText, 14, 0, "rgba(255,255,255,.4)", (dx, dy) =>
-        polityLabelIcon(labelText, polity.color, false, dx, dy),
+      addLabel(
+        baseGroup,
+        polity.labelAt,
+        labelText,
+        14,
+        polityRank < 6 ? 0 : 1,
+        "rgba(255,255,255,.4)",
+        (dx, dy) => polityLabelIcon(labelText, polity.color, false, dx, dy),
       );
       labelOnce(labelText);
       // 吞并 / 战争所得的「故地」文字标注：同名已有核心注记时不重画。
@@ -1578,7 +1754,7 @@ export function createTerritoryScene(
           polityLabelIcon(mark.text, polity.color, true, dx, dy),
         );
       }
-    }
+    });
     previousPolities = nextPolities;
 
     // 起义军 / 割据势力地盘：默认朱色（起义）/紫色（割据）虚线环；势力自带
@@ -1588,7 +1764,7 @@ export function createTerritoryScene(
     for (const zone of buildZoneSpecs(period, month)) {
       const color = zone.color;
       for (const shape of zone.polygons) {
-        const polygon = L.polygon([shape.outer, ...shape.holes], {
+        const polygon = L.polygon(refineShape(shape), {
           pane: "tchWarPane",
           color,
           weight: 1.8,
@@ -1668,6 +1844,8 @@ export function createTerritoryScene(
     const territoryHitPolys = politySpecs.flatMap((polity) =>
       polity.polygons.map((shape) => shapeToPolygon(shape)),
     );
+    // 包围盒预筛：密点疆域面的点内判断不便宜，先按包围盒排除绝大多数无关点位。
+    const territoryBoxes = territoryHitPolys.map((polygon) => ringBBox(polygon[0]));
     const nearTerritory = (ll: readonly [number, number]): boolean => {
       const [lat, lng] = ll;
       for (const [dLat, dLng] of [
@@ -1682,7 +1860,13 @@ export function createTerritoryScene(
         [-0.2, -0.24],
       ]) {
         const point: [number, number] = [lng + dLng, lat + dLat];
-        if (territoryHitPolys.some((polygon) => pointInPolygon(point, polygon))) return true;
+        for (let index = 0; index < territoryHitPolys.length; index += 1) {
+          const box = territoryBoxes[index];
+          if (point[0] < box.w || point[0] > box.e || point[1] < box.s || point[1] > box.n) {
+            continue;
+          }
+          if (pointInPolygon(point, territoryHitPolys[index])) return true;
+        }
       }
       return false;
     };
@@ -1709,6 +1893,7 @@ export function createTerritoryScene(
           5,
           "rgba(255,179,71,.4)",
           (dx, dy) => defensePointIcon(defense.name, defense.kind, dx, dy),
+          DEFENSE_ZOOM,
         );
         marker.bindTooltip(
           tooltipHtml(`${defense.name} · ${defense.kind}`, clampText(defense.note, 42)),
@@ -1728,6 +1913,7 @@ export function createTerritoryScene(
         6,
         "rgba(224,83,63,.45)",
         (dx, dy) => uprisingIcon(uprising.name, dx, dy),
+        DEFENSE_ZOOM,
       );
       marker.bindTooltip(
         tooltipHtml(`${uprising.name} · 起义 / 叛乱`, clampText(uprising.brief, 48)),
@@ -1735,9 +1921,9 @@ export function createTerritoryScene(
       );
     }
 
-    // 城市注记随缩放渐显：概览尺度（zoom < CITY_ZOOM）直接不登记进排版，
-    // 免得不可见的城市标签占掉州府 / 军镇 / 都城的位置。
-    for (const city of map.getZoom() >= CITY_ZOOM ? citySpecs : []) {
+    // 城市注记随缩放渐显：渲染时全部登记，放大到 CITY_ZOOM 后才参与排版与显示
+    // （layoutLabels 按 minZoom 过滤），概览尺度下不占州府 / 军镇 / 都城的位置。
+    for (const city of citySpecs) {
       if (nearAny(city.latlng, capitalAnchors)) continue;
       const marker = addLabel(
         cityGroup,
@@ -1747,6 +1933,7 @@ export function createTerritoryScene(
         3,
         "rgba(122,184,255,.4)",
         (dx, dy) => cityIcon(city.name, city.color, city.changed, dx, dy),
+        CITY_ZOOM,
       );
       marker.bindTooltip(
         tooltipHtml(
@@ -1790,6 +1977,7 @@ export function createTerritoryScene(
         4,
         "rgba(255,210,122,.45)",
         (dx, dy) => divisionIcon(division.name, division.kind, dx, dy),
+        DIVISION_ZOOM,
       );
       marker.bindTooltip(
         tooltipHtml(
@@ -1802,8 +1990,8 @@ export function createTerritoryScene(
       divisionGroup.addLayer(marker);
     }
 
-    // 幂等收尾：所有类别标签统一分配屏幕位置与引线。
-    finishLabels();
+    // 所有类别标签按当前缩放与视口统一分配屏幕位置与引线（缩放 / 平移后会重排）。
+    layoutLabels();
     applyGroupVisibility();
     if (leaving.length > 0 && (animate || switching)) startGhostFade(leaving);
     if (entering.length > 0 && (animate || switching)) startEnterTransition(entering);
@@ -1815,27 +2003,38 @@ export function createTerritoryScene(
    * 北宋→南宋这类 bbox 突变的镜头猛跳；只有跨区域跳转（目标大半在视口外）
    * 才做更长更缓的平滑飞行，丝滑过渡到新朝。
    */
-  function framePeriod(period: ChroniclePeriod, month: number, animate: boolean): void {
+  function framePeriod(
+    period: ChroniclePeriod,
+    month: number,
+    options: { animate: boolean; force: boolean },
+  ): void {
     const fitOptions = periodFitOptions(map);
     const bounds = getPeriodBounds(period, month);
-    if (animate && !prefersReducedMotion()) {
-      if (viewportCoverage(map, bounds) >= PERIOD_REFIT_COVER) return;
+    const covered = viewportCoverage(map, bounds) >= PERIOD_REFIT_COVER;
+    if (options.animate && !prefersReducedMotion()) {
+      if (covered) return;
       safeFlyToBounds(map, bounds, {
         ...fitOptions,
         animate: true,
         duration: 1.8,
         easeLinearity: 0.12,
       });
-    } else {
-      safeFitBounds(map, bounds, { ...fitOptions, animate: false });
+      return;
     }
+    // 首帧无条件取景；拖动中只在跨区域时瞬时对准（同一片视口里疆域本体已换好）。
+    if (!options.force && covered) return;
+    safeFitBounds(map, bounds, { ...fitOptions, animate: false });
   }
 
   map.on("zoomend", () => {
     applyGroupVisibility();
     // renderWarState 会重算箭头屏幕宽度并触发标签重排（含缩放后的像素框）。
     renderWarState(currentActiveWar, currentPastWars, currentMonth);
+    restyleTerritoryStrokes();
   });
+  // 缩放 / 平移结束后按当前视口重排全部标签：城市 / 州府 / 边防随缩放逐级出现或让位，
+  // 引线指向挪位后的标签，不再停留在上一次缩放级别的位置。
+  map.on("moveend", scheduleLayout);
 
   // 视口变化（右栏随窗口收窄、进入移动端布局）后重新取景：画布尺寸变化超过
   // 12% 才重取景，既能保持「疆域尽量填满画布」，又不会打断用户手动平移。
@@ -1919,6 +2118,7 @@ export function createTerritoryScene(
     },
     destroy() {
       frontAnim?.stop();
+      if (layoutFrame) window.cancelAnimationFrame(layoutFrame);
       finishGhostFade();
       finishEnterTransition();
       refitObserver?.disconnect();
@@ -1931,8 +2131,12 @@ export function createTerritoryScene(
 export interface BattleInsetScene {
   /** 切换当前战役：按战役要素包围盒放大重绘。 */
   setWar(war: WarEvent | null): void;
-  /** 同步当前月份上下文：小地图也画疆域范围、攻陷战场、防御与起义军地盘。 */
-  setContext(period: ChroniclePeriod, month: number): void;
+  /**
+   * 同步当前月份上下文：小地图也画疆域范围、攻陷战场、防御与起义军地盘。
+   * signature 为主图同一份控制签名：月份推进但归属没变时不重建图层（播放 / 拖动时
+   * 小地图不再逐月清空重画全部疆域面）。
+   */
+  setContext(period: ChroniclePeriod, month: number, signature?: string): void;
   /** 无战役时改为展示当前朝代国都区域，不留黑块。 */
   setFallback(capital: { name: string; latlng: [number, number] } | null): void;
   destroy(): void;
@@ -1975,6 +2179,7 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
   let currentWar: WarEvent | null = null;
   let currentPeriod: ChroniclePeriod | null = null;
   let currentMonth = 0;
+  let currentSignature: string | null = null;
   let fallbackCapital: { name: string; latlng: [number, number] } | null = null;
   let insetFront: { stop: () => void } | null = null;
   // 小窗曾随战役出现/消失，Leaflet 在未测量尺寸的容器里会渲染空白；
@@ -2386,10 +2591,16 @@ export function createBattleInset(container: HTMLElement): BattleInsetScene {
 
   return {
     setWar,
-    setContext(period, month) {
+    setContext(period, month, signature) {
       if (currentPeriod?.id === period.id && currentMonth === month) return;
+      // 同一控制状态下月份推进不重画：归属、起义地块、城池归属都没变。
+      if (signature != null && currentPeriod?.id === period.id && currentSignature === signature) {
+        currentMonth = month;
+        return;
+      }
       currentPeriod = period;
       currentMonth = month;
+      currentSignature = signature ?? null;
       renderContext();
     },
     setFallback(capital) {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { cn } from "../../../lib/utils";
@@ -78,6 +78,8 @@ export function TerritoryChroniclePage() {
   /** 播放中正在小地图里模拟的战役；模拟结束前时间轴停在本月。 */
   const [simulatingWarId, setSimulatingWarId] = useState<string | null>(null);
   const [hover, setHover] = useState<ChronicleHover | null>(null);
+  /** 时间轴正在被拖动：期间地图不播换朝动画、不飞镜头（见 ChronicleMapPanel）。 */
+  const [scrubbing, setScrubbing] = useState(false);
   const [layers, setLayers] = useState<LayerVisibility>({
     territory: true,
     capitals: true,
@@ -232,6 +234,32 @@ export function TerritoryChroniclePage() {
     [clampMonth],
   );
 
+  // 拖动时间轴：指针移动比几何重算快得多，按帧合并——只应用每一帧的最新位置，
+  // 中间划过的月份不逐个重算疆域。
+  const scrubFrameRef = useRef(0);
+  const scrubTargetRef = useRef<number | null>(null);
+  const scrubTo = useCallback(
+    (value: number) => {
+      scrubTargetRef.current = clampMonth(value);
+      if (scrubFrameRef.current) return;
+      scrubFrameRef.current = window.requestAnimationFrame(() => {
+        scrubFrameRef.current = 0;
+        const target = scrubTargetRef.current;
+        if (target == null) return;
+        setPlaying(false);
+        setSelectedWarId(null);
+        setMonth(target);
+      });
+    },
+    [clampMonth],
+  );
+  useEffect(
+    () => () => {
+      if (scrubFrameRef.current) window.cancelAnimationFrame(scrubFrameRef.current);
+    },
+    [],
+  );
+
   // 左右按钮/方向键的步长取自下方速度档（1 月 / 1 季 / 半年 / 1 年 / …）。
   const stepMonth = useCallback(
     (direction: number) => {
@@ -358,6 +386,7 @@ export function TerritoryChroniclePage() {
           pastWars={pastWars}
           layers={layers}
           simulatingWarId={simulatingWarId}
+          scrubbing={scrubbing}
           onSimulationComplete={finishSimulation}
           onWarElementClick={(warId) => selectWar(warId)}
           onPolityHover={(info) => setHover(info ? { kind: "polity", info } : null)}
@@ -386,6 +415,9 @@ export function TerritoryChroniclePage() {
         speed={speed}
         monarchLabel={monarchLabel}
         onSeek={seekMonth}
+        onScrub={scrubTo}
+        onScrubStart={() => setScrubbing(true)}
+        onScrubEnd={() => setScrubbing(false)}
         onStep={stepMonth}
         onTogglePlay={() => setPlaying((current) => !current)}
         onSpeedChange={setSpeed}

@@ -42,6 +42,9 @@ const LAYER_KEYS: readonly TerritoryLayerKey[] = [
   "wars",
 ];
 
+/** 拖动时间轴时，指针停顿多久才为新朝现算疆域几何（毫秒）。 */
+const SCRUB_SETTLE_MS = 120;
+
 interface ChronicleMapPanelProps {
   period: ChroniclePeriod;
   /** 当前月份序号。 */
@@ -56,6 +59,8 @@ interface ChronicleMapPanelProps {
   layers: LayerVisibility;
   /** 正在小地图里逐阶段模拟的战役；结束后回调页面继续推进时间轴。 */
   simulatingWarId: string | null;
+  /** 时间轴正在被拖动：疆域直接落终态、切期不飞镜头（松手后保持当前取景）。 */
+  scrubbing?: boolean;
   onSimulationComplete: () => void;
   onWarElementClick: (warId: string) => void;
   onPolityHover: (info: PolityHoverInfo | null) => void;
@@ -70,6 +75,7 @@ export function ChronicleMapPanel({
   pastWars,
   layers,
   simulatingWarId,
+  scrubbing = false,
   onSimulationComplete,
   onWarElementClick,
   onPolityHover,
@@ -123,9 +129,11 @@ export function ChronicleMapPanel({
   }, [inset, activeWar]);
 
   // 小地图同步当前疆域范围、攻陷战场、防御设施与起义军地盘。
+  // 带上控制签名：月份推进但归属没变时小地图不重建图层（播放 / 拖动时间轴时省下整轮重画）。
+  const insetSignature = useMemo(() => controlSignature(resolved), [resolved]);
   useEffect(() => {
-    inset?.setContext(period, month);
-  }, [inset, period, month]);
+    inset?.setContext(period, month, insetSignature);
+  }, [inset, period, month, insetSignature]);
 
   // 没有战役可放大时，小地图锁定当前朝代的国都区域，而不是留一块空白。
   const capital = useMemo(() => buildCapitalSpecs(period, month)[0] ?? null, [period, month]);
@@ -161,7 +169,7 @@ export function ChronicleMapPanel({
   }, [activeWar, onSimulationComplete]);
 
   // 控制图签名：月份推进但归属没变时不重建覆盖层（避免播放时每帧重绘）。
-  const signature = useMemo(() => controlSignature(resolved), [resolved]);
+  const signature = insetSignature;
   const firstPeriodRef = useRef(true);
   const lastSignatureRef = useRef<string | null>(null);
   const lastPeriodRef = useRef<ChroniclePeriod | null>(null);
@@ -170,14 +178,29 @@ export function ChronicleMapPanel({
     const periodChanged = lastPeriodRef.current?.id !== period.id;
     const signatureChanged = lastSignatureRef.current !== signature;
     if (!periodChanged && !signatureChanged) return;
-    const animate = !firstPeriodRef.current && !prefersReducedMotion();
-    firstPeriodRef.current = false;
-    lastPeriodRef.current = period;
-    lastSignatureRef.current = signature;
-    scene.setPeriod(period, month, animate);
-    // 只有切期才重新取景：首帧瞬时定位，之后平滑飞向新朝代的疆域。
-    if (periodChanged) scene.framePeriod(period, month, animate);
-  }, [scene, period, month, signature]);
+    const apply = () => {
+      const first = firstPeriodRef.current;
+      const animate = !first && !scrubbing && !prefersReducedMotion();
+      firstPeriodRef.current = false;
+      lastPeriodRef.current = period;
+      lastSignatureRef.current = signature;
+      scene.setPeriod(period, month, animate);
+      // 只有切期才重新取景：首帧瞬时定位，之后平滑飞向新朝代的疆域；拖动时间轴划过
+      // 多个朝代时镜头不飞——新朝大半落在视口外才瞬时对准，避免拖动中镜头来回猛跳。
+      if (periodChanged) {
+        scene.framePeriod(period, month, { animate, force: first });
+      }
+    };
+    // 拖动中划到一个新朝 / 新归属：疆域几何要现算（冷启动几百毫秒到一两秒），指针
+    // 每划过一朝就算一朝会把拖动卡成一顿一顿。等指针停顿 SCRUB_SETTLE_MS 再算，
+    // 中途只更新读数；松手（scrubbing 复位）时本 effect 重跑，立刻补上最后一处。
+    if (!scrubbing || firstPeriodRef.current) {
+      apply();
+      return;
+    }
+    const timer = window.setTimeout(apply, SCRUB_SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [scene, period, month, signature, scrubbing]);
 
   // 年度推进的战争层：部署箭头随月份上线，历史战场累积保留。
   // 只有 activeWar / 历史战场集合 / 当前战役阶段变化时才重建（月份推进本身不重绘图层）。

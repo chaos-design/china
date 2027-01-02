@@ -60,6 +60,34 @@ describe("map label layout", () => {
     expect(result.some((placement) => !placement.visible)).toBe(true);
   });
 
+  it("best candidate half covered: polity names and capitals stay, cities give way", () => {
+    // 左右两块障碍夹出一条 20px 宽的空档：原位候选被压一半，其余候选全被压死。
+    const obstacles = [
+      { x: 100, y: 100, width: 200, height: 200 },
+      { x: 310, y: 100, width: 180, height: 200 },
+    ];
+    const polity = placeMapLabels([item("polity", 200, 100, 0)], 400, 200, obstacles);
+    const capital = placeMapLabels([item("capital", 200, 100, 1)], 400, 200, obstacles);
+    const city = placeMapLabels([item("city", 200, 100, 3)], 400, 200, obstacles);
+    expect(polity[0].visible).toBe(true);
+    expect(capital[0].visible).toBe(true);
+    expect(city[0].visible).toBe(false);
+  });
+
+  it("polity names stay visible even when every candidate is fully covered", () => {
+    // 障碍铺满视口：任何候选位都被压满。政权名（0）仍然显示；都城（1）压过七成即隐。
+    const obstacles = Array.from({ length: 16 }, (_, index) => ({
+      x: 50 + (index % 4) * 100,
+      y: 50 + Math.floor(index / 4) * 50,
+      width: 100,
+      height: 50,
+    }));
+    const polity = placeMapLabels([item("polity", 200, 100, 0)], 400, 200, obstacles);
+    const capital = placeMapLabels([item("capital", 200, 100, 1)], 400, 200, obstacles);
+    expect(polity[0].visible).toBe(true);
+    expect(capital[0].visible).toBe(false);
+  });
+
   it("moves labels away from fixed obstacles", () => {
     const result = placeMapLabels([item("city", 200, 200, 3)], 800, 400, [
       { x: 200, y: 200, width: 18, height: 18 },

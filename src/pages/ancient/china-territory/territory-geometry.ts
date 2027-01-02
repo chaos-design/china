@@ -66,6 +66,69 @@ export function bboxOverlaps(a: BBox, b: BBox, margin = 0): boolean {
   return a.w - margin <= b.e && b.w - margin <= a.e && a.s - margin <= b.n && b.s - margin <= a.n;
 }
 
+/**
+ * 多边形按轴对齐矩形裁剪（Sutherland–Hodgman，四条边依次切）：用于把近万顶点的
+ * 陆地连通块先切到某块疆域的包围盒附近，再交给布尔求交——扫线成本随输入顶点数走。
+ * 外环被切空时返回空数组；洞按同样方式切，切空的洞丢弃。结果首尾重合。
+ */
+export function clipPolygonToBox(polygon: Polygon, box: BBox): Polygon {
+  const clipRing = (ring: Ring): Ring => {
+    let points: Array<[number, number]> = ring.slice(0, -1).map((p) => [p[0], p[1]]);
+    const edges: Array<(point: [number, number]) => boolean> = [
+      (p) => p[0] >= box.w,
+      (p) => p[0] <= box.e,
+      (p) => p[1] >= box.s,
+      (p) => p[1] <= box.n,
+    ];
+    for (let edge = 0; edge < 4 && points.length > 0; edge += 1) {
+      const inside = edges[edge];
+      const output: Array<[number, number]> = [];
+      for (let i = 0; i < points.length; i += 1) {
+        const current = points[i];
+        const previous = points[(i + points.length - 1) % points.length];
+        const currentIn = inside(current);
+        const previousIn = inside(previous);
+        if (currentIn) {
+          if (!previousIn) output.push(crossBox(previous, current, edge, box));
+          output.push(current);
+        } else if (previousIn) {
+          output.push(crossBox(previous, current, edge, box));
+        }
+      }
+      points = output;
+    }
+    if (points.length < 3) return [];
+    points.push([points[0][0], points[0][1]]);
+    return points;
+  };
+  const outer = clipRing(polygon[0]);
+  if (outer.length === 0) return [];
+  return [
+    outer,
+    ...polygon
+      .slice(1)
+      .map(clipRing)
+      .filter((ring) => ring.length > 0),
+  ];
+}
+
+/** 线段 previous→current 与矩形第 edge 条边（0 西 / 1 东 / 2 南 / 3 北）的交点。 */
+function crossBox(
+  previous: [number, number],
+  current: [number, number],
+  edge: number,
+  box: BBox,
+): [number, number] {
+  if (edge === 0 || edge === 1) {
+    const x = edge === 0 ? box.w : box.e;
+    const t = (x - previous[0]) / (current[0] - previous[0]);
+    return [x, previous[1] + t * (current[1] - previous[1])];
+  }
+  const y = edge === 2 ? box.s : box.n;
+  const t = (y - previous[1]) / (current[1] - previous[1]);
+  return [previous[0] + t * (current[0] - previous[0]), y];
+}
+
 /** 球面近似面积（经度按 cos(lat) 校正），单位「平方度」。 */
 export function ringArea(ring: readonly (readonly [number, number])[]): number {
   if (ring.length < 3) return 0;
@@ -190,11 +253,20 @@ export function unionPolygons(polygons: readonly Polygon[]): Polygon[] {
   }
 }
 
-/** subject − cutters（差集）。cutters 为空或与 subject 不相交时原样返回。 */
+/**
+ * subject − cutters（差集）。cutters 为空或与 subject 不相交时原样返回。
+ * 与 subject 包围盒相交的 cutter 先按该包围盒预裁（线性），只把真正压在 subject 附近的
+ * 顶点喂给扫线：密点邻国整面上千顶点，真正相邻的只有一小段边界。
+ */
 export function subtractPolygons(subject: Polygon[], cutters: readonly Polygon[]): Polygon[] {
   if (subject.length === 0 || cutters.length === 0) return subject;
   const box = polygonsBBox(subject);
-  const relevant = cutters.filter((cutter) => bboxOverlaps(box, polygonsBBox([cutter])));
+  const relevant: Polygon[] = [];
+  for (const cutter of cutters) {
+    if (!bboxOverlaps(box, polygonsBBox([cutter]))) continue;
+    const piece = clipPolygonToBox(cutter, box);
+    if (piece.length > 0) relevant.push(piece);
+  }
   if (relevant.length === 0) return subject;
   try {
     return fromClipping(clipping.difference(subject, ...relevant));

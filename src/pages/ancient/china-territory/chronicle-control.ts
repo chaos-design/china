@@ -251,8 +251,32 @@ function ringAreaApprox(ring: readonly LngLat[]): number {
   return (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys));
 }
 
+/**
+ * 解析结果缓存（按期对象 + 月份）：同一帧内主图、小地图、图例、右栏各自调用
+ * buildCapitalSpecs / buildCitySpecs / buildPolitySpecs 等都会解析一次控制图，
+ * 播放 / 拖动时逐月重复计算；缓存后只有新月份才真正解析。
+ */
+const resolvedCache = new WeakMap<ChroniclePeriod, Map<number, ResolvedPeriod>>();
+const RESOLVED_CACHE_LIMIT = 256;
+
 /** 解析某期在某月的控制状态。 */
 export function resolvePeriodAt(period: ChroniclePeriod, month: number): ResolvedPeriod {
+  let months = resolvedCache.get(period);
+  if (!months) {
+    months = new Map();
+    resolvedCache.set(period, months);
+  }
+  const cached = months.get(month);
+  if (cached) return cached;
+  const resolved = resolvePeriodAtUncached(period, month);
+  if (months.size >= RESOLVED_CACHE_LIMIT) {
+    months.delete(months.keys().next().value as number);
+  }
+  months.set(month, resolved);
+  return resolved;
+}
+
+function resolvePeriodAtUncached(period: ChroniclePeriod, month: number): ResolvedPeriod {
   const byId = new Map(period.polities.map((polity) => [polity.id, polity]));
   const changes = (period.control ?? [])
     .filter((change) => changeMonth(change) <= month)
