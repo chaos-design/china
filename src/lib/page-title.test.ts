@@ -25,6 +25,13 @@ describe("pageTitleForPath", () => {
     expect(pageTitleForPath("/territory/atlas/migration")).toContain("民族迁徙");
   });
 
+  it("疆域编年两路由各有独立标题，不再落到 404", () => {
+    expect(pageTitleForPath("/territory/chronicle")).toContain("历代疆域编年");
+    expect(pageTitleForPath("/territory/sources")).toContain("历代文献来源");
+    expect(pageTitleForPath("/territory/chronicle")).not.toContain("页面未找到");
+    expect(pageTitleForPath("/territory/sources")).not.toContain("页面未找到");
+  });
+
   it("HTML 资源用 metadata 标题，未知路径落到 404", () => {
     expect(pageTitleForPath("/region/taiwan", "台湾五十年")).toContain("台湾五十年");
     expect(pageTitleForPath("/not-a-page")).toContain("页面未找到");

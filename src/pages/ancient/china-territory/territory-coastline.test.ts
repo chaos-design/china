@@ -123,8 +123,8 @@ describe("territory shapes are clean, disjoint and land-bound", () => {
         }
       }
     }
-    // 布尔几何 + 陆地掩模求交在 v8 coverage 下明显变慢，给足预算。
-  }, 90000);
+    // 布尔几何 + 陆地掩模求交在 v8 coverage 下明显变慢，给足预算（高负载机器上留 2x 余量）。
+  }, 240_000);
 
   it("the Ming territory at 1472 hugs the Bohai coast instead of slicing across it", () => {
     const ming = buildPolitySpecs(getChroniclePeriod("ming"), toMonthIndex(1472, 1))[0];

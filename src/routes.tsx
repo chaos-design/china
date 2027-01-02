@@ -1,9 +1,10 @@
-import { lazy, type ReactNode, Suspense } from "react";
+import { lazy, type ReactNode, Suspense, useEffect } from "react";
 import type { RouteObject } from "react-router-dom";
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 
 import { RootLayout } from "./components/layout/root-layout";
 import { RouteLoading } from "./components/route-loading";
+import { pageTitleForPath, setDocumentTitle } from "./lib/page-title";
 import { HtmlResourcePage } from "./pages/html-resources/page";
 import { HTML_RESOURCES } from "./pages/html-resources/resource";
 
@@ -84,8 +85,27 @@ const NotFoundPage = lazy(() =>
   import("./pages/not-found").then((module) => ({ default: module.NotFoundPage })),
 );
 
+/**
+ * 在懒加载 chunk 落地（suspense 解除）后，把标签标题恢复成该路由的真实标题。
+ * RouteLoading 占位期间标题被读作「加载中」（见 route-loading.tsx）；不补这一步，
+ * 没有自写更细标题的页面会一直停在「加载中」。放在页面元素之前渲染，使页面自身
+ * 的 effect 能再覆写一层更细的标题（孙子兵法「某计·某幕」等）。
+ */
+function AssertRouteTitle() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    setDocumentTitle(pageTitleForPath(pathname));
+  }, [pathname]);
+  return null;
+}
+
 function withSuspense(element: ReactNode) {
-  return <Suspense fallback={<RouteLoading />}>{element}</Suspense>;
+  return (
+    <Suspense fallback={<RouteLoading />}>
+      <AssertRouteTitle />
+      {element}
+    </Suspense>
+  );
 }
 
 const htmlResourceRoutes = HTML_RESOURCES.map((resource) => ({

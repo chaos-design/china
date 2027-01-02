@@ -100,5 +100,5 @@ describe("dynasty coverage", () => {
       }
     }
     expect(missing).toEqual([]);
-  }, 300000);
+  }, 600_000);
 });

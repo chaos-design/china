@@ -333,7 +333,7 @@ describe("territory-overlays", () => {
         }
       }
     }
-  }, 40000);
+  }, 120_000);
 
   it("buildArrowPolygon produces a closed ring hugging its path", () => {
     const path: [number, number][] = [

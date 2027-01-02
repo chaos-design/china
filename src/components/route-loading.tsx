@@ -1,4 +1,14 @@
+import { useEffect } from "react";
+
+import { LOADING_TITLE, setDocumentTitle } from "../lib/page-title";
+
 export function RouteLoading() {
+  // 懒加载占位期间把标签标题读作「加载中」，而不是让它停在切路由前或 404 的标题上；
+  // chunk 落地后由路由内的 AssertRouteTitle 恢复该页真实标题（见 routes.tsx）。
+  useEffect(() => {
+    setDocumentTitle(LOADING_TITLE);
+  }, []);
+
   return (
     <div
       aria-label="页面加载中"

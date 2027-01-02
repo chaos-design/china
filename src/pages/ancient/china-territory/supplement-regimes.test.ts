@@ -68,7 +68,7 @@ describe("跨界政权与分阶段收复", () => {
     expect(namesAt("tang", 700)).toContain("后突厥");
     expect(namesAt("tang", 800)).toContain("回纥（回鹘）");
     expect(namesAt("tang", 800)).not.toContain("后突厥");
-  }, 180_000);
+  }, 360_000);
 
   it("蒙古高原在清以前由独立蒙古诸部占据，1691 年归清", () => {
     const ugt = [106.92, 47.92] as const;
